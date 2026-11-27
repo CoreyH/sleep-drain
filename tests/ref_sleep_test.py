@@ -17,6 +17,7 @@ at that moment. The write of mem returns at once here: a regular file takes it.
 """
 import fcntl
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,16 @@ BASE = MAILBOX + "[    2.000000] PM: an early line, before any attempt\n[    3.0
 AFTER = ("[  100.100000] PM: suspend entry (deep)\n[  100.200000] apple-s2r: entering deep sleep\n[  100.300000] nvme nvme0: an unrelated line\n"
          "[  160.000000] apple-s2r: back\n[  160.100000] PM: suspend exit\n")
 DEV = "396400000.sep"
+# --upstream: the five masks, the sleep driver's lines, and what the log gains across the sleep.
+TARGETS = ("sleep", "suspend", "hibernate", "hybrid-sleep", "suspend-then-hibernate")
+MASKS = " ".join(f"systemd.mask={x}.target" for x in TARGETS)
+UP_DEFAULT = "[    1.300000] apple-sleep 28e580000.sleep: deep sleep is the default: boot object resumes 0\n"
+UP_AVAILABLE = "[    1.300000] apple-sleep 28e580000.sleep: deep sleep available, not the default: boot object resumes 3\n"
+UP_NONE = "[    1.300000] apple-sleep 28e580000.sleep: no aurora,s2r-mailbox from the boot object: no deep sleep\n"
+UP_BASE = "[    1.100000] PM: an early line, before any attempt\n[    1.200000] some driver: sleep is mentioned early\n"
+UP_AFTER = ("[  100.100000] PM: suspend entry (deep)\n[  100.200000] apple-sleep 28e580000.sleep: entering\n[  100.300000] nvme nvme0: an unrelated line\n"
+            "[  160.000000] apple-sleep 28e580000.sleep: boot object resumes 1\n[  160.100000] PM: suspend exit\n")
+PMU = "rtc-apple-pmu 23d1f0000.spmi:pmu@f:rtc@1400"
 fails = 0
 
 
@@ -95,6 +106,10 @@ case $f in
     if [[ $(raw "$f") == 1 ]]; then [[ -e {c}/enable-ignored ]] && echo N || echo Y; else /usr/bin/cat "$f"; fi ;;
   {t}/mem_sleep)
     echo "cat mem_sleep | $(snap)" >> {c}/log
+    # calls/enable-selects-deep: as the reference's driver does, a written enable changes the selection by itself.
+    if [[ -e {c}/enable-selects-deep && $(raw "$f") == "[s2idle] deep" && $(raw {t}/s2r/parameters/enable) == 1 ]]; then
+      echo "s2idle [deep]"; exit 0
+    fi
     case $(raw "$f") in
       deep) [[ -e {c}/deep-ignored ]] && echo "[s2idle] deep" || echo "s2idle [deep]" ;;
       s2idle) [[ -e {c}/s2idle-ignored ]] && echo "s2idle [deep]" || echo "[s2idle] deep" ;;
@@ -120,7 +135,8 @@ esac
     stub(t, "rtcwake", snap + f'''echo "rtcwake $* | $(snap)" >> {c}/log
 case " $* " in
   *" -m disable "*) rm -f {c}/armed ;;
-  *) [[ ! -e {c}/fail-rtcwake ]] || exit 1; touch {c}/armed; echo "rtcwake: wakeup using rtc1" ;;
+  *) [[ ! -e {c}/fail-rtcwake ]] || exit 1; touch {c}/armed; echo "rtcwake: wakeup using $2"
+     [[ ! -e {c}/mailbox-gone-after-arm ]] || rm -f {t}/mailbox-node ;;
 esac
 ''')
     stub(t, "save", snap + f'''echo "save $* | $(snap)" >> {c}/log
@@ -135,7 +151,8 @@ echo "saved to the boot partition (sleep-drain-safe/saved/x.tar)."
 def run(t, *args, root=True, start=False):
     env = {"PATH": f"{t}/bin:/usr/bin", "RS_SAFE_FLAG": f"{t}/run/active", "RS_PROC_CMDLINE": f"{t}/proc-cmdline", "RS_S2R": f"{t}/s2r",
            "RS_MEM_SLEEP": f"{t}/mem_sleep", "RS_STATE": f"{t}/state", "RS_PM_TEST": f"{t}/pm_test", "RS_SEP_DRIVER": f"{t}/sepdrv",
-           "RS_RTC_SYS": f"{t}/rtc1", "RS_RTC_DEV": f"{t}/dev/rtc1", "RS_KMSG": f"{t}/kmsg", "RS_SAVE": f"{t}/bin/save", "RS_LOCK": f"{t}/lock"}
+           "RS_RTC_SYS": f"{t}/rtc1", "RS_RTC_DEV": f"{t}/dev/rtc1", "RS_KMSG": f"{t}/kmsg", "RS_SAVE": f"{t}/bin/save", "RS_LOCK": f"{t}/lock",
+           "RS_MAILBOX_NODE": f"{t}/mailbox-node", "RS_RTC_CLASS": f"{t}/rtcclass", "RS_DEV": f"{t}/dev"}
     cmd = [TOOL, *args]
     if root:
         cmd = ["bwrap", "--unshare-user", "--uid", "0", "--gid", "0", "--dev-bind", "/", "/"] + cmd
@@ -377,9 +394,10 @@ def go_stops():
         setup(t)
         flag(t, "deep-ignored")
         p, kinds = go(t)
-        check(p.returncode != 0 and "[deep] isn't selected" in p.stderr and no_suspend(t) and raw(t, "mem_sleep") == "s2idle\n" and "mem_sleep is back to: [s2idle] deep" in p.stdout
-              and not any(k.startswith(("save", "rtcwake")) for k in kinds) and not os.path.exists(f"{t}/kmsg"),
-              "go when mem_sleep doesn't select deep: it stops; s2idle is written back; nothing saved, armed, marked or suspended", p.stdout + p.stderr)
+        check(p.returncode != 0 and "[deep] isn't selected" in p.stderr and no_suspend(t) and raw(t, "mem_sleep") == "deep\n" and kinds[-1] == "cat mem_sleep"
+              and "COULD NOT" not in p.stderr and not any(k.startswith(("save", "rtcwake")) for k in kinds) and not os.path.exists(f"{t}/kmsg"),
+              "go when mem_sleep doesn't select deep: it stops; the selection is read again at the end and is what it was, so nothing is written back; nothing saved,"
+              " armed, marked or suspended", p.stdout + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         setup(t)
         write(f"{t}/mem_sleep", "s2idle deep\n")
@@ -541,13 +559,399 @@ def one_at_a_time():
         check(p.returncode != 0 and "couldn't open the lock" in p.stderr and untouched(t) and events(t) == [], "go when the lock can't be opened: refused, nothing written", p.stdout + p.stderr)
 
 
+def selection_before():
+    """Pullfrog on #137, from the first go on the real boot: enabling the reference's driver selects deep by itself, so the
+    selection to put back has to be read before the enable."""
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        flag(t, "enable-selects-deep")
+        p = run(t, "go")
+        ev = events(t)
+        kinds = [e[0] for e in ev]
+        first_enable = next(i for i, e in enumerate(ev) if e[1] == "1")
+        check(p.returncode == 0 and raw(t, "mem_sleep") == "s2idle\n" and "mem_sleep is back to: [s2idle] deep" in p.stdout.replace(f"{t}/", "")
+              and any(e[0] == "cat mem_sleep" for e in ev[:first_enable]) and "rtcwake -d rtc1 -m disable" in kinds and raw(t, "state") == "mem\n",
+              "go with a driver whose enable selects deep by itself: mem_sleep is read before the enable is written, and afterwards it is put back to s2idle, the"
+              " selection from before, not to the deep the enable made", p.stdout + p.stderr + str(ev[:first_enable + 2]))
+    # The same driver, and the run stops after the enable: the selection the enable changed is put back all the same.
+    for what, name in (("the save fails", "fail-save-1"), ("the alarm can't be armed", "fail-rtcwake"), ("the store reads enabled at the last check", "xart-after-arm")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            flag(t, "enable-selects-deep")
+            flag(t, name, b"enabled\n" if name == "xart-after-arm" else "")
+            p = run(t, "go")
+            check(p.returncode != 0 and raw(t, "state") == "" and raw(t, "mem_sleep") == "s2idle\n" and "mem_sleep is back to: [s2idle] deep" in p.stdout.replace(f"{t}/", ""),
+                  f"go with that driver when {what}: no suspend, and mem_sleep is put back to s2idle, not left at the deep the enable selected", p.stdout + p.stderr)
+    # An enable that doesn't take, with that driver or not: nothing changed the selection, and nothing is written to it.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        flag(t, "enable-ignored")
+        p = run(t, "go")
+        check(p.returncode != 0 and raw(t, "mem_sleep") == "[s2idle] deep\n" and "is back to" not in p.stdout and "COULD NOT" not in p.stderr,
+              "go when the enable doesn't take: the selection is what it was, and mem_sleep isn't written at all", p.stdout + p.stderr)
+    # deep selected before the run wrote anything: that is what was there, it says so, and it stays.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t, enable="Y")
+        write(f"{t}/mem_sleep", "s2idle [deep]\n")
+        p = run(t, "go")
+        check(p.returncode == 0 and "0. NOTE: " in p.stdout and "has deep selected already, before this run wrote anything" in p.stdout
+              and "a lid close is then a deep sleep with no wake armed" in p.stdout and raw(t, "state") == "mem\n",
+              "go with deep selected before it wrote anything: it says so, and that deep is what stays afterwards", p.stdout + p.stderr)
+
+
+def up_setup(t, default=True, devices=None, klog=None, cmdline=None, rtcs=None, mailbox=True):
+    """The upstream kernel's boot: no apple_s2r module, the sleep targets masked, the loader's mailbox in the device tree,
+    the sleep driver's line in the log, deep offered (and selected, if it is the default), and the RTCs by name."""
+    setup(t, devices=devices, klog=UP_BASE + (UP_DEFAULT if default else UP_AVAILABLE) if klog is None else klog)
+    shutil.rmtree(f"{t}/s2r")
+    write(f"{t}/proc-cmdline", (f"root=UUID=aaaa rw quiet {MASKS} sleepdrain.safe" if cmdline is None else cmdline) + "\n")
+    write(f"{t}/mem_sleep", "s2idle [deep]\n" if default else "[s2idle] deep\n")
+    write(f"{t}/klog-after", UP_AFTER)
+    if mailbox:
+        write(f"{t}/mailbox-node", b"\x00\x00\x00\x08")
+    for name, (label, dev) in ({"rtc0": ("rtc-macsmc macsmc-rtc", True), "rtc1": (PMU, True)} if rtcs is None else rtcs).items():
+        write(f"{t}/rtcclass/{name}/name", label + "\n")
+        write(f"{t}/rtcclass/{name}/wakealarm", "")
+        if dev and not os.path.exists(f"{t}/dev/{name}"):
+            write(f"{t}/dev/{name}", "")
+        if not dev and os.path.exists(f"{t}/dev/{name}"):
+            os.remove(f"{t}/dev/{name}")
+    os.makedirs(f"{t}/rtcclass", exist_ok=True)
+
+
+def up_untouched(t, mem="s2idle [deep]\n"):
+    ev = [e[0] for e in events(t)]
+    return (raw(t, "mem_sleep") == mem and raw(t, "state") in ("", None) and not os.path.exists(f"{t}/kmsg")
+            and not any(e.startswith(("save", "rtcwake", "journalctl")) for e in ev))
+
+
+def oks(o):
+    return o.count("\nok      ") + o.startswith("ok      ")
+
+
+def upstream_happy():
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        p = run(t, "--upstream", "check")
+        o = p.stdout
+        check(p.returncode == 0 and oks(o) == 7 and "NOT OK" not in o and "OPEN" not in o and "all of the preconditions hold" in o
+              and "systemd's five sleep targets are masked on the kernel's command line" in o and "the boot loader's mailbox is in the device tree" in o
+              and "the kernel log has the sleep driver's line: " + UP_DEFAULT.strip() in o and "offers deep: s2idle [deep]" in o
+              and 'the timed wake can be armed on rtc1, named "' + PMU + '"' in o and "leave" in o and "(deep is selected)" in o
+              and "arm the wake: rtcwake -d rtc1 -m no -s SECONDS" in o and "--xart-writable-ok" not in o and up_untouched(t),
+              "--upstream check with everything in place: the six findings ok, the store reported read-only, the PMU's RTC found by name, what go would do; nothing changed",
+              o + p.stderr)
+        p = run(t, "--upstream", "go")
+        o, ev = p.stdout, events(t)
+        kinds = [e[0] for e in ev]
+        saves = [i for i, k in enumerate(kinds) if k == "save save"]
+        arms = [i for i, k in enumerate(kinds) if k.startswith("rtcwake") and "-m no" in k]
+        before = [i for i, e in enumerate(ev) if e[3] == ""]
+        check(p.returncode == 0 and len(saves) == 2 and len(arms) == 1 and saves[0] < arms[0] < len(before) <= saves[1] and before == list(range(len(before)))
+              and kinds[arms[0]] == "rtcwake -d rtc1 -m no -s 60" and all(e[2] == "s2idle [deep]" for e in ev) and raw(t, "state") == "mem\n",
+              "--upstream go with deep the default: mem_sleep is never written; the save, then the alarm on the RTC found by name (rtcwake -d rtc1 -m no -s 60), then"
+              " mem to state; the second save after it", str(ev))
+        mark = raw(t, "kmsg") or ""
+        check(mark.count("\n") == 1 and "upstream driver, mem_sleep deep, wake armed 60 s from now on rtc1" in mark and "xART writable" not in mark
+              and ev[len(before) - 1][0] == "cat xart" and "4. the mailbox node is there still, and the store reads read-only still" in o,
+              "    the kernel log is marked once; the last thing before the write is the look at the mailbox node and the store", mark + str(ev))
+        lines = o[o.index("the kernel log since the attempt"):] if "the kernel log since the attempt" in o else ""
+        check("the write of mem returned without an error after " in o and "PM: suspend entry (deep)" in lines and "apple-sleep 28e580000.sleep: entering" in lines
+              and "boot object resumes 1" in lines and "PM: suspend exit" in lines and "an unrelated line" not in o and "an early line" not in lines
+              and "sleep is mentioned early" not in lines and "ref-sleep: attempt" not in lines
+              and "the boot object's resume count: 0 by the driver's line at its probe, 1 by a line since the attempt" in o and "saved this boot's log again" in o,
+              "    afterwards: the write's result and duration, the log's lines since the mark that mention sleep, the boot object, PM: or suspend, the resume count"
+              " from before and after, the second save", o + p.stderr)
+        check(raw(t, "mem_sleep") == "s2idle [deep]\n" and "mem_sleep is left as it is: s2idle [deep]" in o.replace(f"{t}/", "") and "is back to" not in o
+              and kinds.count("rtcwake -d rtc1 -m disable") == 1 and not os.path.exists(f"{t}/s2r"),
+              "    mem_sleep is left as it is afterwards, and said to be; the alarm is switched off; nothing of the reference's driver is touched", o + str(kinds[-4:]))
+    # Not the default: deep is selected by go, read back, and stays.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, default=False)
+        p = run(t, "--upstream", "check")
+        check(p.returncode == 0 and "write deep to" in p.stdout and UP_AVAILABLE.strip() in p.stdout and up_untouched(t, "[s2idle] deep\n"),
+              "--upstream check where deep is available and not the default: go would select it", p.stdout + p.stderr)
+        p = run(t, "--upstream", "go", "30")
+        ev = events(t)
+        i_deep = next((i for i, e in enumerate(ev) if e[2] == "deep"), None)
+        saves = [i for i, e in enumerate(ev) if e[0] == "save save"]
+        check(p.returncode == 0 and i_deep is not None and ev[i_deep][0] == "cat mem_sleep" and i_deep < saves[0] and raw(t, "mem_sleep") == "deep\n"
+              and "1. wrote deep to" in p.stdout and "the boot object's resume count: 3 by the driver's line at its probe, 1 by a line since the attempt" in p.stdout
+              and "rtcwake -d rtc1 -m no -s 30" in [e[0] for e in ev],
+              "--upstream go 30 there: deep is written and read back before the save, and is still the selection afterwards (not put back)", p.stdout + p.stderr + str(ev))
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, default=False)
+        flag(t, "deep-ignored")
+        p = run(t, "--upstream", "go")
+        kinds = [e[0] for e in events(t)]
+        check(p.returncode != 0 and "[deep] isn't selected" in p.stderr and raw(t, "state") == "" and not any(k.startswith(("save", "rtcwake")) for k in kinds),
+              "--upstream go when mem_sleep doesn't take deep: it stops; nothing saved, armed or suspended", p.stdout + p.stderr)
+    # No later line gives the count.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        write(f"{t}/klog-after", "[  100.1] PM: suspend entry (deep)\n[  160.1] PM: suspend exit\n")
+        p = run(t, "--upstream", "go")
+        check(p.returncode == 0 and "the boot object's resume count: 0 by the driver's line at its probe; no line since the attempt gives it" in p.stdout,
+              "--upstream go when no line since the attempt gives the resume count: said", p.stdout + p.stderr)
+
+
+def upstream_preconditions():
+    def no_flag(t): os.remove(f"{t}/run/active")
+    def no_word(t): write(f"{t}/proc-cmdline", f"root=UUID=aaaa rw quiet {MASKS}\n")
+    def no_node(t): os.remove(f"{t}/mailbox-node")
+    def no_line(t): write(f"{t}/klog-base", UP_BASE)
+    def none_line(t): write(f"{t}/klog-base", UP_BASE + UP_NONE)
+    def both_lines(t): write(f"{t}/klog-base", UP_BASE + UP_DEFAULT + UP_NONE)
+    def ref_line(t): write(f"{t}/klog-base", BASE)
+    def no_deep(t): write(f"{t}/mem_sleep", "[s2idle]\n")
+    def deeper(t): write(f"{t}/mem_sleep", "[s2idle] deeper\n")
+    cases = [("the safe boot's marker isn't there", no_flag, "not a safe boot"),
+             ("sleepdrain.safe isn't on the kernel's command line", no_word, "sleepdrain.safe isn't on the kernel's command line"),
+             ("the mailbox node isn't in the device tree", no_node, "the boot loader gave this kernel no mailbox"),
+             ("the kernel log has no line of the sleep driver", no_line, 'the kernel log has no "deep sleep ...: boot object resumes N" line'),
+             ("the kernel log has the driver's no-mailbox line", none_line, 'the kernel log has the sleep driver\'s "no deep sleep" line'),
+             ("the kernel log has both the driver's line and its no-mailbox line", both_lines, 'the kernel log has the sleep driver\'s "no deep sleep" line'),
+             ("the kernel log has the reference driver's mailbox line and not this driver's", ref_line, 'the kernel log has no "deep sleep ...: boot object resumes N" line'),
+             ("mem_sleep doesn't offer deep", no_deep, "doesn't offer deep: [s2idle]"),
+             ("mem_sleep offers only something that starts like deep", deeper, "doesn't offer deep")]
+    for x in TARGETS:
+        line = f"root=UUID=aaaa rw quiet {MASKS.replace(f'systemd.mask={x}.target', '').replace('  ', ' ')} sleepdrain.safe"
+        cases.append((f"the mask of {x}.target isn't on the command line", lambda t, line=line: write(f"{t}/proc-cmdline", line + "\n"),
+                      f"systemd's sleep targets are not all masked on the kernel's command line (not: {x}.target)"))
+    cases += [("no mask is on the command line", lambda t: write(f"{t}/proc-cmdline", "root=UUID=aaaa rw quiet sleepdrain.safe\n"),
+               "(not: sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target)"),
+              ("the masks are on the command line only after a --", lambda t: write(f"{t}/proc-cmdline", f"root=UUID=aaaa rw sleepdrain.safe -- {MASKS}\n"),
+               "systemd's sleep targets are not all masked"),
+              ("a word only looks like one of the masks", lambda t: write(f"{t}/proc-cmdline", f"root=UUID=aaaa rw {MASKS}x sleepdrain.safe\n"),
+               "(not: suspend-then-hibernate.target)")]
+    for what, do, why in cases:
+        with tempfile.TemporaryDirectory() as t:
+            up_setup(t)
+            do(t)
+            mem = raw(t, "mem_sleep")
+            for cmd in (["--upstream", "check"], ["--upstream", "go"], ["--upstream", "go", "--xart-writable-ok", "--no-timed-wake"]):
+                p = run(t, *cmd)
+                o = p.stdout
+                check(p.returncode != 0 and "NOT OK  " in o and why in o and o.count("NOT OK") == 1 and oks(o) == 6 and up_untouched(t, mem) and "all of the preconditions hold" not in o
+                      and (("would refuse and write nothing" in o) if cmd[1] == "check" else ("nothing written, no suspend asked for" in p.stderr)),
+                      f"{' '.join(cmd)} when {what}: that finding NOT OK, the others ok, nothing written, whatever options are given", o + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, mailbox=False, cmdline="root=x", klog=UP_BASE)
+        os.remove(f"{t}/run/active")
+        write(f"{t}/mem_sleep", "[s2idle]\n")
+        p = run(t, "--upstream", "go")
+        check(p.returncode != 0 and p.stdout.count("NOT OK") == 6 and "6 of the preconditions don't hold" in p.stderr and up_untouched(t, "[s2idle]\n"),
+              "--upstream go with none of the six holding: all six are said, nothing written", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "fail-dmesg")
+        flag(t, "journal-works")
+        p = run(t, "--upstream", "go")
+        check(p.returncode == 0 and "the kernel log has the sleep driver's line" in p.stdout and "boot object resumes 1" in p.stdout,
+              "--upstream go when only the journal has the kernel log: the driver's line and the lines since the mark come from it", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        for cmd in (["--upstream", "check"], ["--upstream", "go"]):
+            p = run(t, *cmd, root=False)
+            check(p.returncode != 0 and "run as root" in p.stderr and up_untouched(t) and events(t) == [], f"{' '.join(cmd)} without root: refused", p.stdout + p.stderr)
+        for args in (["--upstream"], ["--upstream", "sleep"], ["--upstream", "check", "x"], ["--upstream", "go", "60", "70"], ["--upstream", "go", "--force"],
+                     ["--upstream", "go", "--rtc"], ["go", "--upstream"], ["check", "--upstream"]):
+            p = run(t, *args)
+            check(p.returncode != 0 and ("ref-sleep --upstream check | --upstream go [SECONDS] [--xart-writable-ok] [--no-timed-wake] [--rtc rtcN]" in p.stderr
+                                         or (args[0] == "go" and "SECONDS is a whole number" in p.stderr))
+                  and up_untouched(t) and events(t) == [], f"ref-sleep {' '.join(args)}: refused with the usage (or, after the reference's go, as a SECONDS that isn't one), nothing done",
+                  p.stdout + p.stderr)
+        for bad in ("abc", "14", "3601", "-5"):
+            p = run(t, "--upstream", "go", bad)
+            check(p.returncode != 0 and up_untouched(t) and events(t) == [], f"--upstream go {bad!r}: refused before anything is read", p.stdout + p.stderr)
+        for bad in ("rtc", "1", "/dev/rtc1", "rtc1/../x", "rtc 1", ""):
+            p = run(t, "--upstream", "go", "--rtc", bad)
+            check(p.returncode != 0 and ("--rtc takes an RTC's name" in p.stderr or "usage" in p.stderr) and up_untouched(t) and events(t) == [],
+                  f"--upstream go --rtc {bad!r}: refused before anything is read", p.stdout + p.stderr)
+        p = run(t, "--upstream", "go", "--no-timed-wake", "--rtc", "rtc1")
+        check(p.returncode != 0 and "--no-timed-wake and --rtc together" in p.stderr and up_untouched(t) and events(t) == [], "--upstream go --no-timed-wake --rtc rtc1: refused, they contradict", p.stderr)
+        with open(f"{t}/lock", "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            p = run(t, "--upstream", "go")
+            check(p.returncode != 0 and "another ref-sleep go is running" in p.stderr and up_untouched(t) and events(t) == [],
+                  "--upstream go while the lock is held (the same lock as the reference's go): it ends at once, nothing read or written", p.stdout + p.stderr)
+
+
+def upstream_store():
+    """The enclave's store with a kernel that has no read-only switch: always reported, and go on a store not shown
+    read-only only with the owner's decision stated."""
+    MEANS = "--xart-writable-ok stands for the owner's decision that test boots of this kernel run with the Secure Enclave's store writable, as every regular boot of this Mac does"
+    states = (("the device says enabled", {DEV: b"enabled\n"}, "reads $'enabled\\n'"),
+              ("no device is bound to apple_sep", {}, "no device is bound to apple_sep"),
+              ("the bound device has no such attribute, as with a driver that has no diag/xart", {DEV: None}, "diag/xart isn't there or can't be read"),
+              ("the attribute says disabled with no newline", {DEV: b"disabled"}, "which isn't exactly"),
+              ("one of two devices says enabled", {DEV: b"disabled\n", "396500000.sep": b"enabled\n"}, "396500000.sep's diag/xart reads"))
+    for what, devices, why in states:
+        with tempfile.TemporaryDirectory() as t:
+            up_setup(t, devices=devices)
+            p = run(t, "--upstream", "check")
+            o = p.stdout
+            check(p.returncode == 0 and "OPEN    the Secure Enclave's store (xART) is NOT shown read-only: " in o and why in o and "It is taken to be writable" in o
+                  and oks(o) == 6 and "NOT OK" not in o and "so go needs --xart-writable-ok. " + MEANS in o and "It is a decision, not a check" in o and up_untouched(t),
+                  f"--upstream check when {what}: reported as open, not as a failed precondition; it says go needs --xart-writable-ok and what that stands for", o + p.stderr)
+            p = run(t, "--upstream", "go")
+            check(p.returncode != 0 and "is not shown read-only" in p.stderr and "--xart-writable-ok wasn't given: nothing written, no suspend asked for" in p.stderr
+                  and MEANS in p.stderr and "because this kernel's apple_sep has no switch for a read-only store" in p.stderr and "It is a decision, not a check" in p.stderr
+                  and up_untouched(t),
+                  f"--upstream go when {what}, without the option: refused with nothing written, saying what the option stands for", p.stdout + p.stderr)
+            p = run(t, "--upstream", "go", "--xart-writable-ok")
+            mark = raw(t, "kmsg") or ""
+            check(p.returncode == 0 and "--xart-writable-ok: this attempt is made with the Secure Enclave's store WRITABLE, by the owner's decision" in p.stdout
+                  and raw(t, "state") == "mem\n" and "xART writable (--xart-writable-ok)" in mark and "4. the mailbox node is there still\n" in p.stdout,
+                  f"--upstream go --xart-writable-ok when {what}: it says the store is writable, marks the kernel log with it, and goes on", p.stdout + p.stderr)
+    # Shown read-only at the start and not at the last look.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "xart-after-arm", b"enabled\n")
+        p = run(t, "--upstream", "go")
+        kinds = [e[0] for e in events(t)]
+        check(p.returncode != 0 and "is no longer shown read-only" in p.stderr and "No suspend asked for (--xart-writable-ok wasn't given)" in p.stderr and raw(t, "state") == ""
+              and "rtcwake -d rtc1 -m disable" in kinds,
+              "--upstream go when the store reads read-only at the start and enabled at the last look, without the option: no suspend; the alarm switched off", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "xart-after-arm", b"enabled\n")
+        p = run(t, "--upstream", "go", "--xart-writable-ok")
+        check(p.returncode == 0 and "THE STORE IS NO LONGER SHOWN READ-ONLY" in p.stdout and "which --xart-writable-ok covers" in p.stdout and raw(t, "state") == "mem\n",
+              "    the same with the option: said in capitals, and the attempt is made", p.stdout + p.stderr)
+    # The option where the store is shown read-only: nothing changes.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        p = run(t, "--upstream", "go", "--xart-writable-ok")
+        check(p.returncode == 0 and "WRITABLE" not in p.stdout and "xART writable" not in (raw(t, "kmsg") or ""),
+              "--upstream go --xart-writable-ok with the store shown read-only: it isn't called writable", p.stdout + p.stderr)
+
+
+def upstream_wake():
+    """The alarm's RTC is the one named as the PMU's, whatever its number; with none, or several, go needs to be told."""
+    SMC = "rtc-macsmc macsmc-rtc"
+    cases = (("the PMU's RTC is rtc0", {"rtc0": (PMU, True), "rtc1": (SMC, True)}, "rtc0"),
+             ("the PMU's RTC is rtc2", {"rtc0": (SMC, True), "rtc1": ("rtc-other", True), "rtc2": ("apple-PMU-rtc", True)}, "rtc2"),
+             ("two RTCs are named as the PMU's and only one has a device node", {"rtc0": (PMU, False), "rtc1": (PMU, True)}, "rtc1"))
+    for what, rtcs, want in cases:
+        with tempfile.TemporaryDirectory() as t:
+            up_setup(t, rtcs=rtcs)
+            p = run(t, "--upstream", "go", "45")
+            kinds = [e[0] for e in events(t)]
+            check(p.returncode == 0 and f"rtcwake -d {want} -m no -s 45" in kinds and f"rtcwake -d {want} -m disable" in kinds and sum(k.startswith("rtcwake") for k in kinds) == 2
+                  and f"wake armed 45 s from now on {want}" in raw(t, "kmsg"),
+                  f"--upstream go when {what}: the alarm is armed, and switched off, on {want}", p.stdout + p.stderr + str(kinds))
+    none = (("no RTC is named as the PMU's", {"rtc0": (SMC, True), "rtc1": ("rtc-other", True)}, 'no RTC has "pmu" in its name'),
+            ("there is no RTC at all", {}, 'no RTC has "pmu" in its name'),
+            ("the PMU's RTC has no device node", {"rtc0": (SMC, True), "rtc1": (PMU, False)}, 'no RTC has "pmu" in its name'),
+            ("two RTCs are named as the PMU's", {"rtc0": (SMC, True), "rtc1": (PMU, True), "rtc2": ("apple-pmu-rtc", True)}, 'more than one RTC has "pmu" in its name (rtc1 rtc2'))
+    for what, rtcs, why in none:
+        with tempfile.TemporaryDirectory() as t:
+            up_setup(t, rtcs=rtcs)
+            p = run(t, "--upstream", "check")
+            check(p.returncode == 0 and "no timed wake can be armed: " + why in p.stdout and "arm NO timed wake, and only with --no-timed-wake" in p.stdout and up_untouched(t),
+                  f"--upstream check when {what}: it says no timed wake can be armed, and that go needs --no-timed-wake", p.stdout + p.stderr)
+            p = run(t, "--upstream", "go")
+            check(p.returncode != 0 and "no timed wake can be armed: " + why in p.stderr and "--no-timed-wake goes on without one" in p.stderr and "Nothing written" in p.stderr and up_untouched(t),
+                  f"--upstream go when {what}: it stops with nothing written, naming --no-timed-wake", p.stdout + p.stderr)
+            p = run(t, "--upstream", "go", "--no-timed-wake")
+            kinds = [e[0] for e in events(t)]
+            check(p.returncode == 0 and "3. NO TIMED WAKE IS ARMED (--no-timed-wake). The power button, a key or the lid are the wakes" in p.stdout
+                  and not any(k.startswith("rtcwake") for k in kinds) and raw(t, "state") == "mem\n" and "no timed wake" in raw(t, "kmsg"),
+                  f"--upstream go --no-timed-wake when {what}: it says no timed wake is armed and what the wakes are, calls rtcwake not at all, and makes the attempt",
+                  p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, rtcs={"rtc0": (SMC, True), "rtc1": (PMU, True), "rtc2": ("apple-pmu-rtc", True)})
+        p = run(t, "--upstream", "go", "--rtc", "rtc2")
+        kinds = [e[0] for e in events(t)]
+        check(p.returncode == 0 and "rtcwake -d rtc2 -m no -s 60" in kinds and "rtcwake -d rtc2 -m disable" in kinds and 'rtc2, named "apple-pmu-rtc" (--rtc)' in p.stdout,
+              "--upstream go --rtc rtc2 with two candidates: the named one is armed", p.stdout + p.stderr)
+        write(f"{t}/state", "")
+        p = run(t, "--upstream", "go", "--rtc=rtc0")
+        check(p.returncode == 0 and "rtcwake -d rtc0 -m no -s 60" in [e[0] for e in events(t)], "    --rtc=rtc0, an RTC not named as the PMU's: armed on the owner's word", p.stdout + p.stderr)
+        n = len(events(t))
+        write(f"{t}/state", "")
+        os.remove(f"{t}/kmsg")
+        p = run(t, "--upstream", "go", "--rtc", "rtc7")
+        check(p.returncode != 0 and "there is no rtc7 with a" in p.stderr and "Nothing written" in p.stderr and raw(t, "state") == "" and not os.path.exists(f"{t}/kmsg"),
+              "    --rtc rtc7, which isn't there: it stops with nothing written", p.stdout + p.stderr)
+    # --no-timed-wake with the PMU's RTC there: the owner's word is that no alarm is armed.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        p = run(t, "--upstream", "go", "--no-timed-wake")
+        check(p.returncode == 0 and "NO TIMED WAKE IS ARMED (--no-timed-wake)" in p.stdout and not any(e[0].startswith("rtcwake") for e in events(t)) and raw(t, "state") == "mem\n",
+              "--upstream go --no-timed-wake with the PMU's RTC there: no alarm is armed, as told", p.stdout + p.stderr)
+
+
+def upstream_stops():
+    def go(t, *args):
+        p = run(t, "--upstream", "go", *args)
+        return p, [e[0] for e in events(t)]
+
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "fail-save-1")
+        p, kinds = go(t)
+        check(p.returncode != 0 and "the save failed" in p.stderr and "No suspend asked for" in p.stderr and raw(t, "state") == "" and not any(k.startswith("rtcwake") for k in kinds)
+              and not os.path.exists(f"{t}/kmsg"), "--upstream go when the save fails: no record, no attempt; no alarm armed, nothing marked", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "fail-rtcwake")
+        p, kinds = go(t)
+        check(p.returncode != 0 and "rtcwake couldn't arm rtc1" in p.stderr and raw(t, "state") == "" and not os.path.exists(f"{t}/kmsg"),
+              "--upstream go when rtcwake fails: it stops (a timed wake was expected), nothing marked or suspended", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "mailbox-gone-after-arm")
+        p, kinds = go(t)
+        check(p.returncode != 0 and "mailbox-node is no longer there. No suspend asked for" in p.stderr and raw(t, "state") == "" and "rtcwake -d rtc1 -m disable" in kinds
+              and kinds.count("save save") == 1,
+              "--upstream go when the mailbox node is gone at the last look, after the alarm was armed: no suspend, and the alarm is switched off", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        os.remove(f"{t}/state")
+        os.makedirs(f"{t}/state")
+        p, kinds = go(t)
+        check(p.returncode != 0 and "THE WRITE OF mem FAILED after " in p.stdout and kinds.count("save save") == 2 and "rtcwake -d rtc1 -m disable" in kinds
+              and "mem_sleep is left as it is" in p.stdout,
+              "--upstream go when the write of mem fails: said with the error; the log's lines, the second save and the alarm's switching-off all the same; exit non-zero",
+              p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        flag(t, "fail-save-2")
+        p, kinds = go(t)
+        check(p.returncode != 0 and "the save after the attempt failed" in p.stderr and "saved this boot's log again" not in p.stdout and raw(t, "state") == "mem\n",
+              "--upstream go when the save after the attempt fails: said, exit non-zero", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        write(f"{t}/pm_test", "none core processors platform [devices] freezer\n")
+        for cmd in ("check", "go"):
+            p = run(t, "--upstream", cmd)
+            check("NOTE:" in p.stdout and "not a real one" in p.stdout, f"--upstream {cmd} with pm_test set: the note that a suspend would be a test of one", p.stdout + p.stderr)
+    # The reference's commands in this boot, and the upstream ones in the reference's: each says what it misses.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t)
+        p = run(t, "go")
+        check(p.returncode != 0 and "this kernel doesn't have the reference's driver" in p.stdout and raw(t, "state") == "",
+              "ref-sleep go (the reference's) in the upstream kernel's boot: refused for the reference's own preconditions, nothing written", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        p = run(t, "--upstream", "go", "--xart-writable-ok", "--no-timed-wake")
+        check(p.returncode != 0 and p.stdout.count("NOT OK") >= 3 and untouched(t), "ref-sleep --upstream go in the reference kernel's boot: refused, nothing written", p.stdout + p.stderr)
+
+
 def source():
     src = open(TOOL).read()
     code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     check(not any(w in code for w in ("insmod", "modprobe", "rmmod", "boot.bin", "ref-loader", "/boot", "grub")),
           "ref-sleep's code never loads or unloads a module and names nothing of the loader or the boot partition")
-    check(code.count('> "$STATE"') == 1 and code.count('> "$ENABLE"') == 1 and code.count('> "$MEM_SLEEP"') == 2,
-          "    it has one write to state, one to enable, and two to mem_sleep (deep, and the selection put back)")
+    check(code.count('> "$STATE"') == 2 and code.count('> "$ENABLE"') == 1 and code.count('> "$MEM_SLEEP"') == 3,
+          "    it has one write to state in each of its two modes, one to enable, and three to mem_sleep (deep in each mode, and the reference mode's putting-back)")
+    up = code[code.index("up_go() {"):]
+    check('"$ENABLE"' not in up and "mem_prev=" not in up and up.count('> "$MEM_SLEEP"') == 1 and up.count('> "$STATE"') == 1,
+          "    the upstream go never touches the reference driver's enable and never sets a selection to put back")
+    words = [l for f in ("ref-sleep", "test-kernel", "sleep-drain-safe") for l in open(os.path.join(ROOT, f)).read().splitlines() if l.startswith("MASK_WORDS=")]
+    check(words == [f'MASK_WORDS="{MASKS}"'] * 3, "ref-sleep, test-kernel and sleep-drain-safe have the same five mask words", str(words))
     inst, un = open(os.path.join(ROOT, "install.sh")).read(), open(os.path.join(ROOT, "uninstall.sh")).read()
     check("ref-sleep" not in inst and "ref-sleep" not in un, "install.sh doesn't install ref-sleep: it is run by its full path")
 
@@ -557,6 +961,12 @@ def main():
     one_at_a_time()
     preconditions()
     go_stops()
+    selection_before()
+    upstream_happy()
+    upstream_preconditions()
+    upstream_store()
+    upstream_wake()
+    upstream_stops()
     source()
     print("all ok" if not fails else f"{fails} failed")
     return 1 if fails else 0
