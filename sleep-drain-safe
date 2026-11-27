@@ -5,6 +5,7 @@
 #   sleep-drain-safe boot [--no-sep | --sep-ro]  the next restart only is a safe boot (root)
 #   sleep-drain-safe status         is this boot safe, and is the next one?
 #   sleep-drain-safe sepro-cmdline [KERNEL]  print the command line "boot --sep-ro" gives its entry
+#   sleep-drain-safe masked-cmdline [KERNEL] print a safe entry's command line with systemd's sleep targets masked
 #   sleep-drain-safe save [PATH..]  in a safe boot: keep results (root)
 #   sleep-drain-safe collect        in the next regular boot: put them in place (root)
 #   sleep-drain-safe remove         remove the image and the GRUB entry (root)
@@ -54,6 +55,18 @@
 # root. For test-kernel, which gives a test kernel a safe entry of its own:
 # KERNEL is that kernel's path as its entry has it (/vmlinuz-linux-aurora if not
 # given), which counts toward the length the kernel's command line may have.
+#
+# "masked-cmdline" prints, the same way and after the same checks on the regular
+# line, a safe entry's line of another kind: the regular line, then
+# systemd.mask= for each of systemd's five sleep targets (sleep, suspend,
+# hibernate, hybrid-sleep, suspend-then-hibernate; one the regular line masks
+# already isn't said twice), then sleepdrain.safe. For a test kernel whose
+# sleep driver makes deep sleep the default as it loads: with the targets
+# masked from the boot's first moment, no lid close, idle timer or systemctl
+# suspend starts a sleep in it, and only a write to /sys/power/state does. It
+# has none of the Secure Enclave driver's words: it asks nothing of the store.
+# No entry of this script's own has that line; "status" says when the running
+# boot's command line has the five.
 set -euo pipefail
 
 GRUB_CFG=/boot/grub/grub.cfg
@@ -66,6 +79,8 @@ ENTRY_SEPRO=sleep-drain-safe-sepro
 # What boot --sep-ro's entry adds to the regular line, and the driver's two parameters it sets.
 SEPRO_WORDS="apple_sep.xart_writes=0 apple_sep.provision_keybag=0"
 SEPRO_PARAMS="xart_writes provision_keybag"
+# What masked-cmdline adds: systemd's sleep.target and the four it pulls in or stands beside.
+MASK_WORDS="systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=hibernate.target systemd.mask=hybrid-sleep.target systemd.mask=suspend-then-hibernate.target"
 RUN=/run/sleep-drain-safe
 # The kernel's own module blacklist (readable by root alone), and its command line.
 KPARAM=/sys/module/kernel/parameters/module_blacklist
@@ -329,6 +344,49 @@ set_sepro_args() {
   asks_sepro "$sepro_args" || die "couldn't put apple_sep's read-only parameters on: $1"
 }
 
+# has_word LINE WORD: LINE has WORD as one of its words, before any "--".
+has_word() {
+  local a
+  local -a w
+  read -ra w <<< "$1"
+  for a in "${w[@]}"; do
+    [[ $a != -- ]] || break
+    [[ $a != "$2" ]] || return 0
+  done
+  return 1
+}
+
+# masks_on LINE: sets masks_n to how many of the five sleep targets a command line masks, and masks_missing to the ones
+# it doesn't. (Called as it stands, not in a substitution: both are for the caller.)
+masks_on() {
+  local m
+  masks_n=0 masks_missing=
+  for m in $MASK_WORDS; do
+    if has_word "$1" "$m"; then masks_n=$((masks_n + 1)); else masks_missing+="${masks_missing:+ }${m#systemd.mask=}"; fi
+  done
+}
+
+# set_masked_args CMDLINE: sets masked_args to what follows the kernel's path in a masked safe entry's linux line, for
+# a regular line check_regular() passes: that line, each of the five mask words it doesn't have already, the hook's
+# flag. Dies if the line it made doesn't have each of the five exactly once.
+set_masked_args() {
+  local m a n
+  local -a w
+  masked_args=$1
+  for m in $MASK_WORDS; do
+    has_word "$1" "$m" || masked_args+=" $m"
+  done
+  masked_args+=" sleepdrain.safe"
+  read -ra w <<< "$masked_args"
+  for m in $MASK_WORDS; do
+    n=0
+    for a in "${w[@]}"; do
+      [[ $a != "$m" ]] || n=$((n + 1))
+    done
+    ((n == 1)) || die "couldn't leave the masked entry with $m exactly once (the regular line has it $((n - 1)) times more); nothing written, nothing selected: $1"
+  done
+}
+
 # have_entry CFG ID LINE: CFG's menu entry ID has exactly LINE as its linux line.
 have_entry() {
   # Through the environment: awk -v would read backslashes in the line as escapes.
@@ -471,22 +529,33 @@ EOF
   fi
 }
 
-# sepro-cmdline [KERNEL]: what follows the kernel's path in the --sep-ro entry's linux line, as "boot --sep-ro" would
-# write it now, after that command's checks on it. Writes nothing and selects nothing; no root. KERNEL is the path an
-# entry gives the kernel (GRUB puts BOOT_IMAGE= and that path before the line), for an entry of another kernel's.
-cmd_sepro_cmdline() {
-  (($# <= 1)) || die "usage: sleep-drain-safe sepro-cmdline [KERNEL]"
-  local kernel=${1:-/vmlinuz-linux-aurora} cmdline sepro_args
+# sepro-cmdline [KERNEL] and masked-cmdline [KERNEL] (safe_cmdline KIND [KERNEL]): what follows the kernel's path in
+# a safe entry's linux line of that kind, made from the regular line as it is now, after the checks "boot" makes on
+# that line and on the one made from it. Writes nothing and selects nothing; no root. KERNEL is the path an entry gives
+# the kernel (GRUB puts BOOT_IMAGE= and that path before the line), for an entry of another kernel's.
+#   sepro: the line "boot --sep-ro" writes for its own entry, refused as there if the regular line keeps apple_sep out.
+#   masked: the regular line, systemd's five sleep targets masked, the hook's flag; no word for the enclave's driver.
+cmd_safe_cmdline() {
+  local kind=$1
+  shift
+  (($# <= 1)) || die "usage: sleep-drain-safe $kind-cmdline [KERNEL]"
+  local kernel=${1:-/vmlinuz-linux-aurora} cmdline sepro_args masked_args args
   [[ $kernel == /* && $kernel != *' '* ]] && followable "$kernel" ||
     die "a kernel's path starts with / and has only letters, digits and _ = . , : / @ % + - in it: $(printf '%q' "$kernel")"
   [[ -r $GRUB_CFG ]] || die "can't read $GRUB_CFG (in a safe boot /boot isn't mounted): no command line to copy"
   cmdline=$(regular_cmdline)
   [[ -n $cmdline ]] || die "no /vmlinuz-linux-aurora entry in $GRUB_CFG to copy the command line from"
   check_regular "$cmdline"
-  refuse_sep_out "$cmdline"
-  set_sepro_args "$cmdline"
-  fits "linux $kernel $sepro_args" || die_long
-  echo "$sepro_args"
+  if [[ $kind == sepro ]]; then
+    refuse_sep_out "$cmdline"
+    set_sepro_args "$cmdline"
+    args=$sepro_args
+  else
+    set_masked_args "$cmdline"
+    args=$masked_args
+  fi
+  fits "linux $kernel $args" || die_long
+  echo "$args"
 }
 
 cmd_status() {
@@ -533,6 +602,16 @@ cmd_status() {
         odd="${d##*/}'s $XART_ATTR reads $(printf '%q' "${v%.}"), which is neither \"enabled\" nor \"disabled\" and a newline"
       fi
     done
+    # The sleep targets: what this boot's command line asks of systemd (masked-cmdline's five words). All five: said.
+    # Some of them: said too, since a boot that looks guarded and isn't is the worse case.
+    local nm
+    masks_on "$(< "$PROC_CMDLINE")"
+    nm=$masks_n
+    if ((nm == 5)); then
+      echo "systemd's sleep targets are masked for this boot (its command line has systemd.mask= for all five: sleep, suspend, hibernate, hybrid-sleep, suspend-then-hibernate): no lid close, idle timer or systemctl suspend starts a sleep in it; a write to /sys/power/state still does"
+    elif ((nm)); then
+      echo "ONLY $nm of systemd's five sleep targets are masked on this boot's command line (not: $masks_missing): a sleep can still be started through systemd"
+    fi
     if ((open)); then
       echo "the Secure Enclave's store (xART) is OPEN TO WRITES in this boot: the bound driver's $XART_ATTR reads \"enabled\". The command line $asks"
     elif ((n && ro == n)); then
@@ -724,9 +803,10 @@ cmd_remove() {
 case "${1:-}" in
   boot) shift; cmd_boot "$@" ;;
   status) cmd_status ;;
-  sepro-cmdline) shift; cmd_sepro_cmdline "$@" ;;
+  sepro-cmdline) shift; cmd_safe_cmdline sepro "$@" ;;
+  masked-cmdline) shift; cmd_safe_cmdline masked "$@" ;;
   save) shift; cmd_save "$@" ;;
   collect) cmd_collect ;;
   remove) cmd_remove ;;
-  *) echo "usage: sleep-drain-safe boot [--no-sep | --sep-ro] | status | sepro-cmdline [KERNEL] | save [PATH...] | collect | remove" >&2; exit 2 ;;
+  *) echo "usage: sleep-drain-safe boot [--no-sep | --sep-ro] | status | sepro-cmdline [KERNEL] | masked-cmdline [KERNEL] | save [PATH...] | collect | remove" >&2; exit 2 ;;
 esac

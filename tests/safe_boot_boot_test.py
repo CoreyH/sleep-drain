@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""sleep-drain-safe boot [--no-sep | --sep-ro] and sepro-cmdline, without root, GRUB or a boot partition.
+"""sleep-drain-safe boot [--no-sep | --sep-ro], sepro-cmdline and masked-cmdline, without root, GRUB or a boot partition.
 
 The script is copied with its fixed paths pointed into a scratch directory (the SEP driver's directory in sysfs among them, a
 directory the test fills), need_root and regular_release replaced, and
@@ -266,6 +266,129 @@ def sepro_cmdline_tests():
         os.remove(os.path.join(t, "boot/grub/grub.cfg"))
         p = run(t, tool, "sepro-cmdline")
         check(p.returncode != 0 and "can't read" in p.stderr and "grub.cfg" in p.stderr and p.stdout == "", "sepro-cmdline with no grub.cfg to read: refused, nothing printed", p.stdout + p.stderr)
+
+
+TARGETS = ("sleep", "suspend", "hibernate", "hybrid-sleep", "suspend-then-hibernate")
+MASKS = " ".join(f"systemd.mask={x}.target" for x in TARGETS)
+
+
+def masked_cmdline_tests():
+    """masked-cmdline: a safe entry's line with systemd's five sleep targets masked, printed from the same checked regular
+    line as sepro-cmdline's, with nothing written and no root; and what status says of a boot whose line has them."""
+    with tempfile.TemporaryDirectory() as t:
+        tool = setup(t, keep_need_root=True)
+        before = tree(t)
+        p = run(t, tool, "masked-cmdline")
+        check(p.returncode == 0 and p.stdout == f"{REG} {MASKS} sleepdrain.safe\n" and p.stderr == "" and tree(t) == before and image(t) == (None, 0) and "apple_sep" not in p.stdout,
+              "masked-cmdline, without root: the regular line, systemd.mask= for each of the five sleep targets, and the flag last, on one line; no word for the enclave's"
+              " driver; nothing written, nothing selected", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        tool = setup(t)
+        run(t, tool, "boot", "--sep-ro")
+        cfg = cfg_of(t)
+        p = run(t, tool, "masked-cmdline")
+        check(p.returncode == 0 and p.stdout == f"{REG} {MASKS} sleepdrain.safe\n" and cfg_of(t) == cfg and nxt(t) == SEPRO and MASKS not in cfg,
+              "masked-cmdline with the safe entries in grub.cfg and one queued: it copies the regular line, changes nothing, and no entry of this script's has that line", p.stdout + p.stderr)
+        for args in (["masked-cmdline", "/a", "/b"], ["masked-cmdline", "vmlinuz"], ["masked-cmdline", "/aurora test/vmlinuz"], ["masked-cmdline", '/a"b"']):
+            p = run(t, tool, *args)
+            check(p.returncode != 0 and p.stdout == "" and ("usage: sleep-drain-safe masked-cmdline [KERNEL]" in p.stderr or "a kernel's path starts with /" in p.stderr),
+                  f"{' '.join(args)}: refused, nothing printed", p.stdout + p.stderr)
+        p = run(t, tool)
+        check(p.returncode == 2 and "| masked-cmdline [KERNEL] |" in p.stderr, "no command: the usage names masked-cmdline", p.stderr)
+    # A regular line that masks some of the five already: none is said twice, and what only looks like one doesn't count.
+    def want(reg, missing):
+        return reg + "".join(f" systemd.mask={x}.target" for x in missing) + " sleepdrain.safe\n"
+
+    for own, missing in (("systemd.mask=suspend.target", [x for x in TARGETS if x != "suspend"]),
+                         ("systemd.mask=suspend-then-hibernate.target systemd.mask=sleep.target", ["suspend", "hibernate", "hybrid-sleep"]),
+                         (MASKS, []),
+                         ("systemd.mask=suspend.targetx xsystemd.mask=sleep.target systemd.mask=sleep.service systemd-mask=hibernate.target systemd.mask=", list(TARGETS)),
+                         ("systemd.mask=bluetooth.service apple_sep.xart_writes=1 module_blacklist=apple_sep", list(TARGETS))):
+        for tail in (" quiet", ""):
+            with tempfile.TemporaryDirectory() as t:
+                reg = f"root=UUID=aaaa rw {own}{tail}"
+                tool = setup(t, regular=reg)
+                p = run(t, tool, "masked-cmdline")
+                out = p.stdout.split()
+                check(p.returncode == 0 and p.stdout == want(reg, missing) and all(out.count(f"systemd.mask={x}.target") == 1 for x in TARGETS) and out[-1] == "sleepdrain.safe",
+                      f"masked-cmdline with the regular line {reg[18:]!r}: its own words kept as they are, {len(missing)} of the five added, each of the five in the line once",
+                      p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        tool = setup(t, regular="root=UUID=aaaa rw systemd.mask=sleep.target quiet systemd.mask=sleep.target")
+        p = run(t, tool, "masked-cmdline")
+        check(p.returncode != 0 and p.stdout == "" and "systemd.mask=sleep.target exactly once" in p.stderr, "masked-cmdline with a regular line that has one of the masks twice: refused", p.stdout + p.stderr)
+    # The refusals it shares with boot and sepro-cmdline, in the same words; the one it doesn't: a blacklisted apple_sep.
+    for reg, why in (('root=UUID=aaaa rw "foo=a b" quiet', "GRUB may read another way"), ("root=UUID=aaaa rw foo=a\\ b quiet", "GRUB may read another way"),
+                     ("root=UUID=aaaa quiet #", "GRUB may read another way"), ("root=UUID=aaaa quiet; true", "GRUB may read another way"),
+                     ("root=UUID=aaaa quiet\r", "GRUB may read another way"), ("root=UUID=aaaa quiet café", "GRUB may read another way"),
+                     ("root=UUID=aaaa rw \\\n    quiet splash", "GRUB may read another way"),
+                     ("root=UUID=aaaa rw $extra_args quiet", "has a GRUB variable in it"), ("root=UUID=aaaa rw quiet -- single", "has a -- in it"),
+                     (f"root=UUID=aaaa rw quiet -- {MASKS}", "has a -- in it")):
+        with tempfile.TemporaryDirectory() as t:
+            tool = setup(t)
+            for f in ("regular", "boot/grub/grub.cfg"):
+                with open(os.path.join(t, f), newline="") as fh:
+                    body = fh.read()
+                with open(os.path.join(t, f), "w", newline="") as fh:
+                    fh.write(body.replace(f"linux /vmlinuz-linux-aurora {REG}\n", f"linux /vmlinuz-linux-aurora {reg}\n"))
+            before = tree(t)
+            p, q = run(t, tool, "masked-cmdline"), run(t, tool, "sepro-cmdline")
+            check(p.returncode != 0 and p.stdout == "" and why in p.stderr and tree(t) == before and p.stderr == q.stderr,
+                  f"masked-cmdline with the regular line {reg!r}: refused in the words sepro-cmdline refuses it in, nothing printed, nothing written", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        reg = "root=UUID=aaaa rw module_blacklist=apple_sep quiet"
+        tool = setup(t, regular=reg)
+        p, q = run(t, tool, "masked-cmdline"), run(t, tool, "sepro-cmdline")
+        check(p.returncode == 0 and p.stdout == f"{reg} {MASKS} sleepdrain.safe\n" and q.returncode != 0,
+              "a regular line that keeps apple_sep out: no sep-ro line can be made of it, a masked one can (it asks nothing of that driver)", p.stdout + p.stderr)
+    # The length, with the kernel's path counted.
+    def near(n, kernel):
+        base = "root=UUID=aaaa rw pad="
+        fixed = len(f"BOOT_IMAGE={kernel} ") + len(base) + len(f" {MASKS} sleepdrain.safe")
+        return base + "x" * (n - fixed)
+
+    for kernel in (None, "/aurora-test/s2rup/vmlinuz"):
+        for n, ok in ((2047, True), (2048, False)):
+            with tempfile.TemporaryDirectory() as t:
+                reg = near(n, kernel or "/vmlinuz-linux-aurora")
+                tool = setup(t, regular=reg)
+                p = run(t, tool, "masked-cmdline", *([kernel] if kernel else []))
+                check((p.returncode == 0 and p.stdout == f"{reg} {MASKS} sleepdrain.safe\n") if ok else (p.returncode != 0 and p.stdout == "" and "lose its end, where the read-only flag is" in p.stderr),
+                      f"masked-cmdline {kernel or ''}: a line of {n} bytes with that kernel's path: {'printed' if ok else 'refused, one byte over'}", p.stdout[-120:] + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        tool = setup(t)
+        os.remove(os.path.join(t, "boot/grub/grub.cfg"))
+        p = run(t, tool, "masked-cmdline")
+        check(p.returncode != 0 and "can't read" in p.stderr and p.stdout == "", "masked-cmdline with no grub.cfg to read: refused", p.stdout + p.stderr)
+    # status in a safe boot: what the running boot's command line asks of systemd's sleep targets.
+    SAID = "systemd's sleep targets are masked for this boot (its command line has systemd.mask= for all five"
+    for what, cmdline, expect in (("all five masks", f"root=x rw {MASKS} sleepdrain.safe", SAID),
+                                  ("all five, in another order and among other words", "root=x " + " quiet ".join(reversed(MASKS.split())) + " sleepdrain.safe", SAID),
+                                  ("four of the five", f"root=x rw {MASKS.replace(' systemd.mask=hibernate.target', '')} sleepdrain.safe",
+                                   "ONLY 4 of systemd's five sleep targets are masked on this boot's command line (not: hibernate.target)"),
+                                  ("one of the five", "root=x rw systemd.mask=sleep.target sleepdrain.safe",
+                                   "ONLY 1 of systemd's five sleep targets are masked on this boot's command line (not: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target)"),
+                                  ("none", "root=x rw sleepdrain.safe", None),
+                                  ("all five only after a --", f"root=x rw sleepdrain.safe -- {MASKS}", None),
+                                  ("words that only look like them", "root=x rw systemd.mask=sleep.targets xsystemd.mask=suspend.target sleepdrain.safe", None)):
+        with tempfile.TemporaryDirectory() as t:
+            tool = setup(t)
+            os.makedirs(os.path.join(t, "run/sleep-drain-safe/rw"))
+            with open(os.path.join(t, "run/sleep-drain-safe/active"), "w") as f:
+                f.write("/dev/null\n")
+            with open(os.path.join(t, "proc-cmdline"), "w") as f:
+                f.write(cmdline + "\n")
+            p = run(t, tool, "status")
+            got = [l for l in p.stdout.splitlines() if "sleep targets" in l]
+            check((got == [] if expect is None else (len(got) == 1 and got[0].startswith(expect))) and "this boot is a safe boot" in p.stdout,
+                  f"status in a safe boot whose command line has {what}: " + ("no line about the sleep targets" if expect is None else "said" if expect == SAID else "said to be only some of them, with the ones missing"),
+                  p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        tool = setup(t)
+        with open(os.path.join(t, "proc-cmdline"), "w") as f:
+            f.write(f"root=x rw {MASKS}\n")
+        p = run(t, tool, "status")
+        check("this boot is a regular boot" in p.stdout and "sleep targets" not in p.stdout, "status in a regular boot: no line about the sleep targets", p.stdout + p.stderr)
 
 
 def main():
@@ -876,6 +999,7 @@ def main():
         p = run(t, tool, "status")
         check("this boot is a regular boot" in p.stdout and "Secure Enclave" not in p.stdout, "status in a regular boot: no line about the driver or the store", p.stdout + p.stderr)
     sepro_cmdline_tests()
+    masked_cmdline_tests()
     print("all ok" if not fails else f"{fails} failed")
     return 1 if fails else 0
 
