@@ -22,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.realpath(os.path.join(HERE, "..", "test-kernel"))
 SAFE_TOOL = os.path.realpath(os.path.join(HERE, "..", "sleep-drain-safe"))
 SEP_RO = "apple_sep.xart_writes=0 apple_sep.provision_keybag=0"
+TARGETS = ("sleep", "suspend", "hibernate", "hybrid-sleep", "suspend-then-hibernate")
+MASKS = " ".join(f"systemd.mask={x}.target" for x in TARGETS)
 REG = "root=UUID=aaaa rw quiet splash"
 REL = "9.9.9-test"
 K = "/aurora-test/s2r/vmlinuz"
@@ -270,7 +272,7 @@ def both_entries():
         for args in (["boot", "s2r", "--safe"], ["boot", "s2r", "--safe-sepro", "--safe-sepro"], ["boot", "s2r", "other"], ["install", "--safe-only", "x"],
                      ["install", "a", "b", "c"], ["install", "--bogus", "a", "b"], []):
             p = run(t, *args)
-            check(p.returncode == 2 and "usage: test-kernel install [--safe-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro]" in p.stderr and nxt(t) is None,
+            check(p.returncode == 2 and "usage: test-kernel install [--safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
                   f"{' '.join(args) or '(no command)'}: the usage, nothing selected", p.stdout + p.stderr)
         # What --safe-sepro refuses: an entry that isn't a safe sep-ro one any more, by the script's own reading of grub.cfg.
         good_cfg = cfg_of(t)
@@ -629,6 +631,149 @@ def scratch_dir():
                       f"install {' '.join(mode)} with a mktemp -d that {what}: it ends there; nothing unpacked, created or taken back", p.stdout + p.stderr)
 
 
+def masked():
+    """install --safe-masked-only and boot --safe-masked: the safe entry whose line masks systemd's five sleep targets."""
+    MASKED_LINE = f"linux {K} {REG} {MASKS} sleepdrain.safe"
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        p = install(t, "--safe-masked-only")
+        cfg, scr = cfg_of(t), script_of(t) or ""
+        check(p.returncode == 0 and entry(cfg, SAFE) == MASKED_LINE and entry(cfg, SAFE, "initrd") == "initrd /aurora-test/s2r/initramfs-safe.img"
+              and scr.count("menuentry ") == 1 and cfg.count("menuentry ") == 2 and f"--id {PLAIN} " not in scr + cfg and "apple_sep" not in scr + cfg
+              and "systemd sleep targets masked" in scr and all(scr.count(f"systemd.mask={x}.target ") == 1 for x in TARGETS),
+              "install --safe-masked-only: one entry, the safe one, its line what sleep-drain-safe masked-cmdline says for this kernel's path: the regular line, the five"
+              " masks, the flag; no plain entry, and no word for the Secure Enclave's driver anywhere", p.stdout + p.stderr + cfg)
+        check(calls(t, "mkinitcpio") == [f"mkinitcpio -k {REL} -A sleepdrain-safe -g {t}/boot/aurora-test/s2r/initramfs-safe.img.new"]
+              and images(t) == ["initramfs-safe.img", "mkinitcpio-safe.log", "vmlinuz"] and state(t) == f"{REL}\nentries=safe-masked\n"
+              and "systemd's sleep targets masked in it" in p.stdout and "asks nothing of the Secure Enclave's driver" in p.stdout and "test-kernel boot s2r --safe-masked" in p.stdout,
+              "    one image, the safe one; the state file says entries=safe-masked; install says the entry asks nothing of the enclave's driver, and how to boot it",
+              p.stdout + str(images(t)) + str(state(t)))
+        p = run(t, "list")
+        check(p.stdout == f"s2r\t{REL}\tsafe entry only, systemd's sleep targets masked (--safe-masked-only): in grub.cfg\n", "    list says which kind it has", p.stdout + p.stderr)
+        p = run(t, "boot", "s2r")
+        check(p.returncode != 0 and "s2r has only the safe entry (installed with --safe-masked-only): test-kernel boot s2r --safe-masked" in p.stderr and nxt(t) is None,
+              "    boot s2r: refused, it has only the safe entry, and the option that boots it is named", p.stdout + p.stderr)
+        p = run(t, "boot", "s2r", "--safe-sepro")
+        check(p.returncode != 0 and "s2r's safe entry is the kind with systemd's sleep targets masked" in p.stderr and "test-kernel boot s2r --safe-masked" in p.stderr
+              and "Nothing selected" in p.stderr and nxt(t) is None,
+              "    boot s2r --safe-sepro: refused, saying which kind this kernel's safe entry is; nothing selected", p.stdout + p.stderr)
+        for args in (["boot", "s2r", "--safe-masked"], ["boot", "--safe-masked", "s2r"]):
+            p = run(t, *args)
+            check(p.returncode == 0 and nxt(t) == SAFE and f"the next restart boots s2r ({REL}) once, as a safe boot" in p.stdout
+                  and "with systemd's five sleep targets masked from the start" in p.stdout and "only a write to /sys/power/state" in p.stdout
+                  and "asks nothing of the Secure Enclave's driver" in p.stdout and "asked to open its store read-only" not in p.stdout,
+                  f"    {' '.join(args)}: selected and read back; it says no sleep starts through systemd in that boot, and that the enclave's store isn't asked read-only",
+                  p.stdout + p.stderr)
+            os.remove(os.path.join(t, "next"))
+        for args in (["boot", "s2r", "--safe-masked", "--safe-sepro"], ["boot", "s2r", "--safe-masked", "--safe-masked"], ["install", "--safe-only", "--safe-masked-only", "a", "b"],
+                     ["install", "--safe-masked-only", "a"]):
+            p = run(t, *args)
+            check(p.returncode == 2 and "[--safe-only | --safe-masked-only]" in p.stderr and "[--safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
+                  f"    {' '.join(args)}: the usage, which names both kinds", p.stderr)
+        stub(t, "grub-reboot", "exit 0\n")
+        p = run(t, "boot", "s2r", "--safe-masked")
+        check(p.returncode != 0 and f"the next entry isn't {SAFE}: none is set" in p.stderr and "the next restart" not in p.stdout,
+              "    boot s2r --safe-masked with a grub-reboot that returns 0 and writes nothing: refused by the read-back", p.stdout + p.stderr)
+        stub(t, "grub-reboot", f'echo "$1" > {t}/next\n')
+        # The entry's line, by the script's own reading.
+        good = cfg_of(t)
+        cases = [(f"without the mask of {x}.target", f" systemd.mask={x}.target", "", f"it has systemd.mask={x}.target 0 times, not once") for x in TARGETS]
+        cases += [("with one mask twice", " sleepdrain.safe", " systemd.mask=suspend.target sleepdrain.safe", "it has systemd.mask=suspend.target 2 times, not once"),
+                  ("with a mask of something that only looks like one", " systemd.mask=hibernate.target", " systemd.mask=hibernate.targets", "it has systemd.mask=hibernate.target 0 times"),
+                  ("without sleepdrain.safe", " sleepdrain.safe", "", "its last word isn't sleepdrain.safe"),
+                  ("with a word after sleepdrain.safe", " sleepdrain.safe", " sleepdrain.safe single", "its last word isn't sleepdrain.safe"),
+                  ("with a -- before the masks", f" {MASKS}", f" -- {MASKS}", "it has a -- in it"),
+                  ("with a quote in it", " quiet", ' "quiet"', "a character GRUB may read another way"),
+                  ("that is a sep-ro line", MASKS, SEP_RO, "it has systemd.mask=sleep.target 0 times")]
+        for what, old, new, why in cases:
+            bad = good.replace(MASKED_LINE, MASKED_LINE.replace(old, new))
+            assert bad != good, what
+            write(os.path.join(t, "boot/grub/grub.cfg"), bad)
+            p = run(t, "boot", "s2r", "--safe-masked")
+            check(p.returncode != 0 and why in p.stderr and "isn't a masked safe one" in p.stderr and "nothing selected" in p.stderr and nxt(t) is None,
+                  f"    boot s2r --safe-masked with a safe entry {what}: refused, nothing selected", p.stdout + p.stderr)
+        write(os.path.join(t, "boot/grub/grub.cfg"), good.replace(f"linux /vmlinuz-linux-aurora {REG}\n", f"linux /vmlinuz-linux-aurora {REG} loglevel=3\n"))
+        p = run(t, "boot", "s2r", "--safe-masked")
+        check(p.returncode != 0 and "made from another command line than the regular entry has now" in p.stderr and nxt(t) is None,
+              "    boot s2r --safe-masked after the regular entry's line changed: refused", p.stdout + p.stderr)
+        write(os.path.join(t, "boot/grub/grub.cfg"), good)
+        assert run(t, "boot", "s2r", "--safe-masked").returncode == 0
+        p = run(t, "unselect")
+        check(p.returncode == 0 and nxt(t) is None and f"cleared the selection of {SAFE}" in p.stdout, "    unselect clears its selection", p.stdout + p.stderr)
+        assert run(t, "boot", "s2r", "--safe-masked").returncode == 0
+        p = run(t, "remove", "s2r")
+        check(p.returncode == 0 and cfg_of(t) == regular_section(REG) and script_of(t) is None and images(t) is None and state(t) is None and nxt(t) is None
+              and not os.path.exists(os.path.join(t, "modules", REL)), "    remove: everything of it gone, the selection unset", p.stdout + p.stderr)
+    # The other way round: a kernel whose safe entry is the sep-ro kind.
+    for mode, what in ((("--safe-only",), "--safe-only"), ((), "both entries")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            assert install(t, *mode).returncode == 0
+            p = run(t, "boot", "s2r", "--safe-masked")
+            check(p.returncode != 0 and "s2r's safe entry is the kind that asks the Secure Enclave's driver for a read-only store" in p.stderr
+                  and "test-kernel boot s2r --safe-sepro" in p.stderr and "Nothing selected" in p.stderr and nxt(t) is None,
+                  f"boot s2r --safe-masked on a kernel installed with {what}: refused, saying which kind its safe entry is", p.stdout + p.stderr)
+            p = run(t, "boot", "s2r", "--safe-sepro")
+            check(p.returncode == 0 and nxt(t) == SAFE, "    and --safe-sepro still selects it", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        setup(t, hook=False)
+        assert install(t).returncode == 0
+        p = run(t, "boot", "s2r", "--safe-masked")
+        check(p.returncode != 0 and "s2r has no safe entry" in p.stderr and nxt(t) is None, "boot s2r --safe-masked on a kernel with the plain entry only: no safe entry", p.stdout + p.stderr)
+    # A regular line that masks some of them already: none is said twice.
+    for own, rest in (("systemd.mask=suspend.target", [x for x in TARGETS if x != "suspend"]), (MASKS, [])):
+        with tempfile.TemporaryDirectory() as t:
+            reg = f"root=UUID=aaaa rw {own} quiet"
+            setup(t, regular=reg)
+            p = install(t, "--safe-masked-only")
+            want = f"linux {K} {reg}" + "".join(f" systemd.mask={x}.target" for x in rest) + " sleepdrain.safe"
+            check(p.returncode == 0 and entry(cfg_of(t), SAFE) == want and all(want.count(f"systemd.mask={x}.target ") == 1 for x in TARGETS),
+                  f"install --safe-masked-only with a regular line that masks {'one' if rest else 'all five'} already: each of the five is in the entry's line once", p.stdout + p.stderr + cfg_of(t))
+            p = run(t, "boot", "s2r", "--safe-masked")
+            check(p.returncode == 0 and nxt(t) == SAFE, "    and it is selected", p.stdout + p.stderr)
+    # What it can't do, it doesn't half do: nothing left behind.
+    fails_ = (("the sleepdrain-safe hook isn't installed", dict(hook=False), None, None, "the sleepdrain-safe mkinitcpio hook isn't installed"),
+              ("a regular line sleep-drain-safe refuses (a quote)", dict(regular='root=UUID=aaaa rw "quiet"'), None, None, "masked-cmdline failed"),
+              ("a regular line with one mask twice", dict(regular="root=UUID=aaaa rw systemd.mask=sleep.target systemd.mask=sleep.target"), None, None, "exactly once"),
+              ("a sleep-drain-safe without masked-cmdline", {}, "echo 'usage: sleep-drain-safe boot | status | sepro-cmdline' >&2; exit 2\n", None, "masked-cmdline failed: usage: sleep-drain-safe"),
+              ("a sleep-drain-safe that prints the sep-ro line for it", {}, f"echo '{REG} {SEP_RO} sleepdrain.safe'\n", None, "can't be a safe entry's (it has systemd.mask=sleep.target 0 times"),
+              ("a sleep-drain-safe that prints four of the five", {}, f"echo '{REG} {MASKS.replace(' systemd.mask=hibernate.target', '')} sleepdrain.safe'\n", None, "it has systemd.mask=hibernate.target 0 times"),
+              ("mkinitcpio failing for the safe image", {}, None, "mk-fail-safe", "mkinitcpio failed for the safe image"),
+              ("a safe image that doesn't show the hook", {}, None, "no-hook", "the safe image as built has no sleepdrain-safe hook"),
+              ("grub-mkconfig failing", {}, None, "grub", "grub.cfg wasn't taken"))
+    for what, kw, safe_stub, flag, why in fails_:
+        with tempfile.TemporaryDirectory() as t:
+            setup(t, **kw)
+            safe = None
+            if safe_stub:
+                stub(t, "fake-safe", safe_stub)
+                safe = os.path.join(t, "bin/fake-safe")
+            if flag == "grub":
+                stub(t, "grub-mkconfig", "exit 1\n")
+            elif flag:
+                write(os.path.join(t, "calls", flag), "")
+            before = written(t)
+            p = install(t, "--safe-masked-only", safe=safe)
+            check(p.returncode != 0 and why in p.stderr and "--safe-masked-only" in p.stderr and written(t) == before and nxt(t) is None and "installed" not in p.stdout,
+                  f"install --safe-masked-only with {what}: it fails, named by its own option, and nothing is installed or left behind", p.stdout + p.stderr)
+    # A candidate grub.cfg whose entry would lack a mask: refused before it replaces the live one.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        mk = os.path.join(t, "bin/grub-mkconfig")
+        write(mk, open(mk).read().replace('    "$s"\n', '    "$s" | sed "s/ systemd.mask=suspend.target//"\n'), 0o755)
+        before = written(t)
+        p = install(t, "--safe-masked-only")
+        check(p.returncode != 0 and "doesn't have the test kernel's entries as written" in p.stderr and written(t) == before,
+              "install --safe-masked-only with a regeneration whose entry would lack one mask: the candidate is refused, nothing left behind", p.stdout + p.stderr)
+    # The five words are the same in the three tools that each read them for themselves.
+    root = os.path.dirname(TOOL)
+    words = []
+    for f in ("test-kernel", "sleep-drain-safe"):
+        m = [l for l in open(os.path.join(root, f)).read().splitlines() if l.startswith("MASK_WORDS=")]
+        words.append(m[0] if len(m) == 1 else None)
+    check(words == [f'MASK_WORDS="{MASKS}"'] * len(words), "test-kernel and sleep-drain-safe have the same five mask words", str(words))
+
+
 def unselect():
     with tempfile.TemporaryDirectory() as t:
         setup(t)
@@ -669,6 +814,7 @@ def unselect():
 
 def main():
     not_ours()
+    masked()
     scratch_dir()
     unselect()
     both_entries()

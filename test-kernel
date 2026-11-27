@@ -2,8 +2,8 @@
 # Install an omacom/linux-aurora kernel package beside the regular linux-aurora,
 # such as the CI build of an upstream PR, and boot it exactly once.
 #
-#   test-kernel install [--safe-only] <linux-aurora-*.pkg.tar.zst> <name>
-#   test-kernel boot <name> [--safe-sepro]  boot it at the next restart only (grub-reboot)
+#   test-kernel install [--safe-only | --safe-masked-only] <linux-aurora-*.pkg.tar.zst> <name>
+#   test-kernel boot <name> [--safe-sepro | --safe-masked]  boot it at the next restart only (grub-reboot)
 #   test-kernel unselect                    take back a "boot": no test kernel at the next restart
 #   test-kernel remove <name>
 #   test-kernel list
@@ -42,6 +42,17 @@
 # isn't taken) it installs nothing and leaves nothing behind. "boot <name>"
 # without --safe-sepro then refuses.
 #
+# "install --safe-masked-only" is the same all-or-nothing install of one safe
+# entry, of another kind: its line is "sleep-drain-safe masked-cmdline"'s, the
+# regular line with systemd.mask= for systemd's five sleep targets, then
+# sleepdrain.safe. For a kernel whose sleep driver makes deep sleep the default
+# as it loads: from that boot's first moment nothing but a write to
+# /sys/power/state starts a sleep. "boot <name> --safe-masked" selects it. That
+# line has none of the Secure Enclave driver's words: such an entry asks
+# nothing of the store, which is then open as that kernel's driver opens it,
+# and both commands say so. A kernel has one kind of safe entry, and "boot"
+# with the other kind's option says which it has.
+#
 # What an install may write over or take back is only what that same run
 # created. It refuses, before anything is written, if the image directory or
 # the GRUB script of that name is there with no record of such a kernel, and it
@@ -75,10 +86,12 @@ SAFE=${TK_SAFE:-/usr/local/bin/sleep-drain-safe}
 # What the safe entry's line must ask of the Secure Enclave's driver, and the flag the initramfs hook looks for.
 SEPRO_WORDS="apple_sep.xart_writes=0 apple_sep.provision_keybag=0"
 SAFE_FLAG_WORD=sleepdrain.safe
+# What a masked safe entry's line must have: systemd's five sleep targets, each masked once.
+MASK_WORDS="systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=hibernate.target systemd.mask=hybrid-sleep.target systemd.mask=suspend-then-hibernate.target"
 
 die() { echo "test-kernel: $*" >&2; exit 1; }
 usage() {
-  echo "usage: test-kernel install [--safe-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro] | unselect | remove <name> | list" >&2
+  echo "usage: test-kernel install [--safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro | --safe-masked] | unselect | remove <name> | list" >&2
   exit 2
 }
 
@@ -89,7 +102,8 @@ check_name() {
 script_of() { echo "$GRUB_D/43_aurora_test_$1"; }
 
 # The state file: the release on its first line, and on its second which entries the install wrote ("entries=plain",
-# "entries=plain,safe" or "entries=safe"). A file from before the safe entry has the release alone: a plain entry.
+# "entries=plain,safe", "entries=safe" for --safe-only, "entries=safe-masked" for --safe-masked-only). A file from
+# before the safe entry has the release alone: a plain entry.
 release_of() { sed -n 1p "$STATE/$1"; }
 entries_of() {
   local e
@@ -146,6 +160,43 @@ safe_args_ok() {
     done
     ((count == 1 && exact)) || { safe_why="it doesn't have $n as its one setting of ${n%%=*}"; return 1; }
   done
+}
+
+# The same for a masked safe entry's line: plain characters, no "--", the hook's flag last, and each of systemd's five
+# sleep targets masked by exactly one word. Sets safe_why when it isn't.
+masked_args_ok() {
+  local LC_ALL=C a m count
+  local -a w
+  safe_why=
+  [[ -n $1 && $1 != *[!A-Za-z0-9\ _=.,:/@%+-]* ]] ||
+    { safe_why="it is empty or has a character GRUB may read another way"; return 1; }
+  read -ra w <<< "$1"
+  ((${#w[@]})) || { safe_why="it has no word"; return 1; }
+  [[ ${w[-1]} == "$SAFE_FLAG_WORD" ]] || { safe_why="its last word isn't $SAFE_FLAG_WORD"; return 1; }
+  for a in "${w[@]}"; do
+    [[ $a != -- ]] || { safe_why="it has a -- in it"; return 1; }
+  done
+  for m in $MASK_WORDS; do
+    count=0
+    for a in "${w[@]}"; do
+      [[ $a != "$m" ]] || count=$((count + 1))
+    done
+    ((count == 1)) || { safe_why="it has $m $count times, not once"; return 1; }
+  done
+}
+
+# The two kinds of safe entry, sepro and masked: the sleep-drain-safe command that prints a kind's line, this script's
+# reading of such a line (sets safe_why), the option that installs it alone, and the option that boots it.
+kind_cmd() { [[ $1 == masked ]] && echo masked-cmdline || echo sepro-cmdline; }
+kind_ok() { if [[ $1 == masked ]]; then masked_args_ok "$2"; else safe_args_ok "$2"; fi; }
+kind_only() { [[ $1 == masked ]] && echo --safe-masked-only || echo --safe-only; }
+kind_boot() { [[ $1 == masked ]] && echo --safe-masked || echo --safe-sepro; }
+# The kind of safe entry a state file's entries= says a kernel has; nothing for a kernel with none.
+kind_of() {
+  case $1 in
+    safe-masked) echo masked ;;
+    safe | plain,safe) echo sepro ;;
+  esac
 }
 
 # Regenerate grub.cfg, and take it only if it differs from the current one in
@@ -215,18 +266,19 @@ undo_install() {
   # The two directories those live in, if this run made them and they are empty again.
   [[ -z $undo_parents ]] || rmdir -- $undo_parents 2> /dev/null || true
   if [[ -n $undo_only ]]; then
-    echo "test-kernel: --safe-only: the install didn't finish; nothing of $undo_name is left behind${took:+ (taken back:$took)}" >&2
+    echo "test-kernel: $undo_only: the install didn't finish; nothing of $undo_name is left behind${took:+ (taken back:$took)}" >&2
   elif [[ -n $took ]]; then
     echo "test-kernel: the install didn't finish; what it had created for $undo_name is taken back:$took" >&2
   fi
 }
 
 install_kernel() {
-  local safe_only=0
-  if [[ ${1:-} == --safe-only ]]; then
-    safe_only=1
-    shift
-  fi
+  # only: the option that asks for the safe entry alone, if one was given; kind: which kind of safe entry.
+  local safe_only=0 kind=sepro only=
+  case ${1:-} in
+    --safe-only) safe_only=1 only=$1; shift ;;
+    --safe-masked-only) safe_only=1 kind=masked only=$1; shift ;;
+  esac
   (($# == 2)) || usage
   local pkg=$1 name=$2 release stage script cmdline= boot_uuid
   check_name "$name"
@@ -263,14 +315,14 @@ install_kernel() {
   local safe=0 safe_args= safe_why=
   if [[ ! -f $INITCPIO/hooks/sleepdrain-safe || ! -f $INITCPIO/install/sleepdrain-safe ]]; then
     safe_why="the sleepdrain-safe mkinitcpio hook isn't installed (sleep-drain's install.sh installs it)"
-  elif ! safe_args=$("$SAFE" sepro-cmdline "$kernel" 2>&1); then
-    safe_why="$SAFE sepro-cmdline failed: ${safe_args:-no output}"
-  elif ! safe_args_ok "$safe_args"; then
-    safe_why="$SAFE sepro-cmdline gave a line that can't be a safe entry's ($safe_why): $(printf '%q' "$safe_args")"
+  elif ! safe_args=$("$SAFE" "$(kind_cmd "$kind")" "$kernel" 2>&1); then
+    safe_why="$SAFE $(kind_cmd "$kind") failed: ${safe_args:-no output}"
+  elif ! kind_ok "$kind" "$safe_args"; then
+    safe_why="$SAFE $(kind_cmd "$kind") gave a line that can't be a safe entry's ($safe_why): $(printf '%q' "$safe_args")"
   else
     safe=1
   fi
-  ((safe || !safe_only)) || die "--safe-only, and there can be no safe entry: $safe_why. Nothing installed"
+  ((safe || !safe_only)) || die "$only, and there can be no safe entry: $safe_why. Nothing installed"
 
   # /boot is a small vfat partition: room for the kernel, an initramfs as big
   # as the regular one for each image built, and a margin, before anything is
@@ -284,7 +336,7 @@ install_kernel() {
   # From here on, any way out before the four things exist takes back the ones this run created; with --safe-only,
   # which is all or nothing, any way out but the last line does. Each is created so that the creation fails if it is
   # there already (mkdir without -p, a file under noclobber), and is named for the trap only after that.
-  undo_name=$name undo_only=$( ((!safe_only)) || echo 1) undo_script= undo_state= undo_dir= undo_tree= undo_stage= undo_parents=
+  undo_name=$name undo_only=$only undo_script= undo_state= undo_dir= undo_tree= undo_stage= undo_parents=
   trap undo_install EXIT
 
   # Checked by hand, and before it is a path's first part: with $stage empty, "$stage/usr/..." would be "/usr/...".
@@ -305,7 +357,9 @@ install_kernel() {
   write_state() { printf '%s\nentries=%s\n' "$release" "$1" > "$STATE/$name"; }
   (set -o noclobber; : > "$STATE/$name") 2> /dev/null || die "couldn't create the record $STATE/$name (it wasn't there a moment ago); not written over"
   undo_state=$STATE/$name
-  write_state "$( ((safe_only)) && echo safe || echo plain)"
+  local only_entries=safe
+  [[ $kind != masked ]] || only_entries=safe-masked
+  write_state "$( ((safe_only)) && echo "$only_entries" || echo plain)"
   mkdir "$dir" || die "couldn't create $dir (it wasn't there a moment ago); not written into"
   undo_dir=$dir
   # The script's place is taken now, empty and not executable (grub-mkconfig runs only executable ones); it gets its
@@ -331,14 +385,14 @@ install_kernel() {
       tail -n 20 "$dir/mkinitcpio-safe.log" >&2 || true
     elif ! lsinitcpio -a "$img.new" 2> /dev/null | grep 'sleepdrain-safe' > /dev/null; then
       safe=0 safe_why="the safe image as built has no sleepdrain-safe hook"
-    elif ! again=$("$SAFE" sepro-cmdline "$kernel" 2>&1) || [[ $again != "$safe_args" ]]; then
+    elif ! again=$("$SAFE" "$(kind_cmd "$kind")" "$kernel" 2>&1) || [[ $again != "$safe_args" ]]; then
       safe=0 safe_why="the regular entry's command line changed while the images were built"
     elif ! mv -f "$img.new" "$img"; then
       safe=0 safe_why="couldn't put the safe image in place"
     fi
     if ((!safe)); then
       rm -f -- "${img:?}.new" "${img:?}"
-      ((!safe_only)) || die "--safe-only, and there can be no safe entry: $safe_why"
+      ((!safe_only)) || die "$only, and there can be no safe entry: $safe_why"
     fi
   fi
   ((safe_only)) || write_state "$( ((safe)) && echo plain,safe || echo plain)"
@@ -349,8 +403,10 @@ install_kernel() {
     echo "cat <<'MENU'"
     ((safe_only)) ||
       menu_entry "Test kernel $name ($release)" "aurora-test-$name" "$boot_uuid" "$kernel" "$cmdline" "/aurora-test/$name/initramfs.img"
+    local title="disk read-only, Secure Enclave driver asked for a read-only store"
+    [[ $kind != masked ]] || title="disk read-only, systemd sleep targets masked"
     ((!safe)) ||
-      menu_entry "Test kernel $name ($release), safe boot (disk read-only, Secure Enclave driver asked for a read-only store)" \
+      menu_entry "Test kernel $name ($release), safe boot ($title)" \
         "aurora-test-$name-safe" "$boot_uuid" "$kernel" "$safe_args" "/aurora-test/$name/initramfs-safe.img"
     echo MENU
   } > "$script"
@@ -365,7 +421,9 @@ install_kernel() {
   }
   if regen_grub "$script" entries_ok; then
     trap - EXIT
-    if ((safe_only)); then
+    if ((safe_only)) && [[ $kind == masked ]]; then
+      echo "installed $name ($release) with the safe entry alone, systemd's sleep targets masked in it: no plain entry and no plain initramfs. That entry asks nothing of the Secure Enclave's driver: the enclave's store is open in that boot as this kernel's driver opens it. Boot it once with: test-kernel boot $name --safe-masked, then restart"
+    elif ((safe_only)); then
       echo "installed $name ($release) with the safe entry alone: no plain entry and no plain initramfs. Boot it once with: test-kernel boot $name --safe-sepro, then restart"
     elif ((safe)); then
       echo "installed $name ($release), with a safe entry. Boot it once with: test-kernel boot $name, or in a safe boot with the Secure Enclave's store asked read-only: test-kernel boot $name --safe-sepro; then restart"
@@ -374,7 +432,7 @@ install_kernel() {
       echo "installed $name ($release). Boot it once with: test-kernel boot $name, then restart"
     fi
   elif ((safe_only)); then
-    die "--safe-only, and grub.cfg wasn't taken (see above)"
+    die "$only, and grub.cfg wasn't taken (see above)"
   else
     echo "installed $name ($release), but not in grub.cfg yet (see above)" >&2
     exit 1
@@ -393,10 +451,12 @@ select_once() {
 }
 
 boot_kernel() {
-  local name= safe=0 a release entries
+  local name= want= a release entries kind
   for a in "$@"; do
-    if [[ $a == --safe-sepro ]] && ((!safe)); then
-      safe=1
+    if [[ $a == --safe-sepro && -z $want ]]; then
+      want=sepro
+    elif [[ $a == --safe-masked && -z $want ]]; then
+      want=masked
     elif [[ $a != -* && -z $name ]]; then
       name=$a
     else
@@ -407,33 +467,46 @@ boot_kernel() {
   [[ -e $STATE/$name ]] || die "$name isn't installed"
   release=$(release_of "$name")
   entries=$(entries_of "$name")
-  if ((!safe)); then
+  kind=$(kind_of "$entries")
+  if [[ -z $want ]]; then
     [[ ,$entries, == *,plain,* ]] ||
-      die "$name has only the safe entry (installed with --safe-only): test-kernel boot $name --safe-sepro. Nothing selected"
+      die "$name has only the safe entry (installed with $(kind_only "$kind")): test-kernel boot $name $(kind_boot "$kind"). Nothing selected"
     grep -q -- "--id aurora-test-$name " "$GRUB_CFG" || die "$name has no entry in $GRUB_CFG"
     select_once "aurora-test-$name"
     echo "the next restart boots $name once; every restart after that, the regular kernel"
     return
   fi
+  # One kind of safe entry a kernel: the other kind's option isn't taken for it.
+  if [[ -n $kind && $kind != "$want" ]]; then
+    if [[ $kind == masked ]]; then
+      die "$name's safe entry is the kind with systemd's sleep targets masked (installed with --safe-masked-only), not one that asks the Secure Enclave's driver for a read-only store: test-kernel boot $name --safe-masked. Nothing selected"
+    fi
+    die "$name's safe entry is the kind that asks the Secure Enclave's driver for a read-only store, not one with systemd's sleep targets masked (that is installed with --safe-masked-only): test-kernel boot $name --safe-sepro. Nothing selected"
+  fi
   # The safe entry, as grub.cfg has it now: its line read by this script, and held against what sleep-drain-safe gives
   # for the regular line as it is today. An entry made from an older line isn't selected.
-  local id=aurora-test-$name-safe kernel=/aurora-test/$name/vmlinuz line args now safe_why
+  local id=aurora-test-$name-safe kernel=/aurora-test/$name/vmlinuz line args now safe_why what="safe sep-ro"
+  [[ $want != masked ]] || what="masked safe"
   line=$(entry_line "$GRUB_CFG" "$id" linux) || die "$name has no safe entry in $GRUB_CFG; nothing selected"
   [[ $line == "linux $kernel "* ]] || die "$name's safe entry doesn't boot $kernel; nothing selected: $line"
   args=${line#"linux $kernel "}
-  safe_args_ok "$args" || die "$name's safe entry has a command line that isn't a safe sep-ro one ($safe_why); nothing selected: $line"
+  kind_ok "$want" "$args" || die "$name's safe entry has a command line that isn't a $what one ($safe_why); nothing selected: $line"
   [[ $(entry_line "$GRUB_CFG" "$id" initrd || true) == "initrd /aurora-test/$name/initramfs-safe.img" ]] ||
     die "$name's safe entry doesn't load /aurora-test/$name/initramfs-safe.img; nothing selected"
   [[ -f $IMAGES/$name/vmlinuz && -f $IMAGES/$name/initramfs-safe.img ]] ||
     die "$name's kernel or its safe image isn't in $IMAGES/$name; nothing selected"
   lsinitcpio -a "$IMAGES/$name/initramfs-safe.img" 2> /dev/null | grep 'sleepdrain-safe' > /dev/null ||
     die "$name's safe image has no sleepdrain-safe hook; nothing selected"
-  now=$("$SAFE" sepro-cmdline "$kernel" 2>&1) ||
-    die "$SAFE sepro-cmdline fails now, so the entry can't be held against it: $now. Nothing selected"
+  now=$("$SAFE" "$(kind_cmd "$want")" "$kernel" 2>&1) ||
+    die "$SAFE $(kind_cmd "$want") fails now, so the entry can't be held against it: $now. Nothing selected"
   [[ $now == "$args" ]] ||
     die "$name's safe entry was made from another command line than the regular entry has now: remove $name and install it again. Nothing selected"
   select_once "$id"
-  echo "the next restart boots $name ($release) once, as a safe boot (its image has the sleepdrain-safe hook and its line $SAFE_FLAG_WORD: the disk read-only under RAM overlays) with the Secure Enclave's driver asked to open its store read-only ($SEPRO_WORDS); whether it did is the driver's to say, in that boot: sleep-drain-safe status; every restart after that, the regular kernel"
+  if [[ $want == masked ]]; then
+    echo "the next restart boots $name ($release) once, as a safe boot (its image has the sleepdrain-safe hook and its line $SAFE_FLAG_WORD: the disk read-only under RAM overlays) with systemd's five sleep targets masked from the start: no lid close, idle timer or systemctl suspend starts a sleep in that boot, only a write to /sys/power/state. This entry asks nothing of the Secure Enclave's driver: its store is open in that boot as this kernel's driver opens it (sleep-drain-safe status says what it shows). Every restart after that, the regular kernel"
+  else
+    echo "the next restart boots $name ($release) once, as a safe boot (its image has the sleepdrain-safe hook and its line $SAFE_FLAG_WORD: the disk read-only under RAM overlays) with the Secure Enclave's driver asked to open its store read-only ($SEPRO_WORDS); whether it did is the driver's to say, in that boot: sleep-drain-safe status; every restart after that, the regular kernel"
+  fi
 }
 
 # unselect: take back a "boot". Only a selection of one of this tool's entries is cleared; the environment is read
@@ -494,6 +567,7 @@ list_kernels() {
     entries=$(entries_of "$name")
     case $entries in
       safe) what="safe entry only (--safe-only): $(in_cfg "aurora-test-$name-safe")" ;;
+      safe-masked) what="safe entry only, systemd's sleep targets masked (--safe-masked-only): $(in_cfg "aurora-test-$name-safe")" ;;
       plain,safe) what="$(in_cfg "aurora-test-$name"); safe entry: $(in_cfg "aurora-test-$name-safe")" ;;
       *) what="$(in_cfg "aurora-test-$name"); no safe entry" ;;
     esac
