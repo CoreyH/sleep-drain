@@ -71,13 +71,23 @@
 # drop-in in place, /etc/systemd/system/linux-modules-cleanup.service.d/
 # sleep-drain-test-kernels.conf, whose command is the unit's own with one more
 # way to be left alone: a release that is a line of a state file here. It
-# reloads systemd and looks that the drop-in is shown, before it says
-# installed; if the unit's command isn't the one this tool knows, or the
-# drop-in can't be put in place, the install fails as for anything else it
-# creates. "remove" takes the drop-in away with the last test kernel, if it
+# reloads systemd and then asks the manager what it would run for the unit
+# (systemctl show -p ExecStart: the effective command, after every drop-in;
+# the files systemctl cat lists don't say which of them wins). That has to be
+# the drop-in's command and no other, with nothing changed on disk since the
+# reload, before it says installed. If the unit's command isn't the one this
+# tool knows, the drop-in can't be put in place, or a later drop-in puts
+# another command back, the install fails as for anything else it creates. "remove" takes the drop-in away with the last test kernel, if it
 # is still this tool's byte for byte. "boot" refuses a kernel whose tree has
 # no modules.dep, "list" says MODULES MISSING for one and how the unit and
-# the drop-in stand, and "check <name>" holds one kernel against all of it.
+# the drop-in stand, and "check <name>" holds one kernel against all of it;
+# all three go by that same reading of the manager.
+#
+# install, remove, boot and unselect each hold one lock from before their
+# first check to their last line, a failed install's taking-back included
+# (flock on /run/test-kernel.lock): a remove of the last kernel can't take
+# the drop-in away under an install that has just verified it. A second one
+# meanwhile ends at once, saying so, with nothing done; it doesn't wait.
 #
 # "unselect" clears GRUB's one-shot selection if it is one of this tool's
 # entries (aurora-test-*), reads the environment back, and says what the next
@@ -102,6 +112,7 @@ MODULES=${TK_MODULES:-/usr/lib/modules}
 INITCPIO=${TK_INITCPIO:-/etc/initcpio}
 SAFE=${TK_SAFE:-/usr/local/bin/sleep-drain-safe}
 SYSTEMCTL=${TK_SYSTEMCTL:-systemctl}
+LOCK=${TK_LOCK:-/run/test-kernel.lock}
 # The boot-time clean-up of module trees no package owns (kernel-modules-hook), its command as that package ships it,
 # and the drop-in that replaces the command with one that also leaves alone a tree whose release is a line of a state
 # file here (the first line of each is the release). The $$ and the \' are systemd's own escapes.
@@ -154,36 +165,112 @@ dropin_text() {
 }
 # Whether the drop-in is there with exactly that text, byte for byte.
 dropin_ours() { [[ -f $DROPIN && ! -L $DROPIN ]] && [[ "$(cat "$DROPIN" 2> /dev/null; echo .)" == "$(dropin_text; echo .)" ]]; }
-# Whether the clean-up unit is on this system, by systemd's own word; sets unit_text to what it shows of it, the
-# drop-ins it has loaded included.
-cleanup_unit() { unit_text=$("$SYSTEMCTL" cat "$CLEANUP_UNIT" 2> /dev/null) && [[ -n $unit_text ]]; }
+# cleanup_unit: whether the clean-up unit is on this system, by the manager's LoadState for it. Sets unit_load to
+# "there" (loaded), "absent" (not-found, or masked: it can't run), or "unknown" when systemd couldn't be asked or
+# says anything else: a systemctl that fails is not a system without the unit. Succeeds only for "there", and then
+# unit_text has the unit's backing files as systemctl cat lists them (its own file and every drop-in on disk: what
+# is there, not which of them the manager goes by).
+cleanup_unit() {
+  local st
+  unit_text=
+  st=$("$SYSTEMCTL" show -p LoadState --value "$CLEANUP_UNIT" 2> /dev/null) || st=
+  case $st in
+    loaded) unit_load=there ;;
+    not-found | masked) unit_load=absent; unit_absent=$st; return 1 ;;
+    *) unit_load=unknown; return 1 ;;
+  esac
+  unit_text=$("$SYSTEMCTL" cat "$CLEANUP_UNIT" 2> /dev/null) || unit_text=
+}
 shown() { grep -x -F -- "$1" <<< "$unit_text" > /dev/null; }
 
-# How the unit and the drop-in stand: sets dropin_is (none: no such unit; ok; missing; other: a file of that name with
-# another text; unseen: the file is ours and systemd doesn't show it) and dropin_says, a line for a person.
+# as_run LINE: an ExecStart= line of a unit file as the manager shows the command it made of it (the argv[] of
+# systemctl show -p ExecStart): the words joined by spaces, so without the quotes around the script and with \' a
+# quote, and %v filled in with the running kernel's release. $$ is written as $ here and in effective(), since it
+# is one $ either way. For the two lines this tool knows, which have that one quoted argument.
+as_run() {
+  local l=${1#ExecStart=} q="'"
+  l=${l/-exc $q/-exc }
+  l=${l%"$q"}
+  l=${l//\\$q/$q}
+  l=${l//%v/$(uname -r)}
+  echo "${l//\$\$/\$}"
+}
+
+# effective: what the manager would run for the unit, after every drop-in it has loaded. systemctl show prints one
+# line a command, "{ path=... ; argv[]=<its words> ; ignore_errors=... ; ... }". Sets eff_n to how many commands
+# there are, eff_cmd to the first one's words, and eff_stale to whether the unit's files changed on disk since the
+# manager read them (NeedDaemonReload): then what it shows is not what the next boot loads.
+effective() {
+  local out line
+  eff_n=0 eff_cmd= eff_stale=unknown
+  out=$("$SYSTEMCTL" show -p ExecStart --value "$CLEANUP_UNIT" 2> /dev/null) || return 1
+  while IFS= read -r line; do
+    [[ $line =~ ^\{\ path=.*\ \;\ argv\[\]=(.*)\ \;\ ignore_errors= ]] || continue
+    eff_n=$((eff_n + 1))
+    ((eff_n > 1)) || eff_cmd=${BASH_REMATCH[1]//\$\$/\$}
+  done <<< "$out"
+  eff_stale=$("$SYSTEMCTL" show -p NeedDaemonReload --value "$CLEANUP_UNIT" 2> /dev/null) || eff_stale=unknown
+}
+
+# Whether the manager's effective command is the drop-in's and nothing else, with the files as it read them. Sets
+# eff_why when it isn't.
+effective_ours() {
+  eff_why=
+  if ! effective; then
+    eff_why="systemctl show gave nothing for it"
+  elif ((eff_n == 0)); then
+    eff_why="systemd shows no command for it"
+  elif ((eff_n > 1)); then
+    eff_why="systemd would run $eff_n commands for it, not the drop-in's alone"
+  elif [[ $eff_cmd == "$(as_run "$CLEANUP_STOCK")" ]]; then
+    eff_why="systemd would run the package's own command, which moves them away"
+  elif [[ $eff_cmd != "$(as_run "$CLEANUP_OURS")" ]]; then
+    eff_why="systemd would run another command than the drop-in's: $eff_cmd"
+  elif [[ $eff_stale != no ]]; then
+    eff_why="the unit's files changed on disk since systemd read them (NeedDaemonReload reads ${eff_stale:-nothing}), so what it shows is not what the next boot loads"
+  fi
+  [[ -z $eff_why ]]
+}
+
+# How the unit stands, by what the manager would run for it: sets dropin_is (none: no such unit; ok; off; unknown) and
+# dropin_says, a line for a person, which also says how the drop-in's own file is.
 dropin_state() {
-  if ! cleanup_unit; then
-    dropin_is=none dropin_says="$CLEANUP_UNIT isn't on this system: nothing moves module trees away at boot"
-  elif ! dropin_ours; then
-    dropin_is=missing
-    [[ ! -e $DROPIN && ! -L $DROPIN ]] || dropin_is=other
-    dropin_says="$CLEANUP_UNIT is on this system, and the drop-in that makes it leave test kernels' module trees alone is NOT in place ($DROPIN $([[ $dropin_is == other ]] && echo "has another text" || echo "isn't there")): the next boot of another kernel moves them away"
-  elif ! shown "$CLEANUP_OURS"; then
-    dropin_is=unseen dropin_says="$CLEANUP_UNIT is on this system and $DROPIN is there, but systemd doesn't show it (no daemon-reload since it was written?): NOT in effect"
+  local file="$DROPIN isn't there"
+  if dropin_ours; then
+    file="$DROPIN is there"
+  elif [[ -e $DROPIN || -L $DROPIN ]]; then
+    file="$DROPIN has another text than this tool's"
+  fi
+  if ! cleanup_unit && [[ $unit_load == absent ]]; then
+    dropin_is=none dropin_says="$CLEANUP_UNIT isn't on this system$([[ $unit_absent != masked ]] || echo " to run (it is masked)"): nothing moves module trees away at boot"
+  elif [[ $unit_load == unknown ]]; then
+    dropin_is=unknown dropin_says="systemd couldn't be asked about $CLEANUP_UNIT (systemctl show -p LoadState gave no answer this tool knows): whether test kernels' module trees are safe from it is NOT known"
+  elif effective_ours; then
+    dropin_is=ok dropin_says="$CLEANUP_UNIT is on this system, and what systemd would run for it leaves test kernels' module trees alone: the drop-in's command and no other ($file)"
   else
-    dropin_is=ok dropin_says="$CLEANUP_UNIT is on this system, and the drop-in that makes it leave test kernels' module trees alone is in place ($DROPIN)"
+    dropin_is=off dropin_says="$CLEANUP_UNIT is on this system, and what systemd would run for it does NOT leave test kernels' module trees alone: $eff_why ($file). The next boot of another kernel moves them away"
   fi
 }
 
-# install's part: where the unit is, the drop-in in place and shown by systemd, or the install doesn't go on. What it
-# creates or replaces is named for the EXIT trap (undo_dropin: created, or replaced with undo_dropin_old the text that
-# was there; undo_dropin_dir if it made the directory). Sets dropin_note for the last line of a finished install.
+# install's part: where the unit is, the drop-in in place and its command the one the manager would run, or the
+# install doesn't go on. What it creates or replaces is named for the EXIT trap (undo_dropin: created, or replaced
+# with undo_dropin_old the text that was there; undo_dropin_dir if it made the directory). Sets dropin_note for the
+# last line of a finished install.
 ensure_dropin() {
   local new
   dropin_note=
-  cleanup_unit || return 0
+  if ! cleanup_unit; then
+    [[ $unit_load == absent ]] ||
+      die "systemd couldn't be asked whether $CLEANUP_UNIT is on this system (systemctl show -p LoadState gave no answer this tool knows): whether this kernel's module tree would outlast the next boot isn't known. Nothing installed"
+    return 0
+  fi
+  # The command this replaces has to be the one that was read: the package's, in the unit's own file, and what the
+  # manager runs now either that or the drop-in's already.
   shown "$CLEANUP_STOCK" ||
     die "$CLEANUP_UNIT is on this system, and its command isn't the one this tool knows (kernel-modules-hook's): what it would do to this kernel's module tree at the next boot isn't known, and no drop-in is written over a command that wasn't read. Nothing installed"
+  effective || die "systemctl show gave nothing for $CLEANUP_UNIT: what it would run isn't known. Nothing installed"
+  ((eff_n == 1)) && [[ $eff_cmd == "$(as_run "$CLEANUP_STOCK")" || $eff_cmd == "$(as_run "$CLEANUP_OURS")" ]] ||
+    die "$CLEANUP_UNIT is on this system, and what systemd would run for it now isn't a command this tool knows ($eff_n command$( ((eff_n == 1)) || echo s): ${eff_cmd:-none}): another drop-in changes it, and none is written over a command that wasn't read. Nothing installed"
   if dropin_ours; then
     dropin_note="$DROPIN was there already"
   else
@@ -205,8 +292,10 @@ ensure_dropin() {
     mv -f -- "$new" "$DROPIN" || { rm -f -- "${new:?}"; undo_dropin=; die "couldn't put $DROPIN in place; nothing installed"; }
   fi
   "$SYSTEMCTL" daemon-reload || die "systemctl daemon-reload failed: systemd hasn't read $DROPIN, so the clean-up would still move this kernel's modules away. Nothing installed"
-  cleanup_unit && shown "$CLEANUP_OURS" ||
-    die "systemd doesn't show $DROPIN's command for $CLEANUP_UNIT after the reload: the clean-up would still move this kernel's modules away. Nothing installed"
+  # What the manager would run now, not what the files say: a drop-in that sorts after this one can put the package's
+  # command back, or add a second, and every file would still be there to list.
+  effective_ours ||
+    die "after the reload, what systemd would run for $CLEANUP_UNIT is not $DROPIN's command alone: $eff_why. The clean-up would still move this kernel's modules away. Nothing installed"
 }
 
 # grub.cfg without the section grub-mkconfig wrote for one /etc/grub.d script.
@@ -538,7 +627,7 @@ install_kernel() {
   }
   if regen_grub "$script" entries_ok; then
     trap - EXIT
-    [[ -z $dropin_note ]] || echo "the boot-time clean-up ($CLEANUP_UNIT) leaves this kernel's module tree alone: $dropin_note, and systemd shows it"
+    [[ -z $dropin_note ]] || echo "the boot-time clean-up ($CLEANUP_UNIT) leaves this kernel's module tree alone: $dropin_note, and its command is the one systemd would run"
     if ((safe_only)) && [[ $kind == masked ]]; then
       echo "installed $name ($release) with the safe entry alone, systemd's sleep targets masked in it: no plain entry and no plain initramfs. That entry asks nothing of the Secure Enclave's driver: the enclave's store is open in that boot as this kernel's driver opens it. Boot it once with: test-kernel boot $name --safe-masked, then restart"
     elif ((safe_only)); then
@@ -762,13 +851,20 @@ list_kernels() {
   echo "$dropin_says"
 }
 
+# One of install, remove, boot and unselect at a time: the lock is on a descriptor this shell keeps to its end, so
+# it is held through the EXIT trap of an install that fails. A second one doesn't wait: it ends, saying so.
+take_lock() {
+  { exec 9> "$LOCK"; } 2> /dev/null || die "couldn't open the lock $LOCK; nothing done"
+  flock -n 9 || die "another test-kernel install, remove, boot or unselect is at work (it holds $LOCK): nothing done. Run this again when that one has ended"
+}
+
 [[ $EUID -eq 0 ]] || die "run as root (pkexec)"
 case "${1:-}" in
-  install) shift; install_kernel "$@" ;;
-  boot) shift; boot_kernel "$@" ;;
-  unselect) shift; unselect "$@" ;;
+  install) shift; take_lock; install_kernel "$@" ;;
+  boot) shift; take_lock; boot_kernel "$@" ;;
+  unselect) shift; take_lock; unselect "$@" ;;
   check) shift; check_kernel "$@" ;;
-  remove) shift; remove_kernel "$@" ;;
+  remove) shift; take_lock; remove_kernel "$@" ;;
   list) list_kernels ;;
   *) usage ;;
 esac
