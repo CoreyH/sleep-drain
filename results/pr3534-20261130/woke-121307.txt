@@ -1,0 +1,30 @@
+12:10:53.277173 Linux version 7.3.0-s2rpr (...) (clang version 23.1.5, LLD 23.1.5) #3 SMP PREEMPT_DYNAMIC Mon Nov 30 11:49:32 CET 2026
+12:10:53.277371 spin-table CPUs can park: the boot object brings them back
+12:10:53.277690 Kernel command line: BOOT_IMAGE=/aurora-test/s2rpr/vmlinuz root=UUID=... rw rootflags=subvol=@ cryptdevice=UUID=...:root:allow-discards loglevel=3 quiet splash appledrm.show_notch=1 systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=hibernate.target systemd.mask=hybrid-sleep.target systemd.mask=suspend-then-hibernate.target sleepdrain.safe
+12:10:53.277696 Unknown kernel command line parameters "splash cryptdevice=UUID=...:root:allow-discards", will be passed to user space.
+12:10:53.279570 apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+12:12:59.227676 pkexec[4859]: Executing command [COMMAND=ref-sleep --upstream check]
+12:13:07.179146 pkexec[5198]: Executing command [COMMAND=ref-sleep --upstream go 120 --xart-writable-ok]
+12:13:07.576206 ref-sleep: attempt 5198-1796037187: upstream driver, mem_sleep deep, wake armed 120 s from now on rtc1, xART writable (--xart-writable-ok)
+12:13:07.577442 PM: suspend entry (deep)
+12:15:10.152444 Freezing user space processes
+12:15:10.153693 Freezing user space processes completed (elapsed 0.001 seconds)
+12:15:10.154147 Freezing remaining freezable tasks
+12:15:10.154223 Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+12:15:10.165192 Disabling non-boot CPUs ...
+12:15:10.165208 apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+12:15:10.165478 apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+12:15:10.165609 Enabling non-boot CPUs ...
+12:15:10.165656 CPU1 is up
+12:15:10.165695 CPU2 is up
+12:15:10.165711 CPU3 is up
+12:15:10.165746 CPU4 is up
+12:15:10.165764 CPU5 is up
+12:15:10.165779 CPU6 is up
+12:15:10.165795 CPU7 is up
+12:15:10.165800 apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+12:15:10.165920 apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+12:15:10.167966 apple_sep 396400000.sep: the enclave is back from its sleep request
+12:15:10.172327 Restarting tasks: Starting
+12:15:10.172339 Restarting tasks: Done
+12:15:10.172522 PM: suspend exit

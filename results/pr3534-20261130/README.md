@@ -1,0 +1,24 @@
+# aurora-silicon/linux#3534 on this J314s, 2026-11-30
+
+Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
+7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second
+stage with that kernel's t600x device trees, the stock m1n1 v1.6.1 first stage, in a safe boot with
+systemd's sleep targets masked. RESEARCH.md, "Upstream's PR on this Mac", has the reading.
+
+| Start | Alarm | Kernel | Stage 2 | Result | Notes at 0x8308 after |
+| --- | --- | --- | --- | --- | --- |
+| 11:15 | 60 s | as the PR | aura | restart | (notes off) |
+| 11:42 | 60 s | as the PR | aura + crumbs | restart | (notes off); `pmu-…T114701` |
+| 12:13 | 120 s | notes on | aura + crumbs | **woke** (`woke-121307.txt`) | `a5 7e 03 01 00`; `pmu-…T122245` |
+| 12:34 | 120 s | notes on | aura + crumbs | restart, under a minute after dark | `a5 7a 02 01 00`; `pmu-…T123616` |
+| 12:49 | 60 s | notes on, `incomplete` noted | aura + crumbs | restart | `a5 7a 03 01 80`; `pmu-…T125123` |
+| 13:1x | 60 s, 20 s after the last key | the same | aura + crumbs | restart, about 30 s after dark | `a5 7a 02 01 80`; `pmu-…T132258` |
+
+- `kernel-notes-on.patch`: the local change to the PR's kernel for the last four runs: the PMU step notes on
+  for T6000 (two conditions), and the `incomplete` mask written at offset 4 with bit 7 set, at step 0x7a.
+- `aura-s2r-crumbs.patch`: a local debug change to aura's wake path, bytes to the PMU's 0x6008-0x600c. Only the
+  one written at boot (0xa0 at 0x6008) ever landed, the woken run included: the writes on the wake path don't
+  work as written, and their absence says nothing. Not for upstream.
+- `pmu-*.txt`: the PMU's 0x6000-0x601f and the five note bytes at 0x8308, read in the regular boot after each
+  run (`scripts/read-pmu.sh`). The other bytes of 0x8300-0x831f are something else's and are left out.
+- `scripts/`: the one-prompt root scripts used that day, as they were run (paths are this Mac's).

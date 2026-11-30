@@ -1,0 +1,91 @@
+diff --git i/src/smp.c w/src/smp.c
+index 0923b09..6d6fd9b 100644
+--- i/src/smp.c
++++ w/src/smp.c
+@@ -12,6 +12,7 @@
+ #include "pcie.h"
+ #include "pmgr.h"
+ #include "soc.h"
++#include "spmi.h"
+ #include "string.h"
+ #include "types.h"
+ #include "utils.h"
+@@ -527,9 +528,25 @@ struct aura_s2r_mailbox {
+ 
+ static struct aura_s2r_mailbox s2r_mailbox SMP_SHARED ALIGNED(64);
+ 
++/*
++ * LOCAL DEBUG, not for upstream (sleep-drain, J314s, 2026-11-30): where a wake's way through
++ * aura ends, as bytes in the PMU's scratch at 0x6008-0x600c (SPMI slave 0xf), which outlast a
++ * restart. 0x6008 = 0xa0 at each publish; the rest are written on a wake only and never
++ * cleared here.
++ */
++static spmi_dev_t *s2r_dbg_spmi SMP_SHARED;
++
++static void s2r_dbg(u8 off, u8 v)
++{
++    if (s2r_dbg_spmi)
++        spmi_ext_write_long(s2r_dbg_spmi, 0xf, 0x6008 + off, &v, 1);
++}
++
+ /* Returns the mailbox's physical address: aura's mapping is the identity. */
+ u64 smp_s2r_publish(void)
+ {
++    s2r_dbg_spmi = spmi_init("/arm-io/nub-spmi0");
++    s2r_dbg(0, 0xa0);
+     s2r_mailbox.magic = AURA_S2R_MAGIC;
+     s2r_mailbox.boot_mpidr = mrs(MPIDR_EL1) & 0xFFFFFF;
+     s2r_mailbox.resume_pa = 0;
+@@ -562,17 +579,28 @@ static void smp_s2r_pcie_reinit(void)
+ {
+     struct wdt_guard guard;
+ 
+-    if (!pcie_needs_sleep_reinit())
++    if (!pcie_needs_sleep_reinit()) {
++        s2r_dbg(3, 0xdf); /* no PCIe bring-up is aura's on this wake */
+         return;
++    }
++    s2r_dbg(3, 0xd0);
+ 
+     for (iodev_id_t id = 0; id < IODEV_NUM; id++)
+         iodev_set_usage(id, iodev_get_usage(id) & ~USAGE_CONSOLE);
+ 
+-    if (wdt_s2r_guard_enter(&guard, S2R_PCIE_WDT_SECONDS))
++    if (wdt_s2r_guard_enter(&guard, S2R_PCIE_WDT_SECONDS)) {
++        s2r_dbg(3, 0xd1); /* no watchdog for the step */
+         reboot();
++    }
++    s2r_dbg(3, 0xd2);
+     int ret = pmgr_adt_power_enable("/arm-io/ans");
+-    if (!ret)
++    if (ret) {
++        s2r_dbg(3, 0xd3); /* ans' power */
++    } else {
++        s2r_dbg(3, 0xd4);
+         ret = pcie_reinit_after_sleep();
++        s2r_dbg(3, ret ? 0xd5 : 0xd8); /* the complex didn't come back : it did */
++    }
+     if (ret)
+         reboot();
+     wdt_s2r_guard_exit(&guard);
+@@ -593,6 +621,9 @@ void smp_s2r_return_to_os(void)
+ 
+     /* A reset the OS didn't arm: reboot rather than guess what state it's in. */
+     bool armed = entry && (mrs(MPIDR_EL1) & 0xFFFFFF) == s2r_mailbox.boot_mpidr;
++    s2r_dbg(1, 0xb1); /* the boot core is back in aura with the mailbox published */
++    s2r_dbg(2, 0xc0 | (entry ? 1 : 0) |
++                   ((mrs(MPIDR_EL1) & 0xFFFFFF) == s2r_mailbox.boot_mpidr ? 2 : 0));
+     /*
+      * One line on the always-on DockChannel only: USB and the display are the OS's. Only
+      * if it fits: with nobody draining the FIFO (a T6040, whose OS keeps the DockChannel
+@@ -608,8 +639,10 @@ void smp_s2r_return_to_os(void)
+     s2r_mailbox.resume_pa = 0;
+     s2r_mailbox.resumes++;
+     sysop("dsb sy");
++    s2r_dbg(4, 0xe1); /* jumping to the OS's resume address */
+ 
+     ((void (*)(void))entry)();
++    s2r_dbg(4, 0xee); /* it returned */
+     reboot();
+ }
+ 

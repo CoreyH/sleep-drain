@@ -5426,6 +5426,49 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Upstream's PR on this Mac: one sleep in six woke; five reset after the commit (2026-11-30)
+
+aurora-silicon/linux#3534 at 305ef36c as a test kernel, aura built unchanged from its nightly source tag of
+11-28 (26c1a85, after the wake fix 3526be04) as the second stage with that kernel's device trees rebuilt in,
+the stock m1n1 v1.6.1 first stage, a safe boot with systemd's sleep targets masked and the enclave's store
+writable (Corey's OK of 11-27). `results/pr3534-20261130/` has the table, the notes and the patches.
+
+- **It boots and offers deep sleep by default:** `/chosen/aurora,s2r-mailbox` (0x100060ee000 in one boot; the
+  boot core's RVBAR read 0x10005fec000, locked), "deep sleep is the default: boot object resumes 0".
+- **One sleep woke** (12:13, a 120 s alarm): "back from sleep, boot object resumes 0 -> 1", "wake source:
+  NUB.SPMISw3IRQ", 123 s from the entry's log line to the exit's, all eight cores back, "193 of 252 AP pins
+  changed by the sleep, all put back", nothing reported incomplete. The first deep sleep and wake on this
+  Mac with upstream's own port, and with the device tree in the second stage, which the PR lists as not
+  yet run.
+- **Five ended in a restart, and not at the alarm.** With 60 s alarms the restart "felt like about 60
+  seconds" (Corey), which read as a failed wake and was posted so; with a 120 s alarm it came in under a
+  minute, and in the last run about 30 s after the panel went dark. Each sleep was the first of its boot.
+- **The kernel's own notes say where:** with the PMU step notes switched on locally (0x8308; the PR has them
+  off for T6000), every restart left step **0x7a**, the last note of `.enter` before the commit (after its
+  step 9; WD1 armed for 125 s, then 150 s), and the wake's 0x7b was never written; the woken run left 0x7e
+  ("back in Linux"). With the driver's `incomplete` mask added to the notes, it read **0** before two of the
+  restarts: the enclave power-gated, the PMP off, the memory's clock state reached, by the driver's checks.
+  So the entry goes out complete and the SoC resets some tens of seconds after the commit: the shape of
+  every one-way run of the replay here, and about the sequencer's own 30 s watchdog (WD2; RESEARCH.md,
+  "M1 run 15"). That it is WD2 is a reading: the PR's driver arms WD1 only, for 150 s at that point.
+- **What it isn't:** the alarm's time (120 s woke once and reset once); the last second before the sleep (a
+  run started 20 s after the last keypress, hands off, reset too: so not the key's release, the password
+  dialog closing or fprintd winding down); a fingerprint match (the driver refuses each verify "before
+  touching the sensor", in the run that woke as in those that didn't).
+- **Not learnt from aura:** the local breadcrumbs on its wake path (0x6008-0x600c) never landed, the woken
+  run included, so their absence says nothing; only the byte written at boot did.
+- **This Mac's chip is the 8-core M1 Pro** (2 E and 6 P cores, three to a P cluster) with 32 GB. If the Macs
+  it is reliable on are the 10-core chip, that is the first hardware difference to name; `sleep.c` uses
+  `cpu_cores_per_cluster = 4` as a bound only. A lead, not a finding.
+- **Friday's leftover:** before these runs the notes still read `a5 7e 01 01 00` from 11-27's run on the
+  older branch with aura 1.0.0b17: that kernel had got back into Linux (0x7e) and died in the resume,
+  where it had looked like no wake at all.
+- Posted on the PR with Corey's OK: the first row (comment 7275637589, which calls it a failed wake) and
+  its correction with the six runs (7278478717).
+
+**Open.** Why five in six stall after a complete entry here and none in 25 on olivergreg's J314s; whether
+Ante042's reference, which woke on its one try here (11-27), is reliable here or was the one in six.
+
 ### Upstream's port, the first try with aura, and the system update (2026-11-27 to -30)
 
 **The first aura trial (11-27, afternoon), a hand-made mix on the old system.** olivergreg's
