@@ -39,14 +39,17 @@ with_boot() { # with_boot CMD...: the boot partition mounted at $MNT for one com
 }
 note() { echo "$(date -Is) $(uname -r) $*" >> "$MNT/$LOGREL"; }
 arm() {
-  grub-editenv "$MNT/grub/grubenv" set next_entry="$entry" &&
-    [[ $(grub-editenv "$MNT/grub/grubenv" list | grep '^next_entry=') == "next_entry=$entry" ]] &&
-    note "armed next boot: $entry"
+  local env
+  grub-editenv "$MNT/grub/grubenv" set next_entry="$entry" || return 1
+  env=$(grub-editenv "$MNT/grub/grubenv" list) || return 1
+  [[ $(grep '^next_entry=' <<< "$env") == "next_entry=$entry" ]] && note "armed next boot: $entry"
 }
 unarm() { # succeeds only if next_entry is absent, or empty, when read back
-  local left
+  local env left
   grub-editenv "$MNT/grub/grubenv" unset next_entry || return 1
-  left=$(grub-editenv "$MNT/grub/grubenv" list | grep '^next_entry=') || left=
+  # The list's own exit status first: an environment that can't be read back isn't one shown cleared.
+  env=$(grub-editenv "$MNT/grub/grubenv" list) || { note "series done: GRUB's environment could NOT be read back"; return 1; }
+  left=$(grep '^next_entry=' <<< "$env") || left=
   note "series done: next_entry now reads: ${left:-absent}"
   [[ -z $left || $left == next_entry= ]]
 }
