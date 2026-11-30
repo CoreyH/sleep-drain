@@ -82,6 +82,22 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   `/chosen/aurora,s2r-mailbox` and the driver's "boot object resumes" line;
   a writable enclave store needs `--xart-writable-ok`. Not installed by
   `install.sh`.
+- `direct/`: the deep-sleep trials run by Claude itself, outside a safe boot
+  (Corey, 2026-11-30: "can we get it so you can run the tests directly? ...
+  let's just run the experimental kernel and hope for the best"). `sleep-test`
+  is installed root-owned as `/usr/local/lib/sleep-drain/sleep-test`, and a
+  polkit rule (`49-sleep-drain-sleep-test.rules`) lets this Mac's owner run that
+  one program through pkexec without a password. It does five fixed things and
+  takes no path: `go SECONDS` (one deep sleep with the PMU RTC's alarm, on the
+  experimental kernel only, with its modules, a bound `apple_sep`, the loader's
+  mailbox and the sleep driver's line required), `arm` (select that kernel's
+  plain entry for the next boot), `notes`, `status`, `restore` (the stock
+  loader back, nothing selected). The disk is writable in such a boot: a sleep
+  that resets the Mac is an unclean shutdown. Installed by hand
+  (`direct/install-direct.sh`), not by `install.sh`; undo by deleting the rule.
+  `test-kernel` keeps a test kernel's module tree from the system's
+  `linux-modules-cleanup.service` with a drop-in, and `test-kernel check <name>`
+  says whether a test kernel is whole.
 - `sleep-drain-safe` and `safe-boot/`: the safe boot for risky experiments
   (A5). `pkexec sleep-drain-safe boot` makes the next restart, once, the
   regular kernel with its own initramfs, whose `sleepdrain-safe` hook makes

@@ -1,0 +1,9 @@
+// sleep-drain: this Mac's owner may run the one sleep-test helper as root without a password (2026-11-30, at their
+// request). It covers that program only; remove this file to undo.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/local/lib/sleep-drain/sleep-test" &&
+        subject.user == "corey" && subject.local) {
+        return polkit.Result.YES;
+    }
+});

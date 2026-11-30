@@ -1,0 +1,119 @@
+#!/bin/bash
+# sleep-test: the deep-sleep trials of the experimental kernel, run directly (2026-11-30).
+# Installed root-owned in /usr/local/lib/sleep-drain/ and allowed to this Mac's owner without a password by a
+# polkit rule (49-sleep-drain-sleep-test.rules), at the owner's request: "can we get it so you can run the tests
+# directly? ... let's just run the experimental kernel and hope for the best." It takes no path and no free text:
+#
+#   sleep-test go SECONDS    one deep sleep with the PMU RTC's alarm SECONDS from now (15..3600)
+#   sleep-test arm           select the experimental kernel's plain entry for the next boot (once)
+#   sleep-test notes         the PMU's scratch rows and the sleep driver's five note bytes, read only
+#   sleep-test status        what this boot is, read only
+#   sleep-test restore       the stock loader back, and no entry selected for the next boot
+#
+# Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
+set -u
+PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+ENTRY=aurora-test-s2rpr
+LOG=/var/log/sleep-drain/direct-series.log
+SEP=/sys/bus/platform/drivers/apple_sep
+MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
+[[ $(id -u) == 0 ]] || { echo "sleep-test: run through pkexec" >&2; exit 1; }
+mkdir -p /var/log/sleep-drain
+say() { echo "$*"; echo "$(date -Is) $(uname -r) $*" >> "$LOG"; }
+die() { say "REFUSED: $*"; exit 1; }
+
+pmu_rtc() { # the PMU's RTC by name, wake-enabled: prints rtcN
+  local r n
+  for r in /sys/class/rtc/rtc*; do
+    n=$(cat "$r/name" 2> /dev/null)
+    [[ ${n,,} == *pmu* && $(cat "$r/device/power/wakeup" 2> /dev/null) == enabled ]] && { echo "${r##*/}"; return 0; }
+  done
+  return 1
+}
+sep_bound() {
+  local d
+  for d in "$SEP"/*; do [[ -d $d && ${d##*/} != module ]] && return 0; done
+  return 1
+}
+driver_line() { journalctl -k -b --no-pager -o cat 2> /dev/null | grep -m1 'apple-sleep .*deep sleep .*boot object resumes'; }
+nvmem() {
+  local n
+  for n in /sys/bus/nvmem/devices/spmi_nvmem*; do
+    [[ $(readlink -f "$n/of_node") == */soc/spmi@2920a1300/pmic@f ]] && { echo "$n/nvmem"; return 0; }
+  done
+  return 1
+}
+row() { dd if="$1" bs=1 skip=$(($2)) count="$3" 2> /dev/null | xxd -p -c 32 | sed 's/../& /g'; }
+
+case ${1:-} in
+status)
+  echo "kernel: $(uname -r); safe boot: $([[ -f /run/sleep-drain-safe/active ]] && echo yes || echo no)"
+  echo "loader second stage: $(tr -d '\0' < /proc/device-tree/chosen/asahi,m1n1-stage2-version 2> /dev/null)"
+  echo "mailbox: $([[ -e $MBOX ]] && echo present || echo ABSENT)"
+  echo "sleep driver: $(driver_line || echo 'no line')"
+  echo "mem_sleep: $(cat /sys/power/mem_sleep)"
+  echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
+  echo "wake RTC: $(pmu_rtc || echo none)"
+  echo "next_entry: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo none)"
+  ;;
+notes)
+  f=$(nvmem) || { echo "sleep-test: the PMU's nvmem device isn't there" >&2; exit 1; }
+  echo "0x6000: $(row "$f" 0x6000 16)"
+  echo "0x8308: $(row "$f" 0x8308 5)  (magic, last step, detail, attempt, incomplete|0x80)"
+  ;;
+arm)
+  grep -q -- "--id $ENTRY " /boot/grub/grub.cfg || die "no $ENTRY entry in grub.cfg"
+  [[ -f /usr/lib/modules/7.3.0-s2rpr/modules.dep ]] || die "the experimental kernel's modules aren't there"
+  grub-reboot "$ENTRY" || die "grub-reboot failed"
+  env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
+  [[ $(grep '^next_entry=' <<< "$env") == "next_entry=$ENTRY" ]] || die "next_entry isn't $ENTRY"
+  say "armed: the next boot is $ENTRY"
+  ;;
+restore)
+  grub-editenv /boot/grub/grubenv unset next_entry
+  env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
+  left=$(grep '^next_entry=' <<< "$env") || left=
+  [[ -z $left || $left == next_entry= ]] || die "next_entry still reads $left"
+  /usr/local/bin/ref-loader restore || die "ref-loader restore failed (above): do what it says before any restart"
+  say "restored: the stock loader, nothing selected for the next boot"
+  ;;
+go)
+  secs=${2:-}
+  [[ $secs =~ ^[0-9]+$ ]] && ((secs >= 15 && secs <= 3600)) || { echo "sleep-test go SECONDS (15..3600)" >&2; exit 2; }
+  (($# == 2)) || { echo "sleep-test go SECONDS" >&2; exit 2; }
+  exec 9> /run/sleep-test.lock; flock -n 9 || die "another sleep-test go is running"
+  [[ $(uname -r) == 7.3.0-s2rpr ]] || die "this boot's kernel is $(uname -r), not the experimental one"
+  [[ -f /lib/modules/$(uname -r)/modules.dep ]] || die "this kernel's modules aren't there"
+  sep_bound || die "no device is bound to apple_sep"
+  [[ -e $MBOX ]] || die "the loader's mailbox isn't in the device tree"
+  driver_line > /dev/null || die "the sleep driver's line isn't in the kernel log"
+  ms=$(cat /sys/power/mem_sleep)
+  [[ " $ms " == *" deep "* || " $ms " == *" [deep] "* ]] || die "deep isn't offered ($ms)"
+  rtc=$(pmu_rtc) || die "no wake-enabled PMU RTC"
+  if [[ " $ms " != *" [deep] "* ]]; then echo deep > /sys/power/mem_sleep; fi
+  [[ " $(cat /sys/power/mem_sleep) " == *" [deep] "* ]] || die "deep couldn't be selected"
+  rtcwake -d "$rtc" -m no -s "$secs" > /dev/null 2>&1 || die "couldn't arm $rtc"
+  mark="sleep-test $$-$(date +%s)"
+  echo "$mark: writing mem, alarm $secs s on $rtc" > /dev/kmsg
+  say "go $secs: starting ($mark)"
+  sync
+  t0=$(date +%s)
+  echo mem > /sys/power/state
+  rc=$?
+  t1=$(date +%s)
+  rtcwake -d "$rtc" -m disable > /dev/null 2>&1
+  lines=$(journalctl -k -b --no-pager -o cat 2> /dev/null | awk -v m="$mark" 'index($0, m) {f = 1} f' |
+    grep -E 'apple-sleep|PM: suspend' | cut -c1-200)
+  if ((rc == 0)) && grep -q 'back from sleep' <<< "$lines"; then
+    say "go $secs: WOKE after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1); $(grep -o 'wake source: .*' <<< "$lines" | tail -1)"
+  else
+    say "go $secs: write returned $rc after $((t1 - t0)) s, and no 'back from sleep' line: NOT a wake"
+  fi
+  grep -E 'incomplete|refus|fail|error' <<< "$lines" | head -5
+  exit "$rc"
+  ;;
+*)
+  echo "usage: sleep-test go SECONDS | arm | notes | status | restore" >&2
+  exit 2
+  ;;
+esac
