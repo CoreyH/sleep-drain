@@ -5426,7 +5426,64 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The test kernels were losing their modules between runs; with them in place the PR woke four times in five (2026-11-30, afternoon)
+
+**The fault in the method.** This system has `linux-modules-cleanup.service` (kernel-modules-hook, enabled).
+At every boot it moves away the module tree of each kernel under `/usr/lib/modules` that pacman doesn't own
+and that isn't running (`rsync` to `/usr/lib/modules/.old/`, then `rm -rf`). A test kernel installed by
+`test-kernel` is exactly that. So each regular boot between two runs took the test kernel's modules, and the
+next test boot ran the bare image: no `apple_sep`, no Wi-Fi, no alarm RTC, nothing built `=m`. Nothing in the
+tools noticed: `test-kernel` still listed and selected the kernel, and `ref-sleep --upstream check` passed,
+since `--xart-writable-ok` let "not shown read-only" cover "no driver bound" too.
+`results/pr3534-20261130/modules-per-boot.txt` has it boot by boot (the "Module ... not found in directory
+/lib/modules/..." lines against the `apple_sep` lines) and the service's removals from the journal.
+
+**What that takes back.**
+- **Four of the morning's five resets** (11:15, 11:42, 12:34, 13:19) were sleeps by the PR's kernel without
+  its modules. They say nothing about the PR. The section below ("one sleep in six woke") and the first two
+  comments on aurora-silicon/linux#3534 counted them; the comment of 15:1x (7280987977) withdraws them.
+- **11-27's third boot of the aura trial kernel, stuck at the splash**, was the same (removed at the regular
+  boot before it). The first boot of the reference kernel that day, also stuck at the splash, was not: no
+  regular boot lay between its install and it, and the DRM name stays the likely cause there.
+- **The reference's two failed checks today** (14:09, 14:30: "no device is bound to apple_sep", no rtc1, Wi-Fi
+  off) were the same, after its one good round.
+
+**What stands, with the modules in place** (each the first sleep of its boot):
+
+| Kernel | Stage 2 | Alarm | Result |
+| --- | --- | --- | --- |
+| the PR (notes on) | aura 26c1a85 + local crumbs | 120 s | woke (12:13) |
+| the PR (notes on, `incomplete` noted) | aura 26c1a85 + local crumbs | 60 s | **reset before the alarm** (12:49); notes: 0x7a, `incomplete` 0 |
+| the same kernel | aura 26c1a85, unmodified | 60 s | woke (14:52) |
+| the same | the same | 60 s | woke (14:55) |
+| the same | the same | 60 s | woke (14:58) |
+| Ante042's reference | their m1n1 4143b8e | 60 s | woke (13:56) |
+
+- **The PR at 305ef36c: four wakes in five** on this J314s (8 cores, 32 GB), with the device tree rebuilt
+  into the second stage and the stock first stage: "back from sleep, boot object resumes 0 -> 1", "wake
+  source: NUB.SPMISw3IRQ", about 62 s from the entry's log line to the exit's, nothing reported incomplete.
+  **The reference: two in two** (11-27 and today).
+- **One reset is unexplained and counts.** 12:49: the modules were loaded (34 `apple_sep` lines in that boot's
+  log), the notes read 0x7a with nothing tracked incomplete, and the reset came before the alarm. It ran on
+  the local debug build of aura; so did the first wake. One in five is no rate.
+- The 8-core chip as a lead (below) loses most of its support: it was offered for "one in six".
+
+**What was changed on the Mac.** A drop-in for the cleanup service
+(`/etc/systemd/system/linux-modules-cleanup.service.d/sleep-drain-test-kernels.conf`) makes it skip the
+releases `test-kernel` has installed; the PR kernel's tree survived the next regular boot. The series helper
+(`results/pr3534-20261130/scripts/trial.sh`) selects the test entry for the next boot from inside the test
+boot, so a series doesn't pass through a regular boot at all, and refuses to sleep without the kernel's
+modules and `apple_sep` loaded. Both are being moved into `test-kernel` and `ref-sleep`.
+
+**The lesson for the method.** Ten restarts were spent, and a wrong count was posted twice, on a test whose
+subject wasn't the thing booted. The check that would have caught it is cheap: before a sleep counts, the
+running kernel's own module tree is there and the drivers the sleep depends on are bound. A result that
+depends on a boot is read with that boot's log first.
+
 ### Upstream's PR on this Mac: one sleep in six woke; five reset, three of them seen at the last noted step before the commit (2026-11-30)
+
+**Superseded the same afternoon** (the section above): four of the five resets counted here were sleeps by a
+test kernel whose modules had been removed between runs. What follows is kept as written that morning.
 
 aurora-silicon/linux#3534 at 305ef36c as a test kernel, aura built unchanged from its nightly source tag of
 11-28 (26c1a85, after the wake fix 3526be04) as the second stage with that kernel's device trees rebuilt in,

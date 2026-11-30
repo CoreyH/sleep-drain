@@ -59,7 +59,24 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-11-30, after six runs of it: upstream's port wakes this Mac, one time in six** (RESEARCH.md,
+**2026-11-30, afternoon: with its modules in place, upstream's port woke this Mac four times in five**
+(RESEARCH.md, "The test kernels were losing their modules between runs"). The morning's "one in six" was
+mostly a fault of the method: the system's `linux-modules-cleanup.service` removed the test kernel's
+modules at every regular boot between runs, and four of the five resets were sleeps without them. Corrected
+on aurora-silicon/linux#3534 (comment 7280987977). The reference woke two times in two. One reset of the
+PR (12:49) had its modules and is unexplained. As things are left: the stock loader live; the PR's kernel
+`s2rpr` installed (notes on) with its modules protected by a drop-in for the cleanup service, not selected;
+`results/pr3534-20261130/scripts/trial.sh` runs a round and keeps the series inside test boots. Next, in
+order:
+- **The protection and the missing check into the tools** (`test-kernel` writes the drop-in and refuses a
+  kernel whose module tree is gone; `ref-sleep` needs the running kernel's modules, and a bound `apple_sep`
+  that `--xart-writable-ok` doesn't stand in for): being built, `tool/test-kernel-modules`.
+- **More of the PR on this Mac, with Corey:** several sleeps in one boot, a lid wake, a longer sleep; a
+  reset in any of them read with that boot's log first. Then the row on the PR.
+- **The measurement** with the USB-C meter, now that a setup sleeps.
+- **The nights** on the new kernel (the alarm modules don't load there; `rtc-apple-pmu` is built in).
+
+**2026-11-30, morning, superseded by the above: after six runs of it, one in six** (RESEARCH.md,
 "Upstream's PR on this Mac"). Three of the five resets had notes: each reached the last noted step before the commit (0x7a), two with
 nothing tracked left undone and one with its mask not recorded; the SoC reset within about half a minute, before any alarm. Steps 10 to 12
 and the commit itself come after that note and are still in the window. Posted on aurora-silicon/linux#3534 (comments

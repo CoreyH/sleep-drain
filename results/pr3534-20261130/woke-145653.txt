@@ -1,0 +1,9 @@
+14:54:41.665544 Linux version 7.3.0-s2rpr (...) (clang version 23.1.5, LLD 23.1.5) #4 SMP PREEMPT_DYNAMIC Mon Nov 30 12:37:36 CET 2026
+14:54:41.667408 apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+14:55:51.322765 ref-sleep: attempt 4858-1796046951: upstream driver, mem_sleep deep, wake armed 60 s from now on rtc1, xART writable (--xart-writable-ok)
+14:55:51.325746 PM: suspend entry (deep)
+14:56:53.157883 apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+14:56:53.158107 apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+14:56:53.159163 apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+14:56:53.159354 apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+14:56:53.173251 PM: suspend exit

@@ -1,0 +1,27 @@
+# per test boot of 2026-11-30: 'not found in directory /lib/modules' lines, apple_sep lines, kernel
+111547  missing-module errors: 85  apple_sep lines: 0  kernel: 7.3.0-s2rpr
+114236  missing-module errors: 41  apple_sep lines: 0  kernel: 7.3.0-s2rpr
+121307  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rpr
+121510  missing-module errors: 0  apple_sep lines: 35  kernel: 7.3.0-s2rpr
+123442  missing-module errors: 27  apple_sep lines: 0  kernel: 7.3.0-s2rpr
+124901  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rpr
+131906  missing-module errors: 88  apple_sep lines: 0  kernel: 7.3.0-s2rpr
+135640  missing-module errors: 0  apple_sep lines: 32  kernel: 7.3.0-s2rref
+135743  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rref
+143244  missing-module errors: 23  apple_sep lines: 0  kernel: 7.3.0-s2rref
+145232  missing-module errors: 0  apple_sep lines: 33  kernel: 7.3.0-s2rpr
+145335  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rpr
+145551  missing-module errors: 0  apple_sep lines: 33  kernel: 7.3.0-s2rpr
+145653  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rpr
+145854  missing-module errors: 0  apple_sep lines: 33  kernel: 7.3.0-s2rpr
+145956  missing-module errors: 0  apple_sep lines: 34  kernel: 7.3.0-s2rpr
+
+# the cleanup service's removals, from the regular boots' journal
+Nov 27 13:14:36 + rm -rf /usr/lib/modules/7.3.0-s2rref
+Nov 27 13:51:39 + rm -rf /usr/lib/modules/7.3.0-s2rup
+Nov 27 14:01:32 + rm -rf /usr/lib/modules/7.3.0-s2rup
+Nov 27 14:49:38 + rm -rf /usr/lib/modules/7.2.11-15-1-ARCH
+Nov 30 11:06:53 + rm -rf /usr/lib/modules/7.3.0-s2rpr
+Nov 30 12:21:13 + rm -rf /usr/lib/modules/7.3.0-s2rpr
+Nov 30 12:50:40 + rm -rf /usr/lib/modules/7.3.0-s2rpr
+Nov 30 14:02:14 + rm -rf /usr/lib/modules/7.3.0-s2rref
