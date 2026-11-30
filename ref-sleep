@@ -23,6 +23,10 @@
 # - a safe boot: sleep-drain-safe's marker is there and sleepdrain.safe is on
 #   the kernel's command line, so nothing this boot does reaches the disk;
 # - the reference's driver is in this kernel (/sys/module/apple_s2r);
+# - the running kernel's own module tree is there
+#   (/lib/modules/<release>/modules.dep): a test kernel whose tree was moved
+#   away since its install starts with what its initramfs has and nothing
+#   else, and nothing in its boot says so;
 # - the kernel log has its line "apple-s2r: m1n1 mailbox at": the loader
 #   published the mailbox the driver brings the cores back through. Without
 #   it the driver does nothing;
@@ -86,10 +90,15 @@
 # - the kernel log has the driver's line "deep sleep is the default: boot
 #   object resumes N" or "deep sleep available, not the default: ...", and not
 #   its "no aurora,s2r-mailbox from the boot object: no deep sleep";
-# - /sys/power/mem_sleep offers deep.
+# - /sys/power/mem_sleep offers deep;
+# - the running kernel's own module tree is there, as above;
+# - a device is bound to apple_sep: the enclave's driver loaded and bound.
 # The Secure Enclave's store is read by the same strict check and always
-# reported, but isn't one of those: if it is not shown read-only, "go" refuses
-# unless --xart-writable-ok is given. That option stands for the owner's
+# reported, but isn't one of those: if a bound driver doesn't show it
+# read-only, "go" refuses unless --xart-writable-ok is given. (That option is
+# for a bound driver whose store is writable. It doesn't cover a driver that
+# isn't there, which is the finding before it: on the Mac four runs were made
+# with a kernel that had lost its modules, and the option let them pass.) That option stands for the owner's
 # decision that test boots of this kernel run with the store writable, as
 # every regular boot of this Mac does, because this kernel has no read-only
 # switch. It is a decision, not a check; "check" needs no option and reports.
@@ -136,6 +145,8 @@ MAILBOX_NODE=${RS_MAILBOX_NODE:-/proc/device-tree/chosen/aurora,s2r-mailbox}
 RTC_CLASS=${RS_RTC_CLASS:-/sys/class/rtc}
 DEV=${RS_DEV:-/dev}
 SYSTEMCTL=${RS_SYSTEMCTL:-systemctl}
+# The running kernel's own module tree.
+MODULES_DIR=${RS_MODULES_DIR:-/lib/modules/$(uname -r)}
 UP_LINE='deep sleep (is the default|available, not the default): boot object resumes [0-9]+'
 UP_NONE='no aurora,s2r-mailbox from the boot object'
 MIN_SECONDS=15
@@ -203,6 +214,16 @@ on_cmdline() {
   return 1
 }
 
+# The running kernel's own module tree, by the file every module load goes by: one more finding of both lists, printed
+# through the caller's good() and miss().
+own_modules() {
+  if [[ -f $MODULES_DIR/modules.dep ]]; then
+    good "this kernel's own module tree is there: $MODULES_DIR/modules.dep"
+  else
+    miss "this kernel's own module tree is NOT there (no $MODULES_DIR/modules.dep): it runs with what its initramfs had and nothing else (no enclave driver, no Wi-Fi, no RTC driver), and what a sleep does in that state says nothing about the kernel as installed. Something removed the tree since the install: test-kernel check <name>"
+  fi
+}
+
 # Whether a module parameter's text is "on": a bool reads Y, an int 1.
 is_on() { [[ $1 == Y || $1 == 1 ]]; }
 
@@ -247,6 +268,7 @@ preconditions() {
     miss "sleepdrain.safe isn't on the kernel's command line: the initramfs hook didn't make this boot read-only"
   fi
   if [[ -d $S2R ]]; then good "the reference's driver is in this kernel: $S2R"; else miss "no $S2R: this kernel doesn't have the reference's driver"; fi
+  own_modules
   line=$(mailbox_line)
   if [[ -n $line ]]; then
     good "the kernel log has the mailbox line: $line"
@@ -562,12 +584,24 @@ up_preconditions() {
   else
     miss "$MEM_SLEEP doesn't offer deep: ${v:-unreadable}"
   fi
-  if xart_ro; then
+  own_modules
+  # The enclave's driver: bound, which is a precondition, and then how its store is open, which is reported.
+  local ro=0
+  ! xart_ro || ro=1
+  if ((xart_n)); then
+    good "the Secure Enclave's driver is bound: a device is bound to apple_sep"
+  else
+    miss "no device is bound to apple_sep ($SEP_DRIVER): this kernel's Secure Enclave driver didn't load or didn't bind. --xart-writable-ok doesn't cover this: it is for a bound driver whose store is writable, not for a driver that isn't there"
+  fi
+  if ((ro)); then
     xart_shown=1
     echo "ok      the Secure Enclave's store (xART) is read-only: the bound driver's $XART_ATTR reads \"disabled\"$( ((xart_n == 1)) || echo ", for each of its $xart_n devices")"
-  else
+  elif ((xart_n)); then
     xart_shown=0
     echo "OPEN    the Secure Enclave's store (xART) is NOT shown read-only: $xart_why. It is taken to be writable, as in a regular boot of this Mac"
+  else
+    xart_shown=0
+    echo "----    the Secure Enclave's store (xART): nothing says how it is open, with no driver bound"
   fi
 }
 
@@ -678,6 +712,7 @@ up_go() {
   echo "$mark: upstream driver, mem_sleep deep, $( ((alarm_armed)) && echo "wake armed $secs s from now on $up_rtc" || echo "no timed wake")$( ((xart_shown)) || echo ", xART writable (--xart-writable-ok)")" >> "$KMSG" 2> /dev/null ||
     say "couldn't mark the kernel log ($KMSG): the lines since the attempt will be picked out without it"
   [[ -e $MAILBOX_NODE ]] || die "$MAILBOX_NODE is no longer there. No suspend asked for"
+  xart_ro || ((xart_n)) || die "no device is bound to apple_sep any more. No suspend asked for"
   if ((xart_shown)); then
     xart_ro || ((xart_ok)) || die "the Secure Enclave's store (xART) is no longer shown read-only: $xart_why. No suspend asked for (--xart-writable-ok wasn't given)"
   fi
