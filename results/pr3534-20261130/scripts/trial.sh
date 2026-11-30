@@ -43,14 +43,20 @@ arm() {
     [[ $(grub-editenv "$MNT/grub/grubenv" list | grep '^next_entry=') == "next_entry=$entry" ]] &&
     note "armed next boot: $entry"
 }
-unarm() {
-  grub-editenv "$MNT/grub/grubenv" unset next_entry
-  note "series done: next_entry cleared ($(grub-editenv "$MNT/grub/grubenv" list | grep '^next_entry=' || echo none))"
+unarm() { # succeeds only if next_entry is absent, or empty, when read back
+  local left
+  grub-editenv "$MNT/grub/grubenv" unset next_entry || return 1
+  left=$(grub-editenv "$MNT/grub/grubenv" list | grep '^next_entry=') || left=
+  note "series done: next_entry now reads: ${left:-absent}"
+  [[ -z $left || $left == next_entry= ]]
 }
 
 if [[ $mode == done ]]; then
-  with_boot unarm
-  /usr/local/bin/ref-loader restore | tail -1
+  bad=0
+  with_boot unarm || { echo "trial: the next boot's selection could NOT be shown cleared: a restart may come back to the test kernel" >&2; bad=1; }
+  # ref-loader's own words are shown whole: on a failure it says whether the Mac may be restarted at all.
+  /usr/local/bin/ref-loader restore || { echo "trial: ref-loader restore FAILED (above): do what it says before any restart" >&2; bad=1; }
+  ((!bad)) || { echo "trial: the series is NOT cleanly ended; don't restart on the strength of this" >&2; exit 1; }
   echo "trial: the next restart is the regular system on the stock loader. Restart now."
   exit 0
 fi
@@ -63,8 +69,13 @@ esac
 
 # The running kernel's own modules have to be there: on 11-27 and 11-30 the system's linux-modules-cleanup service had
 # moved a test kernel's module tree away between runs, and four sleeps were made by a kernel with none of its modules.
-[[ -f /lib/modules/$(uname -r)/modules.dep ]] && lsmod | grep -q '^apple_sep ' ||
-  { echo "trial: this kernel's modules aren't there or apple_sep isn't loaded (/lib/modules/$(uname -r)): no sleep; reinstall the test kernel" >&2; exit 1; }
+[[ -f /lib/modules/$(uname -r)/modules.dep ]] ||
+  { echo "trial: this kernel's modules aren't there (/lib/modules/$(uname -r)): no sleep; reinstall the test kernel" >&2; exit 1; }
+# A device actually bound to the enclave's driver, not only the module in lsmod: a probe that failed leaves the module
+# loaded, and ref-sleep --upstream takes "no bound device" as a writable store, which --xart-writable-ok lets through.
+sep_bound=0
+for d in /sys/bus/platform/drivers/apple_sep/*; do [[ -d $d && ${d##*/} != module ]] && sep_bound=1; done
+((sep_bound)) || { echo "trial: no device is bound to apple_sep in this boot: no sleep (the selection for the next boot is left as it is)" >&2; exit 1; }
 
 with_boot arm || { echo "trial: couldn't select $entry for the next boot: nothing else done" >&2; exit 1; }
 echo "trial: the next boot is selected: $entry"
