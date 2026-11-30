@@ -6,6 +6,15 @@
 #   ref-sleep check           say whether an attempt could be made here, and what "go" would do
 #   ref-sleep go [SECONDS]    make one attempt, with a wake armed SECONDS from now (60)
 #
+# And the same for the upstream form of that sleep (a kernel with upstream's
+# drivers/soc/apple/sleep.c and a sleep-t6000.h profile, started through the
+# aura boot loader), which differs in what has to hold and in what "go" does:
+#
+#   ref-sleep --upstream check
+#   ref-sleep --upstream go [SECONDS] [--xart-writable-ok] [--no-timed-wake] [--rtc rtcN]
+#
+# (described below, after the reference's).
+#
 # Run as root by its full path (pkexec /home/corey/src/sleep-drain/ref-sleep ...):
 # install.sh doesn't install it.
 #
@@ -25,15 +34,21 @@
 # Whether the Mac is on the charger doesn't matter here.
 #
 # "go", in this order:
+#  0. reads what /sys/power/mem_sleep has selected, before it writes anything:
+#     enabling the reference's driver selects deep by itself, so read any later
+#     the "selection from before" would be deep.
 #  1. writes 1 to /sys/module/apple_s2r/parameters/enable, unless it reads
 #     enabled already, and reads it back. One way: the reference has no way to
 #     take it back in this boot.
 #  2. writes deep to /sys/power/mem_sleep and requires "[deep]" to read back.
 #  3. saves the boot's log (sleep-drain-safe save): the record, if the Mac
 #     never comes back. No save, no attempt.
-#  4. arms the wake: rtcwake -d rtc1 -m no -s SECONDS, if /dev/rtc1 is there
-#     and its name says it is the PMU's RTC. If not, it says no timed wake is
-#     armed: the power button, a key or the lid are then the wakes.
+#  4. arms the wake: rtcwake -d rtc1 -m no -s SECONDS, if /dev/rtc1 is there,
+#     its name says it is the PMU's RTC, and its device is enabled as a wake
+#     source (device/power/wakeup reads "enabled": rtcwake -m no doesn't ask,
+#     and sets an alarm that would wake nothing). If not, it says no timed
+#     wake is armed, and why: the power button, a key or the lid are then the
+#     wakes.
 #  5. marks the kernel log, and holds the xART proof once more.
 #  6. writes mem to /sys/power/state.
 # When that write returns (the Mac woke, or the kernel refused the suspend) it
@@ -41,16 +56,55 @@
 # the mark that mention s2r, PM: or suspend, and whether the xART proof still
 # holds, and saves again.
 #
-# On every way out after step 2 it puts /sys/power/mem_sleep back to what was
-# selected before, so that a lid close after a failed or finished attempt is
-# the sleep it always was, not an unchecked deep one, and switches the alarm
-# it armed off again (after a timed wake there is nothing left to switch off).
+# On every way out after step 1's write it puts /sys/power/mem_sleep back to
+# what step 0 found selected, if it is anything else by then, so that a lid
+# close after a failed or finished attempt is the sleep it always was, not an
+# unchecked deep one, and switches the alarm it armed off again (after a timed
+# wake there is nothing left to switch off). If deep was what step 0 found, it
+# says so: then deep is what stays.
 #
 # One "go" at a time: it takes a lock (flock on /run/ref-sleep.lock) before it
 # reads or writes anything of the sleep state, and holds it until its last
 # line, the putting-back included. A second "go" meanwhile ends at once with
 # nothing written: two of them would each take the other's "deep" for the
 # selection to put back, and switch off each other's alarm.
+#
+# --upstream. That kernel's sleep driver makes deep the default sleep state as
+# it probes, so the guard can't be this tool's to put up afterwards: the boot
+# has to have systemd's sleep targets masked from its first moment (a
+# "test-kernel install --safe-masked-only" entry), which leaves a write to
+# /sys/power/state as the only way into a sleep. And its apple_sep has no
+# switch for a read-only store. So, for both commands:
+# - a safe boot, as above;
+# - systemd's five sleep targets masked on the kernel's command line, which is
+#   what guards the boot from its start, and each of the five shown by systemd
+#   itself as LoadState=masked: the words alone don't say systemd acted on
+#   them (its debug generator can be off). The second finding catches a guard
+#   that failed; it can't put one up after the fact;
+# - /proc/device-tree/chosen/aurora,s2r-mailbox is there: the boot loader
+#   handed the kernel its mailbox;
+# - the kernel log has the driver's line "deep sleep is the default: boot
+#   object resumes N" or "deep sleep available, not the default: ...", and not
+#   its "no aurora,s2r-mailbox from the boot object: no deep sleep";
+# - /sys/power/mem_sleep offers deep.
+# The Secure Enclave's store is read by the same strict check and always
+# reported, but isn't one of those: if it is not shown read-only, "go" refuses
+# unless --xart-writable-ok is given. That option stands for the owner's
+# decision that test boots of this kernel run with the store writable, as
+# every regular boot of this Mac does, because this kernel has no read-only
+# switch. It is a decision, not a check; "check" needs no option and reports.
+# "go" there, in this order: selects deep if it isn't selected, and reads it
+# back; saves the log (no save, no attempt); arms the PMU's RTC alarm, the RTC
+# found by its name in /sys/class/rtc (the one whose name has "pmu" in it, not
+# a fixed rtc1; --rtc rtcN names it instead), and only one whose device is
+# enabled as a wake source. With none such found, or several, it stops, unless
+# --no-timed-wake says to go on with no alarm: the power button, a key or the
+# lid are then the wakes. Then the mark in the kernel log, a last
+# look at the mailbox node (and at the store, if it was shown read-only), and
+# mem to /sys/power/state. Afterwards the write's result and duration, the
+# log's lines since the mark, the boot object's resume count if a later line
+# gives it, and a second save. It leaves mem_sleep as it is afterwards (the
+# targets are masked for the whole boot) and switches its alarm off.
 #
 # It never loads or unloads a module, and never touches the loader.
 #
@@ -75,17 +129,28 @@ KMSG=${RS_KMSG:-/dev/kmsg}
 SAVE=${RS_SAVE:-/usr/local/bin/sleep-drain-safe}
 LOCK=${RS_LOCK:-/run/ref-sleep.lock}
 MAILBOX="apple-s2r: m1n1 mailbox at"
+# --upstream: the five sleep targets the boot's command line must mask (test-kernel and sleep-drain-safe have the same
+# five), the node the boot loader leaves in the device tree, the RTCs by name, and the sleep driver's two lines.
+MASK_WORDS="systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=hibernate.target systemd.mask=hybrid-sleep.target systemd.mask=suspend-then-hibernate.target"
+MAILBOX_NODE=${RS_MAILBOX_NODE:-/proc/device-tree/chosen/aurora,s2r-mailbox}
+RTC_CLASS=${RS_RTC_CLASS:-/sys/class/rtc}
+DEV=${RS_DEV:-/dev}
+SYSTEMCTL=${RS_SYSTEMCTL:-systemctl}
+UP_LINE='deep sleep (is the default|available, not the default): boot object resumes [0-9]+'
+UP_NONE='no aurora,s2r-mailbox from the boot object'
 MIN_SECONDS=15
 MAX_SECONDS=3600
 
 # What the EXIT trap puts back: globals, since a failing command under set -e leaves no locals behind.
 mem_prev=
 alarm_armed=0
+alarm_rtc=${RTC_DEV##*/}
 
 say() { echo "ref-sleep: $*" >&2; }
 die() { say "$*"; exit 1; }
 usage() {
   echo "usage: ref-sleep check | go [SECONDS]   (SECONDS: the wake, $MIN_SECONDS to $MAX_SECONDS from now; 60 if not given)" >&2
+  echo "       ref-sleep --upstream check | --upstream go [SECONDS] [--xart-writable-ok] [--no-timed-wake] [--rtc rtcN]" >&2
   exit 2
 }
 
@@ -144,10 +209,26 @@ is_on() { [[ $1 == Y || $1 == 1 ]]; }
 # The word mem_sleep has in brackets: the one selected.
 selected() { sed -n 's/.*\[\([a-z0-9]*\)\].*/\1/p' <<< "$1"; }
 
-# Whether the alarm that wakes the reference's deep sleep is there: /dev/rtc1, named as the PMU's. Sets rtc_name.
+# wake_enabled RTC-DIR: whether an RTC's device is enabled as a wake source, by its device/power/wakeup, which has to
+# read "enabled". rtcwake -m no doesn't look: it sets the alarm of an RTC that wakes nothing. Sets wake_reads.
+wake_enabled() {
+  wake_reads=$(cat "$1/device/power/wakeup" 2> /dev/null) || wake_reads="nothing: there is no such file"
+  [[ $wake_reads == enabled ]]
+}
+
+# Whether the alarm that wakes the reference's deep sleep can be armed: /dev/rtc1 is there, named as the PMU's, and
+# enabled as a wake source. Sets rtc_name, and rtc_why when it can't.
 pmu_rtc() {
   rtc_name=$(cat "$RTC_SYS/name" 2> /dev/null) || rtc_name=
-  [[ -e $RTC_DEV && ${rtc_name,,} == *pmu* ]]
+  rtc_why=
+  if [[ ! -e $RTC_DEV ]]; then
+    rtc_why="isn't there"
+  elif [[ ${rtc_name,,} != *pmu* ]]; then
+    rtc_why="is named \"$rtc_name\", not the PMU's RTC"
+  elif ! wake_enabled "$RTC_SYS"; then
+    rtc_why="is named \"$rtc_name\" and is not enabled as a wake source (its device/power/wakeup reads $wake_reads): rtcwake would set its alarm all the same, and it would wake nothing"
+  fi
+  [[ -z $rtc_why ]]
 }
 
 # The preconditions. Prints every finding, and sets bad to how many don't hold.
@@ -190,9 +271,9 @@ state_of_things() {
     echo "        NOTE: $PM_TEST reads: $v. A suspend would be the kernel's test of one, not a real one"
   fi
   if pmu_rtc; then
-    echo "        ${RTC_DEV##*/} is there and is named \"$rtc_name\": the timed wake can be armed"
+    echo "        ${RTC_DEV##*/} is there, is named \"$rtc_name\" and is enabled as a wake source: the timed wake can be armed"
   else
-    echo "        no timed wake: ${RTC_DEV##*/} $([[ -e $RTC_DEV ]] && echo "is named \"$rtc_name\", which isn't the PMU's RTC" || echo "isn't there")"
+    echo "        no timed wake: ${RTC_DEV##*/} $rtc_why"
   fi
 }
 
@@ -221,14 +302,18 @@ EOF
 
 # On every way out: the alarm this run armed switched off (it has fired already if it was the wake; if the attempt
 # wasn't made, or something else woke the Mac, it would fire awake, where it does nothing), and mem_sleep back to what
-# was selected.
+# was selected before the run's first write, if it is anything else now. (mem_prev stays empty with --upstream, which
+# leaves mem_sleep alone.)
 undo() {
   local rc=$? now
   if ((alarm_armed)); then
-    rtcwake -d "${RTC_DEV##*/}" -m disable > /dev/null 2>&1 ||
+    rtcwake -d "$alarm_rtc" -m disable > /dev/null 2>&1 ||
       say "the alarm armed for the attempt could not be switched off: if it is still set it fires awake, which does nothing"
   fi
-  if [[ -n $mem_prev ]]; then
+  if [[ -n $mem_prev ]] && now=$(cat "$MEM_SLEEP" 2> /dev/null) && [[ $(selected "$now") == "$mem_prev" ]]; then
+    # Nothing to put back: no write.
+    :
+  elif [[ -n $mem_prev ]]; then
     if echo "$mem_prev" > "$MEM_SLEEP" 2> /dev/null && now=$(cat "$MEM_SLEEP" 2> /dev/null) && [[ $(selected "$now") == "$mem_prev" ]]; then
       echo "$MEM_SLEEP is back to: $now"
     else
@@ -239,16 +324,17 @@ undo() {
   exit "$rc"
 }
 
-# The kernel log's lines after the mark that mention the reference's driver or the suspend.
+# lines_since MARK [PATTERN]: the kernel log's lines after the mark that match PATTERN (the reference's driver or the
+# suspend, if none is given).
 lines_since() {
-  local mark=$1 src out
+  local mark=$1 pat=${2:-s2r|PM:|suspend} src out
   for src in klog_ring klog_journal; do
     out=$("$src" | TOKEN=$mark awk 'index($0, ENVIRON["TOKEN"]) { n = NR } { l[NR] = $0 } END { if (!n) exit 3; for (i = n + 1; i <= NR; i++) print l[i] }') || continue
-    grep -iE 's2r|PM:|suspend' <<< "$out" || echo "(none)"
+    grep -iE -- "$pat" <<< "$out" || echo "(none)"
     return 0
   done
   echo "(the mark isn't in the kernel log, by dmesg or the journal; the last lines that mention them:)"
-  { klog_ring || klog_journal || true; } | grep -iE 's2r|PM:|suspend' | tail -n 40 || echo "(none)"
+  { klog_ring || klog_journal || true; } | grep -iE -- "$pat" | tail -n 40 || echo "(none)"
 }
 
 cmd_go() {
@@ -268,22 +354,31 @@ cmd_go() {
   ((bad == 0)) || die "$bad of the preconditions don't hold (NOT OK above): nothing written, no suspend asked for"
   trap undo EXIT
 
-  # 1. enable, one way.
-  local v now
+  # 0. what mem_sleep has selected now, before anything is written. Enabling the reference's driver selects deep by
+  # itself: read after the enable, "what was selected before" would be deep, and the clean-up would put deep back
+  # and switch the alarm off, leaving a lid close as a deep sleep with no wake armed (the first go on this Mac did).
+  local v now prev
+  now=$(cat "$MEM_SLEEP") || die "can't read $MEM_SLEEP; nothing written"
+  prev=$(selected "$now")
+  [[ -n $prev ]] || die "$MEM_SLEEP reads \"$now\", with nothing selected: nothing written, no suspend asked for"
+  [[ $prev != deep ]] ||
+    echo "0. NOTE: $MEM_SLEEP has deep selected already, before this run wrote anything ($now): that is what it is put back to, so deep stays selected afterwards and a lid close is then a deep sleep with no wake armed"
+
+  # 1. enable, one way. From its write on, undo() puts the selection back to what step 0 found.
   v=$(cat "$ENABLE") || die "can't read $ENABLE; nothing written"
   if is_on "$v"; then
     echo "1. apple_s2r's enable already reads $v: not written"
   else
+    mem_prev=$prev
     echo 1 > "$ENABLE" || die "couldn't write 1 to $ENABLE; nothing else written"
     v=$(cat "$ENABLE") || v=unreadable
     is_on "$v" || die "wrote 1 to $ENABLE and it reads $v: deep sleep is not enabled. Nothing else written"
     echo "1. wrote 1 to $ENABLE: it reads $v (one way: it stays on in this boot)"
   fi
 
-  # 2. deep. From here on, undo() puts the selection back.
+  # 2. deep.
+  mem_prev=$prev
   now=$(cat "$MEM_SLEEP") || die "can't read $MEM_SLEEP; no suspend asked for"
-  mem_prev=$(selected "$now")
-  [[ -n $mem_prev ]] || die "$MEM_SLEEP reads \"$now\", with nothing selected: no suspend asked for"
   echo deep > "$MEM_SLEEP" || die "couldn't write deep to $MEM_SLEEP (it read: $now); no suspend asked for"
   now=$(cat "$MEM_SLEEP") || now=unreadable
   [[ $(selected "$now") == deep ]] || die "wrote deep to $MEM_SLEEP and it reads \"$now\": [deep] isn't selected. No suspend asked for"
@@ -296,11 +391,12 @@ cmd_go() {
 
   # 4. the wake.
   if pmu_rtc; then
-    rtcwake -d "${RTC_DEV##*/}" -m no -s "$secs" || die "rtcwake couldn't arm ${RTC_DEV##*/}; no suspend asked for"
+    alarm_rtc=${RTC_DEV##*/}
+    rtcwake -d "$alarm_rtc" -m no -s "$secs" || die "rtcwake couldn't arm $alarm_rtc; no suspend asked for"
     alarm_armed=1
     echo "4. armed the wake: ${RTC_DEV##*/} (\"$rtc_name\"), $secs s from now$(v=$(cat "$RTC_SYS/wakealarm" 2> /dev/null) && echo "; its wakealarm reads ${v:-nothing}")"
   else
-    echo "4. NO TIMED WAKE IS ARMED: ${RTC_DEV##*/} $([[ -e $RTC_DEV ]] && echo "is named \"$rtc_name\", not the PMU's RTC" || echo "isn't there"). The power button, a key or the lid are the wakes"
+    echo "4. NO TIMED WAKE IS ARMED: ${RTC_DEV##*/} $rtc_why. The power button, a key or the lid are the wakes"
   fi
 
   # 5. the mark, then the proof once more: the last thing before the write.
@@ -341,8 +437,295 @@ cmd_go() {
   ((ok)) || exit 1
 }
 
+# ---- --upstream: the upstream sleep driver, in a boot whose command line masks systemd's sleep targets ----
+
+# The last line of the kernel log that matches a pattern, from the ring buffer or else the journal; empty if neither.
+log_last() {
+  local out
+  out=$(klog_ring | grep -E -- "$1" | tail -n 1) || true
+  [[ -n $out ]] || out=$(klog_journal | grep -E -- "$1" | tail -n 1) || true
+  echo "$out"
+}
+
+# The sleep targets the command line doesn't mask: sets masks_missing (empty when all five are masked).
+masks_on_cmdline() {
+  local m
+  masks_missing=
+  for m in $MASK_WORDS; do
+    on_cmdline "$m" || masks_missing+="${masks_missing:+ }${m#systemd.mask=}"
+  done
+  [[ -z $masks_missing ]]
+}
+
+# Whether systemd itself shows each of the five sleep targets as masked. The command line's words are a request to its
+# debug generator; this is whether they took. Sets masks_states to what the ones that aren't masked are shown as.
+masks_loaded() {
+  local m t st
+  masks_states=
+  for m in $MASK_WORDS; do
+    t=${m#systemd.mask=}
+    st=$("$SYSTEMCTL" show -p LoadState --value "$t" 2> /dev/null) || st=
+    [[ $st == masked ]] || masks_states+="${masks_states:+, }$t is ${st:-not shown by systemctl}"
+  done
+  [[ -z $masks_states ]]
+}
+
+# The RTC whose alarm wakes that sleep: the PMU's, found by its name, whatever its number. With a name given
+# (--rtc), that one, whatever it is called. Either way only one with a device node whose device is enabled as a wake
+# source: check and go go by the same finding. Sets up_rtc and up_rtc_name on success; up_rtc_why otherwise, and
+# up_rtc_seen to every RTC there is, either way.
+find_rtc() {
+  local want=${1:-} d base n nowake=
+  local -a c=()
+  up_rtc= up_rtc_name= up_rtc_why= up_rtc_seen=
+  for d in "$RTC_CLASS"/rtc*; do
+    [[ -d $d ]] || continue
+    base=${d##*/}
+    n=$(cat "$d/name" 2> /dev/null) || n=
+    up_rtc_seen+="${up_rtc_seen:+, }$base \"$n\"$([[ -e $DEV/$base ]] || echo " (no $DEV/$base)")"
+    if [[ -n $want ]]; then
+      [[ $base == "$want" && -e $DEV/$base ]] || continue
+    else
+      [[ ${n,,} == *pmu* && -e $DEV/$base ]] || continue
+    fi
+    if ! wake_enabled "$d"; then
+      nowake+="${nowake:+, }$base \"$n\" (its device/power/wakeup reads $wake_reads)"
+      continue
+    fi
+    c+=("$base")
+    up_rtc_name=$n
+  done
+  if ((${#c[@]} == 1)); then
+    up_rtc=${c[0]}
+    return 0
+  fi
+  up_rtc_name=
+  if [[ -n $nowake ]] && ((${#c[@]} == 0)); then
+    up_rtc_why="not enabled as a wake source: $nowake. rtcwake would set its alarm all the same, and it would wake nothing"
+  elif [[ -n $want ]]; then
+    up_rtc_why="there is no $want with a $DEV/$want (the RTCs here: ${up_rtc_seen:-none})"
+  elif ((${#c[@]} == 0)); then
+    up_rtc_why="no RTC has \"pmu\" in its name (the RTCs here: ${up_rtc_seen:-none})"
+  else
+    up_rtc_why="more than one RTC has \"pmu\" in its name (${c[*]}; the RTCs here: $up_rtc_seen), and this tool doesn't guess: --rtc rtcN names the one"
+  fi
+  return 1
+}
+
+# What --xart-writable-ok stands for, for the refusal and for check.
+XART_FLAG_MEANS="--xart-writable-ok stands for the owner's decision that test boots of this kernel run with the Secure Enclave's store writable, as every regular boot of this Mac does, because this kernel's apple_sep has no switch for a read-only store. It is a decision, not a check: nothing here makes the store read-only, or protects it if the Mac goes down in the middle of a write to it"
+
+# The upstream preconditions. Prints every finding, sets bad to how many don't hold, up_resumes to the resume count of
+# the driver's line, and xart_shown to whether the store is shown read-only (reported, and not one of the counted).
+up_preconditions() {
+  local line none v
+  bad=0 up_resumes=
+  good() { echo "ok      $*"; }
+  miss() {
+    echo "NOT OK  $*"
+    bad=$((bad + 1))
+  }
+  if [[ -f $SAFE_FLAG ]]; then good "a safe boot: $SAFE_FLAG is there"; else miss "not a safe boot: $SAFE_FLAG isn't there"; fi
+  if on_cmdline sleepdrain.safe; then
+    good "sleepdrain.safe is on the kernel's command line"
+  else
+    miss "sleepdrain.safe isn't on the kernel's command line: the initramfs hook didn't make this boot read-only"
+  fi
+  if masks_on_cmdline; then
+    good "systemd's five sleep targets are masked on the kernel's command line: only a write to $STATE starts a sleep in this boot"
+  else
+    miss "systemd's sleep targets are not all masked on the kernel's command line (not: $masks_missing): with deep the default, a lid close or the idle timer could start a deep sleep that nothing checked and no alarm ends"
+  fi
+  if masks_loaded; then
+    good "systemd shows each of the five as LoadState=masked: the masks are in effect"
+  else
+    miss "systemd doesn't show the five sleep targets as masked ($masks_states): whatever the command line asks, the masks are not in effect, and a lid close or the idle timer can start a sleep through systemd"
+  fi
+  if [[ -e $MAILBOX_NODE ]]; then
+    good "the boot loader's mailbox is in the device tree: $MAILBOX_NODE"
+  else
+    miss "no $MAILBOX_NODE: the boot loader gave this kernel no mailbox to come back through"
+  fi
+  line=$(log_last "$UP_LINE")
+  none=$(log_last "$UP_NONE")
+  if [[ -n $line && -z $none ]]; then
+    good "the kernel log has the sleep driver's line: $line"
+    up_resumes=$(sed -n 's/.*boot object resumes \([0-9]*\).*/\1/p' <<< "$line")
+  elif [[ -n $none ]]; then
+    miss "the kernel log has the sleep driver's \"no deep sleep\" line: $none"
+  else
+    miss "the kernel log has no \"deep sleep ...: boot object resumes N\" line of the sleep driver (dmesg, journalctl -k -b): it didn't probe, or found no boot object to resume through"
+  fi
+  v=$(cat "$MEM_SLEEP" 2> /dev/null) || v=
+  if [[ " ${v//[\[\]]/} " == *" deep "* ]]; then
+    good "$MEM_SLEEP offers deep: $v"
+  else
+    miss "$MEM_SLEEP doesn't offer deep: ${v:-unreadable}"
+  fi
+  if xart_ro; then
+    xart_shown=1
+    echo "ok      the Secure Enclave's store (xART) is read-only: the bound driver's $XART_ATTR reads \"disabled\"$( ((xart_n == 1)) || echo ", for each of its $xart_n devices")"
+  else
+    xart_shown=0
+    echo "OPEN    the Secure Enclave's store (xART) is NOT shown read-only: $xart_why. It is taken to be writable, as in a regular boot of this Mac"
+  fi
+}
+
+up_state_of_things() {
+  local v
+  if v=$(cat "$PM_TEST" 2> /dev/null) && [[ $v != *"[none]"* ]]; then
+    echo "        NOTE: $PM_TEST reads: $v. A suspend would be the kernel's test of one, not a real one"
+  fi
+  if find_rtc "$1"; then
+    echo "        the timed wake can be armed on $up_rtc, named \"$up_rtc_name\"$([[ -z $1 ]] || echo " (--rtc)"), enabled as a wake source"
+  else
+    echo "        no timed wake can be armed: $up_rtc_why"
+  fi
+}
+
+up_check() {
+  (($# == 0)) || usage
+  [[ $EUID -eq 0 ]] || die "run as root (pkexec): the kernel log and the checks need it"
+  up_preconditions
+  up_state_of_things ""
+  if ((bad)); then
+    echo "$bad of the preconditions don't hold: \"--upstream go\" would refuse and write nothing"
+    exit 1
+  fi
+  local v
+  v=$(cat "$MEM_SLEEP" 2> /dev/null) || v=
+  cat <<EOF
+all of the preconditions hold. "--upstream go [SECONDS]" would, in this order:
+  1. $([[ $(selected "$v") == deep ]] && echo "leave $MEM_SLEEP as it is (deep is selected)" || echo "write deep to $MEM_SLEEP and require [deep] to read back")
+  2. save this boot's log: $SAVE save
+  3. $([[ -n $up_rtc ]] && echo "arm the wake: rtcwake -d $up_rtc -m no -s SECONDS" || echo "arm NO timed wake, and only with --no-timed-wake (see above); --rtc rtcN names an RTC to arm instead")
+  4. mark the kernel log, and look once more at the mailbox node$( ((!xart_shown)) || echo " and at the store")
+  5. write mem to $STATE
+and afterwards print the result and save again; it leaves $MEM_SLEEP as it is. Nothing was changed by this check.
+EOF
+  ((xart_shown)) || echo "The store isn't shown read-only, so go needs --xart-writable-ok. $XART_FLAG_MEANS."
+}
+
+up_go() {
+  local secs=60 got_secs=0 xart_ok=0 no_wake=0 rtc= rtc_given=0 a
+  while (($#)); do
+    a=$1
+    shift
+    case $a in
+      --xart-writable-ok) xart_ok=1 ;;
+      --no-timed-wake) no_wake=1 ;;
+      --rtc) (($#)) || usage; rtc=$1 rtc_given=1; shift ;;
+      --rtc=*) rtc=${a#--rtc=} rtc_given=1 ;;
+      -*) usage ;;
+      *) ((!got_secs)) || usage; secs=$a got_secs=1 ;;
+    esac
+  done
+  [[ $secs =~ ^[0-9]{1,5}$ ]] && ((10#$secs >= MIN_SECONDS && 10#$secs <= MAX_SECONDS)) ||
+    die "SECONDS is a whole number from $MIN_SECONDS to $MAX_SECONDS: the wake is armed before the suspend starts, and an alarm that fires before the Mac is asleep wakes nothing. Nothing written"
+  secs=$((10#$secs))
+  # (An empty name is not "no --rtc": it is refused like any other that isn't one.)
+  ((!rtc_given)) || [[ $rtc =~ ^rtc[0-9]{1,3}$ ]] || die "--rtc takes an RTC's name as /sys/class/rtc has it (rtc0, rtc1, ...), not \"$rtc\". Nothing written"
+  ((!no_wake || !rtc_given)) || die "--no-timed-wake and --rtc together: one says to arm no alarm, the other which to arm. Nothing written"
+  [[ $EUID -eq 0 ]] || die "run as root (pkexec)"
+  { exec 9> "$LOCK"; } 2> /dev/null || die "couldn't open the lock $LOCK; nothing written"
+  flock -n 9 || die "another ref-sleep go is running (it holds $LOCK): this one wrote nothing and asked for no suspend. Wait for it to end"
+  up_preconditions
+  up_state_of_things "$rtc"
+  ((bad == 0)) || die "$bad of the preconditions don't hold (NOT OK above): nothing written, no suspend asked for"
+  # The store: a decision the owner states, never one this tool takes by going on in silence.
+  if ((!xart_shown && !xart_ok)); then
+    die "the Secure Enclave's store (xART) is not shown read-only ($xart_why), and --xart-writable-ok wasn't given: nothing written, no suspend asked for. $XART_FLAG_MEANS"
+  fi
+  ((xart_shown)) || echo "        --xart-writable-ok: this attempt is made with the Secure Enclave's store WRITABLE, by the owner's decision"
+  # The wake: the alarm, or the owner's word that there is to be none.
+  if ((no_wake)); then
+    up_rtc=
+  elif [[ -z $up_rtc ]]; then
+    die "no timed wake can be armed: $up_rtc_why. --no-timed-wake goes on without one (the power button, a key or the lid are then the only wakes). Nothing written, no suspend asked for"
+  fi
+  trap undo EXIT
+
+  # 1. deep, if it isn't what is selected. mem_sleep is not put back afterwards: the sleep targets are masked for the
+  # whole of this boot, and deep is this driver's own default.
+  local now
+  now=$(cat "$MEM_SLEEP") || die "can't read $MEM_SLEEP; no suspend asked for"
+  if [[ $(selected "$now") == deep ]]; then
+    echo "1. $MEM_SLEEP has deep selected already ($now): not written"
+  else
+    echo deep > "$MEM_SLEEP" || die "couldn't write deep to $MEM_SLEEP (it read: $now); no suspend asked for"
+    now=$(cat "$MEM_SLEEP") || now=unreadable
+    [[ $(selected "$now") == deep ]] || die "wrote deep to $MEM_SLEEP and it reads \"$now\": [deep] isn't selected. No suspend asked for"
+    echo "1. wrote deep to $MEM_SLEEP: it reads $now"
+  fi
+
+  # 2. the record.
+  journalctl --sync > /dev/null 2>&1 || true
+  "$SAVE" save || die "the save failed, and without it there would be no record if the Mac didn't come back. No suspend asked for"
+  echo "2. saved this boot's log"
+
+  # 3. the wake.
+  if [[ -n $up_rtc ]]; then
+    alarm_rtc=$up_rtc
+    rtcwake -d "$up_rtc" -m no -s "$secs" || die "rtcwake couldn't arm $up_rtc; no suspend asked for"
+    alarm_armed=1
+    echo "3. armed the wake: $up_rtc (\"$up_rtc_name\"), $secs s from now$(a=$(cat "$RTC_CLASS/$up_rtc/wakealarm" 2> /dev/null) && echo "; its wakealarm reads ${a:-nothing}")"
+  else
+    echo "3. NO TIMED WAKE IS ARMED (--no-timed-wake). The power button, a key or the lid are the wakes"
+  fi
+
+  # 4. the mark, then the last look: the mailbox node, and the store if it was shown read-only.
+  local mark="ref-sleep: attempt $$-$EPOCHSECONDS"
+  echo "$mark: upstream driver, mem_sleep deep, $( ((alarm_armed)) && echo "wake armed $secs s from now on $up_rtc" || echo "no timed wake")$( ((xart_shown)) || echo ", xART writable (--xart-writable-ok)")" >> "$KMSG" 2> /dev/null ||
+    say "couldn't mark the kernel log ($KMSG): the lines since the attempt will be picked out without it"
+  [[ -e $MAILBOX_NODE ]] || die "$MAILBOX_NODE is no longer there. No suspend asked for"
+  if ((xart_shown)); then
+    xart_ro || ((xart_ok)) || die "the Secure Enclave's store (xART) is no longer shown read-only: $xart_why. No suspend asked for (--xart-writable-ok wasn't given)"
+  fi
+  echo "4. the mailbox node is there still$( ((!xart_shown)) || { xart_ro && echo ", and the store reads read-only still" || echo "; THE STORE IS NO LONGER SHOWN READ-ONLY ($xart_why), which --xart-writable-ok covers"; })"
+
+  # 5. the suspend.
+  echo "5. writing mem to $STATE now"
+  local t0=${EPOCHREALTIME/[.,]/} t1 rc=0 err ok=1 lines after
+  err=$({ echo mem > "$STATE"; } 2>&1) || rc=$?
+  t1=${EPOCHREALTIME/[.,]/}
+
+  echo
+  if ((rc == 0)); then
+    echo "the write of mem returned without an error after $(((t1 - t0) / 1000000)).$(printf '%03d' $(((t1 - t0) / 1000 % 1000))) s by the clock: the Mac slept and woke, or the kernel made the suspend and came straight back; the kernel log says which"
+  else
+    echo "THE WRITE OF mem FAILED after $(((t1 - t0) / 1000000)).$(printf '%03d' $(((t1 - t0) / 1000 % 1000))) s (exit $rc): ${err:-no message}. The kernel refused or aborted the suspend"
+    ok=0
+  fi
+  echo "the kernel log since the attempt (lines that mention sleep, the boot object, PM: or suspend):"
+  lines=$(lines_since "$mark" 'sleep|boot object|s2r|PM:|suspend')
+  sed 's/^/    /' <<< "$lines"
+  after=$(sed -n 's/.*boot object resumes \([0-9][0-9]*\).*/\1/p' <<< "$lines" | tail -n 1)
+  if [[ -n $after ]]; then
+    echo "the boot object's resume count: ${up_resumes:-not read} by the driver's line at its probe, $after by a line since the attempt"
+  else
+    echo "the boot object's resume count: ${up_resumes:-not read} by the driver's line at its probe; no line since the attempt gives it"
+  fi
+  journalctl --sync > /dev/null 2>&1 || true
+  if "$SAVE" save; then
+    echo "saved this boot's log again"
+  else
+    say "the save after the attempt failed: what is above is only on this screen"
+    ok=0
+  fi
+  echo "$MEM_SLEEP is left as it is: $(cat "$MEM_SLEEP" 2> /dev/null || echo unreadable)"
+  ((ok)) || exit 1
+}
+
 case "${1:-}" in
   check) shift; cmd_check "$@" ;;
   go) shift; cmd_go "$@" ;;
+  --upstream)
+    shift
+    case "${1:-}" in
+      check) shift; up_check "$@" ;;
+      go) shift; up_go "$@" ;;
+      *) usage ;;
+    esac
+    ;;
   *) usage ;;
 esac

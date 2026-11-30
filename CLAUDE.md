@@ -60,6 +60,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   `unselect` clears a one-shot selection of its own).
   `install --safe-only` writes that entry alone: for a kernel whose own
   enclave driver must never bind with a writable store.
+  `install --safe-masked-only` writes a safe entry whose command line masks
+  systemd's sleep targets instead (`sleep-drain-safe masked-cmdline`,
+  `boot <name> --safe-masked`): for a kernel whose sleep driver makes deep
+  the default, so that only a direct write to `/sys/power/state` suspends.
 - `ref-loader`: swaps m1n1's second stage (`/boot/m1n1/boot.bin`) for a bundle
   built from another `m1n1.bin` and device trees, and puts the stock one back
   (`build`, `verify-recipe`, `recovery-notes`, `install --recovery-checked`,
@@ -73,7 +77,11 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   safe boot (`check`, `go [SECONDS]`): it needs the safe boot, the S2R driver's
   mailbox line in the kernel log and the bound enclave driver's `diag/xart`
   reading "disabled", then enables the driver, selects `deep`, saves the log,
-  arms the PMU RTC and suspends. Not installed by `install.sh`.
+  arms the PMU RTC and suspends. `ref-sleep --upstream check|go` is the same
+  for upstream's `sleep.c` driver booted through aura: the masked safe boot,
+  `/chosen/aurora,s2r-mailbox` and the driver's "boot object resumes" line;
+  a writable enclave store needs `--xart-writable-ok`. Not installed by
+  `install.sh`.
 - `sleep-drain-safe` and `safe-boot/`: the safe boot for risky experiments
   (A5). `pkexec sleep-drain-safe boot` makes the next restart, once, the
   regular kernel with its own initramfs, whose `sleepdrain-safe` hook makes
@@ -239,7 +247,25 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   So: running m1n1 and building a fork of it as it is are use, and fine.
   Claude still doesn't open, write, change or draft m1n1 source, and stops if
   a build would need a change; replacing the first-stage loader wasn't asked
-  and isn't OK'd.
+  and isn't OK'd. On 2026-11-27 Corey took aura (aurora-silicon/aura, the
+  Aurora project's boot loader, which Omarchy's repository now puts in
+  m1n1-aurora's place) off the off-limits list: "yes, definitely drop aura
+  from off limits". Aurora's own rulebook (aurora-silicon/agent-guidelines,
+  `AGENTS.md`) expects agents in its repositories; it applies to anything
+  done there. m1n1 (Asahi's, and forks of it) stays as above: that rule
+  rests on Asahi's policy.
+- **This Mac is a test bench.** Corey, 2026-11-27: "this machine is a test
+  bench mostly. I only use it for the occasional meeting in teams", and
+  "enclave writes are okay. no worried if we b0rk this computer, you can
+  save that as a note going forward." So a risk to this Mac itself (the
+  second-stage loader, the enclave's store writable in a test boot, a hang,
+  a restore from macOS) doesn't need a fresh OK each time: say what is about
+  to happen and go on. Still Corey's: what needs them at the machine (the
+  first-stage loader, 1TR, steps in macOS, a system update) and anything
+  posted outside this repo.
+- **Posts on Aurora's trackers carry no AI attribution**, by its rulebook's
+  rule 5 (commits, PRs, issues, comments). Corey, 2026-11-27: "taek it out
+  going forward but no need to edit". Each post still needs Corey's OK.
 
 ## Experiments
 

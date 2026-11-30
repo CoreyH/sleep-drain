@@ -5426,6 +5426,46 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Upstream's port, the first try with aura, and the system update (2026-11-27 to -30)
+
+**The first aura trial (11-27, afternoon), a hand-made mix on the old system.** olivergreg's
+`t6000-suspend-to-ram` at 5cad606 as a test kernel (`7.3.0-s2rup`, built from the 7.2.11 configuration, the
+GPU's DRM name patched to "asahi", and `sleep_deep` defaulted on, since the branch still marked T6000
+untested), aura's release 1.0.0b17 as the second stage with that kernel's device trees, the stock first
+stage, a safe boot with the enclave's store writable (Corey's OK of that day).
+- It booted twice. `/chosen/aurora,s2r-mailbox` was there and the driver said "deep sleep available, not
+  the default: boot object resumes 0". So aura's second stage runs behind the stock m1n1 first stage on
+  this Mac.
+- One sleep (`untested_commit` set for it, rtc1 armed for 60 s): the Mac went dark and didn't come back;
+  Corey powered it off by the button. **The cause is known from the PR since:** "The `1.0.0~b17` release
+  hangs on every wake"; the fix is aura 3526be04 of 11-25 ("keep DAIF masked and set VBAR_EL2 when
+  returning from S2R"), a day after that release.
+- The next boot of that kernel stopped at the splash. No log (a safe boot); not explained.
+- The regular 7.2.11 kernel, booted through either borrowed loader with the newer device trees, logged
+  `spmi spmi-0: failed to wait for RX FIFO not empty` (and `m1-crumbs` timed out); never through the stock
+  one. A device-tree mismatch, gone with the stock loader. A reason not to leave a borrowed bundle in place.
+
+**What Omarchy's repository says (11-27).** `aura` replaces `m1n1-aurora` there, with `linux-aurora` 7.3.0,
+`uboot-aurora` and `mesa-aurora`; the first stage isn't a package's business. So aura's second stage behind
+the stock first stage is what an updated Omarchy Mac runs, and the "mixed chain" suspected that afternoon
+is the ordinary one.
+
+**The system update (11-27, `omarchy update`, on Claude's advice) left this Mac without a desktop.** It
+brought `linux-aurora` 7.3.0.aurora1, whose GPU driver calls itself "aurora", and the generic `mesa`
+26.3.1, which looks for "asahi": the same splash-and-no-desktop the test kernels had shown that morning,
+now on the regular system, and foreseeable from it. It did not replace `m1n1-aurora` (1.6.1.aurora3
+stays; `update-m1n1` rebuilt `boot.bin` with the new kernel's device trees, 14 MB). Corey got back in on
+11-30, with help from macOS, by installing `mesa-aurora`. As it stands: kernel 7.3.0.aurora1
+(`CONFIG_APPLE_SOC_SLEEP=y`, no T6000 profile, `mem_sleep` only s2idle), m1n1-aurora's second stage (no
+mailbox), GRUB still the boot manager.
+
+**olivergreg's draft PR, aurora-silicon/linux#3534 (11-28):** T6000 suspend-to-RAM enabled on J314s, kernel
+only, with the stock first stage, aura `main` (3526be04 or later) as the second stage and the default
+command line. Their rows on one J314s: 25 of 25 deep sleeps in one boot at the head; earlier 29 of 29 with
+lid wakes; an 8-hour night with a 1% drop of a 57 Wh pack (about 70 mW, at most 140 mW) against 1.8 W in
+s2idle. Not yet done there: a run with the device tree rebuilt into the second stage (theirs used a
+test-only overlay), a second Mac, external displays. Both of the first two are what a run here would be.
+
 ### The reference on this Mac: Ante042's kernel and second stage sleep and wake it, with the stock first stage (2026-11-27)
 
 One deep suspend and resume, back into the running session, with the PMU's RTC alarm armed for 60 s and

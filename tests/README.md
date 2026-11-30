@@ -42,7 +42,19 @@ used to sit in CLAUDE.md, entry for entry):
   blacklisted `apple_sep`, quotes, backslashes, control characters, a GRUB variable, `--`); the length counted
   with the kernel path it is given (the last byte that fits and one over, for three paths; a line that fits the
   regular kernel's entry and not a test kernel's); no regular entry to copy; no `grub.cfg`; a kernel path that
-  isn't a plain absolute one.
+  isn't a plain absolute one. And `masked-cmdline` (`masked_cmdline_tests()`): its line for the regular one, the
+  five `systemd.mask=` words and the flag last, without root and with nothing written, also with the safe
+  entries in `grub.cfg`; a regular line that masks one, two or all five of them already (none said twice), words
+  that only look like one (all five still added), one mask twice (refused); ten lines refused in the words
+  `sepro-cmdline` refuses them in; a blacklisted `apple_sep`, which stops `sepro-cmdline` and not this; the
+  length with two kernel paths; no `grub.cfg`. And `status` in a fake safe boot, which keeps what the command
+  line asks of the five apart from what is in effect (Pullfrog on #138; `systemctl` is a stub that answers
+  `show -p LoadState --value` per target): all five asked and all five shown masked (said to be masked: the only
+  case with the words in which it is); all five asked and none shown masked, as with systemd's debug generator
+  off, one shown loaded, one not-found, systemctl failing (asked, NOT IN EFFECT, with what systemd shows); four
+  or one asked (only some, the ones missing, and what is in effect); none asked and all five masked (masked,
+  not by the command line); none asked and none or four masked, the five after `--`, look-alikes (no line);
+  and a regular boot (no line). Fourteen cases, each also held to say "masked" exactly when it may.
 - `tests/test_kernel_test.py` runs `test-kernel` as uid 0 in a bubblewrap user namespace with its `TK_*` paths in
   a scratch directory, a real `.tar.zst` package made there, the real `sleep-drain-safe` (a copy reading the
   scratch `grub.cfg`) for `sepro-cmdline`, and stubs for mkinitcpio, GRUB's tools, df, pacman and uname. `install`
@@ -76,7 +88,15 @@ used to sit in CLAUDE.md, entry for entry):
   modules and state. `unselect`: one of the tool's entries selected (the plain one, the safe one, one of a
   kernel no longer installed) cleared and read back; another tool's entry (five ids, `sleep-drain-safe-sepro`
   and near-misses of the prefix among them) left alone and said; nothing selected; an unset that fails, one
-  that returns 0 and clears nothing, an environment that can't be read.
+  that returns 0 and clears nothing, an environment that can't be read. The masked kind (`masked()`):
+  `install --safe-masked-only` writes one entry whose line is `sleep-drain-safe masked-cmdline`'s, with no word
+  for the enclave's driver anywhere, one image, `entries=safe-masked`; `list`; `boot` and `boot --safe-sepro`
+  refused, each naming the kind it has; `boot --safe-masked` in both argument orders, read back; twelve
+  manglings of the entry's line refused by the script's own reading (each of the five masks missing, one twice,
+  a look-alike, no `sleepdrain.safe`, a word after it, a `--`, a quote, a sep-ro line in its place); an entry
+  from an older regular line; `unselect` and `remove`; `--safe-masked` on a sep-ro kernel (installed either
+  way) and on one with no safe entry; a regular line that masks one or all five already; nine ways it can't
+  install, each leaving nothing behind and naming its own option; a candidate `grub.cfg` that would lack a mask.
 - `tests/ref_loader_test.py` runs `ref-loader` with its `REFL_*` paths in a scratch directory (a directory for
   the boot partition, made-up m1n1.bin, U-Boot and device trees with real headers, a made-up
   `/etc/default/update-m1n1`), the root commands as uid 0 in a bubblewrap user namespace; findmnt, df, mount,
@@ -145,7 +165,35 @@ used to sit in CLAUDE.md, entry for entry):
   last line of the EXIT trap, also when it stops early; and a second `go` started while the first is held in the
   middle of its save ends at once and touches nothing, after which the first finishes with its own alarm armed
   and switched off once and mem_sleep back to s2idle. The write of mem
-  returns at once there: no suspend is made, and what the reference kernel does with it isn't modelled.
+  returns at once there: no suspend is made, and what the reference kernel does with it isn't modelled. The
+  selection before the enable (`selection_before()`, Pullfrog on #137): the fake's enable can select deep by
+  itself, as the reference's does; `go` then reads mem_sleep before it writes the enable and puts s2idle back
+  afterwards, also when it stops after the enable (the save, the alarm, the last xART check); an enable that
+  doesn't take leaves mem_sleep unwritten; deep selected before the run is said, and stays.
+  `--upstream` (`upstream_*()`), in a fake boot of the upstream kernel (no `apple_s2r`, the five masks on the
+  command line, a file for the boot loader's mailbox node, the sleep driver's line in the log, RTCs by name):
+  `check`'s seven findings and the store's line; `go`'s order with deep the default (mem_sleep never written, the
+  save, the alarm on the RTC found by name, the mark, the last look, mem; the lines since the mark, the resume
+  count before and after, the second save, mem_sleep left as it is, the alarm switched off) and with deep only
+  available (written, read back, and left selected). Each precondition failing alone, for `check`, `go` and
+  `go` with both options (twenty-five ways: each mask missing, none, after `--`, a look-alike; no node; no line,
+  the no-mailbox line, both lines, the reference's line; deep not offered; and, with the five words all there,
+  systemd showing each target in turn as loaded, all five as loaded, one as not-found, or systemctl failing:
+  Pullfrog on #138, the masks have to be in effect by systemd's own `LoadState=masked`, through a stub
+  `systemctl`), all seven at once, the targets masked without the words (the entry's own guard is still
+  required), the log only in the journal, no root, bad arguments, the lock. The store in five states not shown read-only: `check` reports
+  it open and names the option; `go` refuses without `--xart-writable-ok` in words that say what it stands for;
+  with it, it says the store is writable, marks the log with that, and goes on; read-only at the start and not
+  at the last look, with and without the option. The wake: the PMU's RTC as rtc0, as rtc2, one of two with a
+  device node; none, no RTC, no device node, two candidates (`go` stops, `--no-timed-wake` goes on with no
+  rtcwake call); `--rtc` naming one of two, one not named as the PMU's, one that isn't there; `--no-timed-wake`
+  with an RTC there. An RTC that isn't a wake source (Pullfrog on #138; the stub rtcwake takes any alarm, as
+  `rtcwake -m no` does): the PMU's RTC with `device/power/wakeup` reading disabled, something else, or not
+  there: `check` says no timed wake can be armed and why, `go` and `go --rtc rtc1` stop with nothing written
+  and no rtcwake call, `--no-timed-wake` goes on; of two named as the PMU's the one that is a wake source is
+  armed; `--rtc` naming one that isn't is refused. And for the reference mode's rtc1 (`wake_source()`): no
+  alarm, said with the reason, and the attempt made unarmed. The save, rtcwake, the mailbox node gone at the last look, the write of mem and the second
+  save failing. What the upstream driver's log lines look like is taken from the brief, not from a boot.
 - `tests/safe_boot_save_test.py` runs `sleep-drain-safe save` in a fake safe boot and `collect` in a fake next
   boot (a `mktemp -d` that names nothing among its cases: `collect` ends there with the tar kept).
 - `tests/m1_crumbs_test.py` runs `e1-hook/m1-crumbs` on a fake PMU nvmem file, position=1's samples made by

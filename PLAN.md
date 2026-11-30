@@ -1,10 +1,10 @@
 # Plan
 
-Last updated 2026-11-27. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-11-30. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
-## Pick up here (2026-11-27)
+## Pick up here (2026-11-30)
 
 Read this first. "Where things stand" below is the long record and its order of work is superseded by
 this section where they differ.
@@ -58,6 +58,27 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-11-30: the next run is upstream's own port** (RESEARCH.md, "Upstream's port, the first try with
+aura, and the system update"). olivergreg's draft PR aurora-silicon/linux#3534 sleeps and wakes a J314s
+with the stock first stage and aura `main` as the second; the first try here (11-27) used aura's 1.0.0b17
+release, which hangs on every wake. This Mac is now on `linux-aurora` 7.3.0.aurora1 with `mesa-aurora`,
+still `m1n1-aurora` as the second stage, GRUB as the boot manager. In order:
+1. **The PR's head on this Mac:** the kernel at 305ef36c built from the running configuration as a test
+   kernel (`7.3.0-s2rpr`), aura built unchanged from its nightly source tag of 11-28 (26c1a85, which has
+   the wake fix) with that kernel's device trees as the second stage (`ref-loader`; the old kept stock file
+   and its record removed first, since the live stock changed with the update), a safe boot with the sleep
+   targets masked (`test-kernel install --safe-masked-only`), then `ref-sleep --upstream check`, and
+   `go` with `--xart-writable-ok` (Corey's OK of 11-27). In
+   `~/.local/share/sleep-drain/pr3534-20261130/`.
+2. **Its row on the PR**, with Corey's OK for the post and no AI attribution: a second J314s, the device
+   tree rebuilt into the second stage, what the log shows. Then repeats, a lid wake, a longer sleep.
+3. **The measurement** (below) on that setup, with the USB-C meter.
+4. `install.sh` on the new kernel: which of the older out-of-tree pieces still build on 7.3 isn't known
+   (the alarm modules, `pmp_sleep_release`, `smc-peek`, `e1_hook`); the kernel now has `rtc-apple-pmu`
+   built in, which may make the alarm modules unnecessary for the nights.
+Not to repeat: a system update handed to Corey without checking what it does to the graphics stack; a
+borrowed loader left in place under the regular kernel.
 
 **2026-11-27: the reference sleeps and wakes this Mac** (RESEARCH.md, "The reference on this Mac").
 Ante042's kernel branch with their second stage and the *stock* first stage: the mailbox found, one deep
