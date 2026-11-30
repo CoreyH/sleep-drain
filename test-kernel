@@ -73,7 +73,9 @@
 # way to be left alone: a release that is a line of a state file here. It
 # reloads systemd and then asks the manager what it would run for the unit
 # (systemctl show -p ExecStart: the effective command, after every drop-in;
-# the files systemctl cat lists don't say which of them wins). That has to be
+# the files systemctl cat lists don't say which of them wins). A unit that is
+# masked for good can't run and needs none; one masked for this boot only can
+# run at the next, and shows no command while it is masked: no install then. That has to be
 # the drop-in's command and no other, with nothing changed on disk since the
 # reload, before it says installed. If the unit's command isn't the one this
 # tool knows, the drop-in can't be put in place, or a later drop-in puts
@@ -166,8 +168,11 @@ dropin_text() {
 # Whether the drop-in is there with exactly that text, byte for byte.
 dropin_ours() { [[ -f $DROPIN && ! -L $DROPIN ]] && [[ "$(cat "$DROPIN" 2> /dev/null; echo .)" == "$(dropin_text; echo .)" ]]; }
 # cleanup_unit: whether the clean-up unit is on this system, by the manager's LoadState for it. Sets unit_load to
-# "there" (loaded), "absent" (not-found, or masked: it can't run), or "unknown" when systemd couldn't be asked or
-# says anything else: a systemctl that fails is not a system without the unit. Succeeds only for "there", and then
+# "there" (loaded); "absent" (not-found, or masked for good: it can't run at any boot; unit_absent says which);
+# "runtime-masked" (masked for this boot only: UnitFileState reads masked-runtime, and the mask is gone at the next
+# boot, which is the one that matters; while it is masked the manager shows no command for it, so nothing can be
+# verified); or "unknown" when systemd couldn't be asked or says anything else, a mask that is neither of the two
+# among them: a systemctl that fails is not a system without the unit. Succeeds only for "there", and then
 # unit_text has the unit's backing files as systemctl cat lists them (its own file and every drop-in on disk: what
 # is there, not which of them the manager goes by).
 cleanup_unit() {
@@ -176,7 +181,16 @@ cleanup_unit() {
   st=$("$SYSTEMCTL" show -p LoadState --value "$CLEANUP_UNIT" 2> /dev/null) || st=
   case $st in
     loaded) unit_load=there ;;
-    not-found | masked) unit_load=absent; unit_absent=$st; return 1 ;;
+    not-found) unit_load=absent unit_absent=$st; return 1 ;;
+    masked)
+      # A mask counts as "it won't run" only if it outlasts a restart: the unit file state says which kind it is.
+      st=$("$SYSTEMCTL" show -p UnitFileState --value "$CLEANUP_UNIT" 2> /dev/null) || st=
+      case $st in
+        masked) unit_load=absent unit_absent=masked ;;
+        masked-runtime) unit_load=runtime-masked ;;
+        *) unit_load=unknown ;;
+      esac
+      return 1 ;;
     *) unit_load=unknown; return 1 ;;
   esac
   unit_text=$("$SYSTEMCTL" cat "$CLEANUP_UNIT" 2> /dev/null) || unit_text=
@@ -242,7 +256,9 @@ dropin_state() {
     file="$DROPIN has another text than this tool's"
   fi
   if ! cleanup_unit && [[ $unit_load == absent ]]; then
-    dropin_is=none dropin_says="$CLEANUP_UNIT isn't on this system$([[ $unit_absent != masked ]] || echo " to run (it is masked)"): nothing moves module trees away at boot"
+    dropin_is=none dropin_says="$CLEANUP_UNIT isn't on this system$([[ $unit_absent != masked ]] || echo " to run (it is masked for good: UnitFileState reads masked)"): nothing moves module trees away at boot"
+  elif [[ $unit_load == runtime-masked ]]; then
+    dropin_is=off dropin_says="$CLEANUP_UNIT is on this system and masked for this boot only (UnitFileState reads masked-runtime): the mask is gone at the next boot, and what systemd would run for it then can't be read while it is masked, so test kernels' module trees are NOT known to be safe from it ($file)"
   elif [[ $unit_load == unknown ]]; then
     dropin_is=unknown dropin_says="systemd couldn't be asked about $CLEANUP_UNIT (systemctl show -p LoadState gave no answer this tool knows): whether test kernels' module trees are safe from it is NOT known"
   elif effective_ours; then
@@ -260,8 +276,14 @@ ensure_dropin() {
   local new
   dropin_note=
   if ! cleanup_unit; then
+    # Masked for this boot only: at the next boot it can run, and while it is masked the manager shows no command for
+    # it, so a drop-in written now couldn't be shown to be what runs then. No install on a guess.
+    [[ $unit_load != runtime-masked ]] ||
+      die "$CLEANUP_UNIT is on this system and masked for this boot only (UnitFileState reads masked-runtime). That mask is gone at the next boot, and what systemd would run for the unit then can't be read while it is masked, so this kernel's module tree isn't known to outlast that boot. Take the mask off (systemctl unmask --runtime $CLEANUP_UNIT) and install again, which puts the drop-in in place and checks it; or mask the unit for good if it is never to run. Nothing installed"
     [[ $unit_load == absent ]] ||
       die "systemd couldn't be asked whether $CLEANUP_UNIT is on this system (systemctl show -p LoadState gave no answer this tool knows): whether this kernel's module tree would outlast the next boot isn't known. Nothing installed"
+    [[ $unit_absent != masked ]] ||
+      dropin_note="$CLEANUP_UNIT is masked for good (UnitFileState reads masked) and can't run; no drop-in is written for it. If it is ever unmasked: test-kernel check <name>"
     return 0
   fi
   # The command this replaces has to be the one that was read: the package's, in the unit's own file, and what the
@@ -627,7 +649,11 @@ install_kernel() {
   }
   if regen_grub "$script" entries_ok; then
     trap - EXIT
-    [[ -z $dropin_note ]] || echo "the boot-time clean-up ($CLEANUP_UNIT) leaves this kernel's module tree alone: $dropin_note, and its command is the one systemd would run"
+    if [[ $dropin_note == *"masked for good"* ]]; then
+      echo "the boot-time clean-up: $dropin_note"
+    elif [[ -n $dropin_note ]]; then
+      echo "the boot-time clean-up ($CLEANUP_UNIT) leaves this kernel's module tree alone: $dropin_note, and its command is the one systemd would run"
+    fi
     if ((safe_only)) && [[ $kind == masked ]]; then
       echo "installed $name ($release) with the safe entry alone, systemd's sleep targets masked in it: no plain entry and no plain initramfs. That entry asks nothing of the Secure Enclave's driver: the enclave's store is open in that boot as this kernel's driver opens it. Boot it once with: test-kernel boot $name --safe-masked, then restart"
     elif ((safe_only)); then

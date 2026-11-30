@@ -116,7 +116,12 @@ used to sit in CLAUDE.md, entry for entry):
   install of another kernel fails with nothing installed; and with that drop-in there before the first install,
   every mode fails and takes its own drop-in back. The manager going by the unit alone while the drop-in is on
   disk. A `systemctl` that fails (not taken for a system without the unit: NOT OK for `check`, said by `list`,
-  and `install` fails). Five things that stop an install in every mode with nothing left (a unit whose command
+  and `install` fails). A mask (Pullfrog on #141; the fixture's `LoadState` reads `masked` for both kinds, its
+  `UnitFileState` says which, and it shows no command while masked): masked for good, `install` writes no
+  drop-in and says why, and `list` and `check` say it can't run; masked for this boot only (`masked-runtime`),
+  `check` is NOT OK and `list` and `boot`'s warning name the kind, with the drop-in in place or not, and
+  `install` fails in every mode with nothing installed; a mask of neither kind is not known. Where this system
+  has a unit of each kind, what systemd prints for it is held against the fixture's form. Five things that stop an install in every mode with nothing left (a unit whose command
   isn't the known one, a directory that can't be made, a directory in the file's place, a reload that fails, one
   after which systemd would still run the package's command), the reload failures over a hand-made text (put
   back), and an install that fails later (the drop-in taken back if that run made it, left if it was there).

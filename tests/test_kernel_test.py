@@ -132,9 +132,13 @@ elif args[:1] == ["daemon-reload"]:
             with open(LOADED + "/" + name, "w") as f:
                 f.write(text)
 elif args[:3] == ["show", "-p", "LoadState"]:
-    print("loaded" if loaded() else "not-found")
+    print("masked" if os.path.exists(T + "/calls/masked") and loaded() else "loaded" if loaded() else "not-found")
+elif args[:3] == ["show", "-p", "UnitFileState"]:
+    print(read(T + "/calls/masked").strip() if os.path.exists(T + "/calls/masked") else "enabled" if loaded() else "")
 elif args[:3] == ["show", "-p", "NeedDaemonReload"]:
     print("yes" if disk() != loaded() else "no")
+elif args[:3] == ["show", "-p", "ExecStart"] and os.path.exists(T + "/calls/masked"):
+    print()
 elif args[:3] == ["show", "-p", "ExecStart"]:
     cmds = []
     for _, text in loaded():
@@ -191,7 +195,9 @@ def setup(t, regular=REG, hook=True, avail=200, initramfs_mib=40):
     # prints the commands the manager would run, one a line in systemd's own form, worked out as systemd does from
     # what it loaded: the unit's ExecStart lines and then each drop-in's in the order of their names, an empty
     # ExecStart= emptying the list. "show -p NeedDaemonReload" says whether the files changed since. "show -p LoadState"
-    # says loaded or not-found. daemon-reload reads the files (calls/reload-fails: it fails; calls/reload-nothing: it
+    # says loaded or not-found. A mask (calls/masked, holding what UnitFileState then reads: "masked" for one made for
+    # good, "masked-runtime" for one that lasts this boot, as this Mac's systemd has them): LoadState says masked for
+    # either, and no command is shown. daemon-reload reads the files (calls/reload-fails: it fails; calls/reload-nothing: it
     # returns 0 and reads nothing). calls/systemctl-broken: every call fails.
     write(os.path.join(t, "bin/systemctl"), SYSTEMCTL_STUB.replace("@T@", t), 0o755)
     # mkinitcpio: the image says what it was built with; calls/mk-fail-safe fails the build that has -A, and
@@ -1087,6 +1093,79 @@ def module_trees():
         p = run(t, "install", second_pkg(t), "other")
         check(p.returncode == 0 and reloads(t) == 2 and manager_has(t) == ["sleep-drain-test-kernels.conf"],
               "    the next install reloads systemd though the file was there, and asks again what it would run", p.stdout + p.stderr)
+    # A mask (Pullfrog on #141). LoadState reads masked for one made for good and for one that lasts this boot only;
+    # only the first means the clean-up can't run at the next boot. While it is masked the manager shows no command.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        write(os.path.join(t, "calls/masked"), "masked\n")
+        p = install(t)
+        check(p.returncode == 0 and dropin(t) is None and reloads(t) == 0 and "is masked for good (UnitFileState reads masked) and can't run; no drop-in is written" in p.stdout,
+              "install with the unit masked for good: installed, no drop-in written, and it says why none is needed", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1] == "linux-modules-cleanup.service isn't on this system to run (it is masked for good: UnitFileState reads masked): nothing moves module trees away at boot",
+              "    list says it is masked for good", p.stdout)
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "ok      linux-modules-cleanup.service isn't on this system to run (it is masked for good" in p.stdout, "    check s2r: ok", p.stdout + p.stderr)
+        # The same kernel, and the mask one that lasts this boot only: nothing guards the tree at the next.
+        write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+        RUNTIME = "linux-modules-cleanup.service is on this system and masked for this boot only (UnitFileState reads masked-runtime): the mask is gone at the next boot"
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "NOT OK  " + RUNTIME in p.stdout and "NOT known to be safe from it" in p.stdout and "1 of these don't hold" in p.stdout
+              and "everything of s2r is in place" not in p.stdout,
+              "check with the unit masked for this boot only: NOT OK, exit non-zero; a mask that is gone at the next boot is not protection", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1].startswith(RUNTIME), "    list says which kind of mask it is", p.stdout)
+        p = run(t, "boot", "s2r")
+        check(p.returncode == 0 and nxt(t) == PLAIN and "WARNING: " + RUNTIME in p.stderr, "    boot s2r: selected, with that as a warning", p.stdout + p.stderr)
+        before = written(t)
+        p = run(t, "install", second_pkg(t), "other")
+        check(p.returncode != 0 and "masked for this boot only (UnitFileState reads masked-runtime)" in p.stderr and "systemctl unmask --runtime linux-modules-cleanup.service" in p.stderr
+              and "Nothing installed" in p.stderr and written(t) == before and not os.path.exists(os.path.join(t, "state/other")),
+              "    install of another kernel: it fails, saying what the mask is and how to go on; nothing installed, no drop-in written on a guess", p.stdout + p.stderr)
+        # A mask systemd doesn't name as either kind: not known.
+        for odd in ("bad", "", "disabled"):
+            write(os.path.join(t, "calls/masked"), odd + "\n")
+            p = run(t, "check", "s2r")
+            q = run(t, "install", second_pkg(t), "other")
+            check(p.returncode != 0 and "NOT OK  systemd couldn't be asked about linux-modules-cleanup.service" in p.stdout and q.returncode != 0 and "Nothing installed" in q.stderr
+                  and written(t) == before,
+                  f"check and install with LoadState masked and UnitFileState reading {odd!r}: not known, NOT OK, nothing installed", p.stdout + q.stderr)
+    # A runtime mask with the tool's drop-in already in place and loaded: still not shown, so still NOT OK.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0 and run(t, "check", "s2r").returncode == 0
+        write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "masked for this boot only" in p.stdout and "sleep-drain-test-kernels.conf is there)" in p.stdout,
+              "check with the drop-in in place and the unit then masked for this boot: what it would run at the next can't be read, so NOT OK, with the file said to be there",
+              p.stdout + p.stderr)
+        os.remove(os.path.join(t, "calls/masked"))
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "ok      " + IN_PLACE in p.stdout, "    the mask off again: ok", p.stdout + p.stderr)
+    for mode in ((), ("--safe-only",), ("--safe-masked-only",)):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            write(os.path.join(t, "unit"), UNIT)
+            write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+            before = written(t)
+            p = install(t, *mode)
+            check(p.returncode != 0 and "masked for this boot only" in p.stderr and "Nothing installed" in p.stderr and written(t) == before and dropin(t) is None
+                  and calls(t, "depmod") == [] and "installed" not in p.stdout,
+                  f"install {' '.join(mode)} with the unit masked for this boot only: it fails before anything is unpacked; nothing installed", p.stdout + p.stderr)
+    # What this systemd prints for the two kinds of mask, where it has a unit of each kind (read only).
+    r = subprocess.run(["systemctl", "list-unit-files", "--state=masked,masked-runtime", "--no-legend"], capture_output=True, text=True)
+    kinds = {}
+    for l in r.stdout.splitlines():
+        w = l.split()
+        if len(w) >= 2 and w[1] in ("masked", "masked-runtime") and w[1] not in kinds:
+            kinds[w[1]] = w[0]
+    for kind, unit in sorted(kinds.items()):
+        got = [subprocess.run(["systemctl", "show", "-p", prop, "--value", unit], capture_output=True, text=True).stdout.strip() for prop in ("LoadState", "UnitFileState", "ExecStart")]
+        check(got == ["masked", kind, ""], f"a unit this system has {kind} ({unit}): LoadState masked, UnitFileState {kind}, no command shown, as the fixture has it", str(got))
+    if len(kinds) < 2:
+        print(f"skip this system has no unit of {'either kind of mask' if not kinds else 'the other kind of mask'}: the fixture's form of it is not held against a live one in this run")
     # systemd not answering is not a system without the unit.
     with tempfile.TemporaryDirectory() as t:
         setup(t)
