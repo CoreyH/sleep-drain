@@ -61,7 +61,7 @@ this section where they differ.
 
 **2026-11-30, after six runs of it: upstream's port wakes this Mac, one time in six** (RESEARCH.md,
 "Upstream's PR on this Mac"). Three of the five resets had notes: each reached the last noted step before the commit (0x7a), two with
-nothing tracked left undone; the SoC reset within about half a minute, before any alarm. Steps 10 to 12
+nothing tracked left undone and one with its mask not recorded; the SoC reset within about half a minute, before any alarm. Steps 10 to 12
 and the commit itself come after that note and are still in the window. Posted on aurora-silicon/linux#3534 (comments
 7275637589 and its correction 7278478717), with an offer to read whatever olivergreg wants at the commit.
 As things are left: the stock loader back (`boot.bin.stock` is the post-update stock), the test kernel
@@ -70,7 +70,8 @@ selected; the builds and both aura bundles in `~/.local/share/sleep-drain/pr3534
 - **Wait a day for olivergreg's answer** before more cycles: which chip theirs is (8 or 10 cores), and
   what to read at the commit. Corey restarts the Mac for every run, and each of today's failures cost one.
 - **A note right before the commit's write** in the PR's kernel (and one after the last WFI's set-up if
-  there is room), so that a reset says whether the commit went out.
+  there is room). It narrows the window: a reset with it shows the code reached the point just before the
+  write, not that the write went out; that needs evidence of its own.
 - **The differential:** Ante042's reference against the PR, **one sleep per boot for both**, as the six
   PR runs were (each the first of its boot): six boots of the reference. Reliable there and not with the
   PR means something in the PR's sequence on this chip; flaky there too means this Mac. Five in one boot

@@ -5450,12 +5450,14 @@ writable (Corey's OK of 11-27). `results/pr3534-20261130/` has the table, the no
   PMGR, clock, fabric and SIO state (steps 10 to 12), the SPMI vector, the AIC masking and the commit
   itself. With the driver's `incomplete` mask added to that note, it read **0** in the two restarts that had
   it: the enclave power-gated, the PMP off, the memory's clock state reached, by the driver's checks up to
-  there. So three resets got as far as 0x7a with nothing tracked left undone, and the failure lies anywhere
-  from step 10 through the commit to the sequencer: the notes don't say the commit went out. What speaks
+  there. So three resets got as far as 0x7a, two of them with nothing tracked left undone and the third
+  with its mask not recorded, and the failure lies anywhere from step 10 through the commit to the
+  sequencer: the notes don't say the commit went out. What speaks
   for after the commit is the time (a reset within about 30 s, where WD1 is armed for 125 s at 0x7a and
   150 s before the commit, and the sequencer's own WD2 bites at 30 s: RESEARCH.md, "M1 run 15") and the
   likeness to the replay's runs. That is a reading. A note written right before the commit's write would
-  close the window, and is the next thing to add.
+  narrow the window to that write and what follows it; it would show the code got there, not that the
+  write went out, which needs evidence of its own. It is the next thing to add.
 - **What it isn't:** the alarm's time (120 s woke once and reset once); the last second before the sleep (a
   run started 20 s after the last keypress, hands off, reset too: so not the key's release, the password
   dialog closing or fprintd winding down); a fingerprint match (the driver refuses each verify "before
