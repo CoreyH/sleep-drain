@@ -72,6 +72,13 @@ def setup(t, regular="root=UUID=aaaa rw quiet splash", keep_need_root=False):
     stub(b, "grub-reboot", f'echo "$1" > {t}/next\n')
     stub(b, "grub-editenv", f'[[ -f {t}/next ]] && echo "next_entry=$(cat {t}/next)"; exit 0\n')
     stub(b, "sync", "exit 0\n")
+    # systemctl show -p LoadState --value UNIT: what the scratch file loadstate says of that unit ("unit=state" lines),
+    # or "loaded", as on a system where nothing is masked; with the file fail-systemctl there, it fails.
+    stub(b, "systemctl", f'''[[ ! -e {t}/fail-systemctl ]] || exit 1
+unit=${{@: -1}}
+st=$(sed -n "s/^$unit=//p" {t}/loadstate 2> /dev/null)
+echo "${{st:-loaded}}"
+''')
     regular_section = ("### BEGIN /etc/grub.d/10_linux ###\nmenuentry 'Omarchy' --id regular {\n"
                        f"    linux /vmlinuz-linux-aurora {regular}\n    initrd /initramfs-linux-aurora.img\n}}\n### END /etc/grub.d/10_linux ###\n")
     with open(os.path.join(t, "regular"), "w") as f:
@@ -360,17 +367,39 @@ def masked_cmdline_tests():
         os.remove(os.path.join(t, "boot/grub/grub.cfg"))
         p = run(t, tool, "masked-cmdline")
         check(p.returncode != 0 and "can't read" in p.stderr and p.stdout == "", "masked-cmdline with no grub.cfg to read: refused", p.stdout + p.stderr)
-    # status in a safe boot: what the running boot's command line asks of systemd's sleep targets.
-    SAID = "systemd's sleep targets are masked for this boot (its command line has systemd.mask= for all five"
-    for what, cmdline, expect in (("all five masks", f"root=x rw {MASKS} sleepdrain.safe", SAID),
-                                  ("all five, in another order and among other words", "root=x " + " quiet ".join(reversed(MASKS.split())) + " sleepdrain.safe", SAID),
-                                  ("four of the five", f"root=x rw {MASKS.replace(' systemd.mask=hibernate.target', '')} sleepdrain.safe",
-                                   "ONLY 4 of systemd's five sleep targets are masked on this boot's command line (not: hibernate.target)"),
-                                  ("one of the five", "root=x rw systemd.mask=sleep.target sleepdrain.safe",
-                                   "ONLY 1 of systemd's five sleep targets are masked on this boot's command line (not: suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target)"),
-                                  ("none", "root=x rw sleepdrain.safe", None),
-                                  ("all five only after a --", f"root=x rw sleepdrain.safe -- {MASKS}", None),
-                                  ("words that only look like them", "root=x rw systemd.mask=sleep.targets xsystemd.mask=suspend.target sleepdrain.safe", None)):
+    # status in a safe boot, two things kept apart (Pullfrog on #138): what the running boot's command line asks of
+    # systemd's sleep targets, and whether that is in effect, which is systemd's to say (LoadState=masked for each).
+    # "Masked" is claimed only on the second.
+    ALL = {x + ".target": "masked" for x in TARGETS}
+    NONE = {}
+    BUT = lambda x, st="loaded": dict(ALL, **{x + ".target": st})
+    FULL = f"root=x rw {MASKS} sleepdrain.safe"
+    SAID = ("systemd's sleep targets are masked for this boot: asked for on its command line (systemd.mask= for all five: sleep, suspend, hibernate, hybrid-sleep,"
+            " suspend-then-hibernate) and in effect (systemd shows each as LoadState=masked). No lid close, idle timer or systemctl suspend starts a sleep in it")
+    NOT_EFFECT = "systemd's sleep targets are asked to be masked on this boot's command line (all five), and that is NOT IN EFFECT: systemd shows "
+    cases = (("all five masks, and systemd shows all five masked", FULL, ALL, False, SAID),
+             ("all five, in another order and among other words, and all five masked", "root=x " + " quiet ".join(reversed(MASKS.split())) + " sleepdrain.safe", ALL, False, SAID),
+             ("all five masks, and systemd shows none of them masked (its debug generator off)", FULL, NONE, False,
+              NOT_EFFECT + "sleep.target is loaded, suspend.target is loaded, hibernate.target is loaded, hybrid-sleep.target is loaded, suspend-then-hibernate.target is loaded."
+              " A sleep can still be started through systemd"),
+             ("all five masks, and systemd shows four masked and suspend.target loaded", FULL, BUT("suspend"), False, NOT_EFFECT + "suspend.target is loaded. A sleep can still be started"),
+             ("all five masks, and systemd shows one of them as not-found", FULL, BUT("hibernate", "not-found"), False, NOT_EFFECT + "hibernate.target is not-found."),
+             ("all five masks, and systemctl fails", FULL, ALL, True, NOT_EFFECT + "sleep.target is not shown by systemctl, "),
+             ("four of the five, and systemd shows those four masked", f"root=x rw {MASKS.replace(' systemd.mask=hibernate.target', '')} sleepdrain.safe", BUT("hibernate"), False,
+              "ONLY 4 of systemd's five sleep targets are asked to be masked on this boot's command line (not: hibernate.target); in effect: 4 of the five"
+              " (systemd shows hibernate.target is loaded). A sleep can still be started through systemd"),
+             ("four of the five, and systemd shows all five masked", f"root=x rw {MASKS.replace(' systemd.mask=hibernate.target', '')} sleepdrain.safe", ALL, False,
+              "ONLY 4 of systemd's five sleep targets are asked to be masked on this boot's command line (not: hibernate.target); in effect: all five all the same"),
+             ("one of the five, and systemd shows none masked", "root=x rw systemd.mask=sleep.target sleepdrain.safe", NONE, False,
+              "ONLY 1 of systemd's five sleep targets are asked to be masked on this boot's command line (not: suspend.target hibernate.target hybrid-sleep.target"
+              " suspend-then-hibernate.target); in effect: 0 of the five"),
+             ("none, and systemd shows all five masked", "root=x rw sleepdrain.safe", ALL, False,
+              "systemd's sleep targets are masked in this boot (systemd shows each of the five as LoadState=masked), though its command line doesn't ask for it"),
+             ("none, and systemd shows none masked", "root=x rw sleepdrain.safe", NONE, False, None),
+             ("none, and systemd shows four masked", "root=x rw sleepdrain.safe", BUT("sleep"), False, None),
+             ("all five only after a --, and none masked", f"root=x rw sleepdrain.safe -- {MASKS}", NONE, False, None),
+             ("words that only look like them, and none masked", "root=x rw systemd.mask=sleep.targets xsystemd.mask=suspend.target sleepdrain.safe", NONE, False, None))
+    for what, cmdline, states, broken, expect in cases:
         with tempfile.TemporaryDirectory() as t:
             tool = setup(t)
             os.makedirs(os.path.join(t, "run/sleep-drain-safe/rw"))
@@ -378,15 +407,24 @@ def masked_cmdline_tests():
                 f.write("/dev/null\n")
             with open(os.path.join(t, "proc-cmdline"), "w") as f:
                 f.write(cmdline + "\n")
+            with open(os.path.join(t, "loadstate"), "w") as f:
+                f.write("".join(f"{k}={v}\n" for k, v in states.items()))
+            if broken:
+                open(os.path.join(t, "fail-systemctl"), "w").close()
             p = run(t, tool, "status")
             got = [l for l in p.stdout.splitlines() if "sleep targets" in l]
-            check((got == [] if expect is None else (len(got) == 1 and got[0].startswith(expect))) and "this boot is a safe boot" in p.stdout,
-                  f"status in a safe boot whose command line has {what}: " + ("no line about the sleep targets" if expect is None else "said" if expect == SAID else "said to be only some of them, with the ones missing"),
+            claimed = any("are masked for this boot" in l or "are masked in this boot" in l for l in got)
+            check((got == [] if expect is None else (len(got) == 1 and got[0].startswith(expect))) and "this boot is a safe boot" in p.stdout
+                  and claimed == (expect is not None and expect.startswith(("systemd's sleep targets are masked for", "systemd's sleep targets are masked in"))),
+                  f"status in a safe boot whose command line has {what}: "
+                  + ("no line about the sleep targets" if expect is None else "said to be masked" if claimed else "not said to be masked: what is asked and what is in effect, each as it is"),
                   p.stdout + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         tool = setup(t)
         with open(os.path.join(t, "proc-cmdline"), "w") as f:
             f.write(f"root=x rw {MASKS}\n")
+        with open(os.path.join(t, "loadstate"), "w") as f:
+            f.write("".join(f"{k}=masked\n" for k in ALL))
         p = run(t, tool, "status")
         check("this boot is a regular boot" in p.stdout and "sleep targets" not in p.stdout, "status in a regular boot: no line about the sleep targets", p.stdout + p.stderr)
 

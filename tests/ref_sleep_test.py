@@ -65,7 +65,7 @@ def stub(t, name, body):
     write(os.path.join(t, "bin", name), "#!/bin/bash\n" + body, 0o755)
 
 
-def setup(t, enable="N", devices=None, klog=BASE, rtc_name="rtc-apple-pmu 23d1f0000.spmi:pmu@f:rtc@1400", rtc_dev=True):
+def setup(t, enable="N", devices=None, klog=BASE, rtc_name="rtc-apple-pmu 23d1f0000.spmi:pmu@f:rtc@1400", rtc_dev=True, rtc_wake="enabled"):
     for sub in ("bin", "calls", "run", "s2r/parameters", "sepdrv/module", "rtc1", "dev"):
         os.makedirs(os.path.join(t, sub))
     write(f"{t}/run/active", "/dev/mapper/root\n")
@@ -81,6 +81,8 @@ def setup(t, enable="N", devices=None, klog=BASE, rtc_name="rtc-apple-pmu 23d1f0
     if rtc_name is not None:
         write(f"{t}/rtc1/name", rtc_name + "\n")
         write(f"{t}/rtc1/wakealarm", "")
+    if rtc_wake is not None:
+        write(f"{t}/rtc1/device/power/wakeup", rtc_wake + "\n")
     if rtc_dev:
         write(f"{t}/dev/rtc1", "")
     write(f"{t}/klog-base", klog)
@@ -139,6 +141,13 @@ case " $* " in
      [[ ! -e {c}/mailbox-gone-after-arm ]] || rm -f {t}/mailbox-node ;;
 esac
 ''')
+    # systemctl show -p LoadState --value UNIT: what calls/loadstate says of that unit ("unit=state" lines), or
+    # "masked", as in a boot whose masks took; calls/fail-systemctl fails it.
+    stub(t, "systemctl", f'''[[ ! -e {c}/fail-systemctl ]] || exit 1
+unit=${{@: -1}}
+st=$(sed -n "s/^$unit=//p" {c}/loadstate 2> /dev/null)
+echo "${{st:-masked}}"
+''')
     stub(t, "save", snap + f'''echo "save $* | $(snap)" >> {c}/log
 n=$(grep -c "^save " {c}/log)
 # calls/hold-save: this save waits until calls/release is there (a go held in the middle, for the second go's test).
@@ -152,7 +161,7 @@ def run(t, *args, root=True, start=False):
     env = {"PATH": f"{t}/bin:/usr/bin", "RS_SAFE_FLAG": f"{t}/run/active", "RS_PROC_CMDLINE": f"{t}/proc-cmdline", "RS_S2R": f"{t}/s2r",
            "RS_MEM_SLEEP": f"{t}/mem_sleep", "RS_STATE": f"{t}/state", "RS_PM_TEST": f"{t}/pm_test", "RS_SEP_DRIVER": f"{t}/sepdrv",
            "RS_RTC_SYS": f"{t}/rtc1", "RS_RTC_DEV": f"{t}/dev/rtc1", "RS_KMSG": f"{t}/kmsg", "RS_SAVE": f"{t}/bin/save", "RS_LOCK": f"{t}/lock",
-           "RS_MAILBOX_NODE": f"{t}/mailbox-node", "RS_RTC_CLASS": f"{t}/rtcclass", "RS_DEV": f"{t}/dev"}
+           "RS_MAILBOX_NODE": f"{t}/mailbox-node", "RS_RTC_CLASS": f"{t}/rtcclass", "RS_DEV": f"{t}/dev", "RS_SYSTEMCTL": f"{t}/bin/systemctl"}
     cmd = [TOOL, *args]
     if root:
         cmd = ["bwrap", "--unshare-user", "--uid", "0", "--gid", "0", "--dev-bind", "/", "/"] + cmd
@@ -559,6 +568,24 @@ def one_at_a_time():
         check(p.returncode != 0 and "couldn't open the lock" in p.stderr and untouched(t) and events(t) == [], "go when the lock can't be opened: refused, nothing written", p.stdout + p.stderr)
 
 
+def wake_source():
+    """The reference mode's rtc1 (Pullfrog on #138): named as the PMU's and not a wake source, it is not armed. That mode
+    says so and goes on, as it does when rtc1 isn't the PMU's at all."""
+    for what, wake, reads in (("its device/power/wakeup reads disabled", "disabled", "reads disabled"), ("it has no device/power/wakeup", None, "reads nothing: there is no such file")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t, rtc_wake=wake)
+            why = f"is not enabled as a wake source (its device/power/wakeup {reads})"
+            p = run(t, "check")
+            check(p.returncode == 0 and "no timed wake: rtc1 is named" in p.stdout and why in p.stdout and "arm NO timed wake" in p.stdout and untouched(t),
+                  f"check when rtc1 is the PMU's RTC and {what}: it says no timed wake, and why", p.stdout + p.stderr)
+            p = run(t, "go")
+            kinds = [e[0] for e in events(t)]
+            check(p.returncode == 0 and "4. NO TIMED WAKE IS ARMED: rtc1 is named" in p.stdout and why in p.stdout and "it would wake nothing" in p.stdout
+                  and "The power button, a key or the lid are the wakes" in p.stdout and not any(k.startswith("rtcwake") for k in kinds)
+                  and raw(t, "state") == "mem\n" and "no timed wake" in raw(t, "kmsg"),
+                  f"go when {what}: no alarm is set on an RTC that wakes nothing; it says so and what the wakes are, and makes the attempt", p.stdout + p.stderr)
+
+
 def selection_before():
     """Pullfrog on #137, from the first go on the real boot: enabling the reference's driver selects deep by itself, so the
     selection to put back has to be read before the enable."""
@@ -609,9 +636,13 @@ def up_setup(t, default=True, devices=None, klog=None, cmdline=None, rtcs=None, 
     write(f"{t}/klog-after", UP_AFTER)
     if mailbox:
         write(f"{t}/mailbox-node", b"\x00\x00\x00\x08")
-    for name, (label, dev) in ({"rtc0": ("rtc-macsmc macsmc-rtc", True), "rtc1": (PMU, True)} if rtcs is None else rtcs).items():
+    for name, spec in ({"rtc0": ("rtc-macsmc macsmc-rtc", True), "rtc1": (PMU, True)} if rtcs is None else rtcs).items():
+        # (its name, whether /dev has it, what its device/power/wakeup reads: "enabled" if not said, None for no such file)
+        label, dev, wake = (tuple(spec) + ("enabled",))[:3]
         write(f"{t}/rtcclass/{name}/name", label + "\n")
         write(f"{t}/rtcclass/{name}/wakealarm", "")
+        if wake is not None:
+            write(f"{t}/rtcclass/{name}/device/power/wakeup", wake + "\n")
         if dev and not os.path.exists(f"{t}/dev/{name}"):
             write(f"{t}/dev/{name}", "")
         if not dev and os.path.exists(f"{t}/dev/{name}"):
@@ -634,12 +665,13 @@ def upstream_happy():
         up_setup(t)
         p = run(t, "--upstream", "check")
         o = p.stdout
-        check(p.returncode == 0 and oks(o) == 7 and "NOT OK" not in o and "OPEN" not in o and "all of the preconditions hold" in o
-              and "systemd's five sleep targets are masked on the kernel's command line" in o and "the boot loader's mailbox is in the device tree" in o
+        check(p.returncode == 0 and oks(o) == 8 and "NOT OK" not in o and "OPEN" not in o and "all of the preconditions hold" in o
+              and "systemd's five sleep targets are masked on the kernel's command line" in o and "systemd shows each of the five as LoadState=masked: the masks are in effect" in o
+              and "enabled as a wake source" in o and "the boot loader's mailbox is in the device tree" in o
               and "the kernel log has the sleep driver's line: " + UP_DEFAULT.strip() in o and "offers deep: s2idle [deep]" in o
               and 'the timed wake can be armed on rtc1, named "' + PMU + '"' in o and "leave" in o and "(deep is selected)" in o
               and "arm the wake: rtcwake -d rtc1 -m no -s SECONDS" in o and "--xart-writable-ok" not in o and up_untouched(t),
-              "--upstream check with everything in place: the six findings ok, the store reported read-only, the PMU's RTC found by name, what go would do; nothing changed",
+              "--upstream check with everything in place: the seven findings ok, the store reported read-only, the PMU's RTC found by name, what go would do; nothing changed",
               o + p.stderr)
         p = run(t, "--upstream", "go")
         o, ev = p.stdout, events(t)
@@ -724,6 +756,16 @@ def upstream_preconditions():
                "systemd's sleep targets are not all masked"),
               ("a word only looks like one of the masks", lambda t: write(f"{t}/proc-cmdline", f"root=UUID=aaaa rw {MASKS}x sleepdrain.safe\n"),
                "(not: suspend-then-hibernate.target)")]
+    # In effect, not only asked for (Pullfrog on #138): the five words are on the command line in each of these, and
+    # systemd doesn't show the targets as masked.
+    for x in TARGETS:
+        cases.append((f"the words are all there and systemd shows {x}.target as loaded", lambda t, x=x: flag(t, "loadstate", f"{x}.target=loaded\n"),
+                      f"systemd doesn't show the five sleep targets as masked ({x}.target is loaded)"))
+    cases += [("the words are all there and systemd shows none of the five as masked (its debug generator off)",
+               lambda t: flag(t, "loadstate", "".join(f"{x}.target=loaded\n" for x in TARGETS)),
+               "(sleep.target is loaded, suspend.target is loaded, hibernate.target is loaded, hybrid-sleep.target is loaded, suspend-then-hibernate.target is loaded): whatever the command line asks, the masks are not in effect"),
+              ("the words are all there and systemd shows one target as not-found", lambda t: flag(t, "loadstate", "hibernate.target=not-found\n"), "(hibernate.target is not-found)"),
+              ("the words are all there and systemctl fails", lambda t: flag(t, "fail-systemctl"), "sleep.target is not shown by systemctl, ")]
     for what, do, why in cases:
         with tempfile.TemporaryDirectory() as t:
             up_setup(t)
@@ -732,16 +774,24 @@ def upstream_preconditions():
             for cmd in (["--upstream", "check"], ["--upstream", "go"], ["--upstream", "go", "--xart-writable-ok", "--no-timed-wake"]):
                 p = run(t, *cmd)
                 o = p.stdout
-                check(p.returncode != 0 and "NOT OK  " in o and why in o and o.count("NOT OK") == 1 and oks(o) == 6 and up_untouched(t, mem) and "all of the preconditions hold" not in o
+                check(p.returncode != 0 and "NOT OK  " in o and why in o and o.count("NOT OK") == 1 and oks(o) == 7 and up_untouched(t, mem) and "all of the preconditions hold" not in o
                       and (("would refuse and write nothing" in o) if cmd[1] == "check" else ("nothing written, no suspend asked for" in p.stderr)),
                       f"{' '.join(cmd)} when {what}: that finding NOT OK, the others ok, nothing written, whatever options are given", o + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         up_setup(t, mailbox=False, cmdline="root=x", klog=UP_BASE)
         os.remove(f"{t}/run/active")
         write(f"{t}/mem_sleep", "[s2idle]\n")
+        flag(t, "loadstate", "".join(f"{x}.target=loaded\n" for x in TARGETS))
         p = run(t, "--upstream", "go")
-        check(p.returncode != 0 and p.stdout.count("NOT OK") == 6 and "6 of the preconditions don't hold" in p.stderr and up_untouched(t, "[s2idle]\n"),
-              "--upstream go with none of the six holding: all six are said, nothing written", p.stdout + p.stderr)
+        check(p.returncode != 0 and p.stdout.count("NOT OK") == 7 and "7 of the preconditions don't hold" in p.stderr and up_untouched(t, "[s2idle]\n"),
+              "--upstream go with none of the seven holding: all seven are said, nothing written", p.stdout + p.stderr)
+    # The words missing and the targets masked all the same: the boot's own guard wasn't there, and that is still NOT OK.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, cmdline="root=UUID=aaaa rw quiet sleepdrain.safe")
+        p = run(t, "--upstream", "go")
+        check(p.returncode != 0 and p.stdout.count("NOT OK") == 1 and "not all masked on the kernel's command line" in p.stdout
+              and "ok      systemd shows each of the five as LoadState=masked" in p.stdout and up_untouched(t),
+              "--upstream go when systemd shows the five masked and the command line doesn't ask for it: the entry's own guard is still required", p.stdout + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         up_setup(t)
         flag(t, "fail-dmesg")
@@ -792,7 +842,7 @@ def upstream_store():
             p = run(t, "--upstream", "check")
             o = p.stdout
             check(p.returncode == 0 and "OPEN    the Secure Enclave's store (xART) is NOT shown read-only: " in o and why in o and "It is taken to be writable" in o
-                  and oks(o) == 6 and "NOT OK" not in o and "so go needs --xart-writable-ok. " + MEANS in o and "It is a decision, not a check" in o and up_untouched(t),
+                  and oks(o) == 7 and "NOT OK" not in o and "so go needs --xart-writable-ok. " + MEANS in o and "It is a decision, not a check" in o and up_untouched(t),
                   f"--upstream check when {what}: reported as open, not as a failed precondition; it says go needs --xart-writable-ok and what that stands for", o + p.stderr)
             p = run(t, "--upstream", "go")
             check(p.returncode != 0 and "is not shown read-only" in p.stderr and "--xart-writable-ok wasn't given: nothing written, no suspend asked for" in p.stderr
@@ -860,6 +910,35 @@ def upstream_wake():
                   and not any(k.startswith("rtcwake") for k in kinds) and raw(t, "state") == "mem\n" and "no timed wake" in raw(t, "kmsg"),
                   f"--upstream go --no-timed-wake when {what}: it says no timed wake is armed and what the wakes are, calls rtcwake not at all, and makes the attempt",
                   p.stdout + p.stderr)
+    # An RTC that would take the alarm and wake nothing (Pullfrog on #138): rtcwake -m no doesn't look at whether the
+    # RTC's device is a wake source, and the stub here takes any alarm. check and go go by the same finding.
+    for what, wake, reads in (("its device/power/wakeup reads disabled", "disabled", "reads disabled"), ("it has no device/power/wakeup", None, "reads nothing: there is no such file"),
+                              ("its device/power/wakeup reads something else", "enabled?", "reads enabled?")):
+        with tempfile.TemporaryDirectory() as t:
+            up_setup(t, rtcs={"rtc0": (SMC, True), "rtc1": (PMU, True, wake)})
+            why = f'not enabled as a wake source: rtc1 "{PMU}" (its device/power/wakeup {reads})'
+            p = run(t, "--upstream", "check")
+            check(p.returncode == 0 and "no timed wake can be armed: " + why in p.stdout and "arm NO timed wake, and only with --no-timed-wake" in p.stdout and up_untouched(t),
+                  f"--upstream check when the PMU's RTC is there and {what}: no timed wake can be armed, and why", p.stdout + p.stderr)
+            for args in ((), ("--rtc", "rtc1")):
+                p = run(t, "--upstream", "go", *args)
+                check(p.returncode != 0 and "no timed wake can be armed: " + why in p.stderr and "it would wake nothing" in p.stderr and "Nothing written" in p.stderr
+                      and up_untouched(t) and not any(e[0].startswith("rtcwake") for e in events(t)),
+                      f"--upstream go {' '.join(args)} when {what}: it stops with nothing written, though rtcwake would have taken the alarm", p.stdout + p.stderr)
+            p = run(t, "--upstream", "go", "--no-timed-wake")
+            check(p.returncode == 0 and "NO TIMED WAKE IS ARMED (--no-timed-wake)" in p.stdout and not any(e[0].startswith("rtcwake") for e in events(t)) and raw(t, "state") == "mem\n",
+                  f"    --no-timed-wake is the way on: no alarm, and the attempt is made", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, rtcs={"rtc0": (PMU, True, "disabled"), "rtc1": (SMC, True), "rtc2": ("apple-pmu-rtc", True)})
+        p = run(t, "--upstream", "go")
+        kinds = [e[0] for e in events(t)]
+        check(p.returncode == 0 and "rtcwake -d rtc2 -m no -s 60" in kinds and not any("rtc0" in k for k in kinds),
+              "--upstream go with two RTCs named as the PMU's, one of them not a wake source: the one that is, is armed", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, rtcs={"rtc0": (SMC, True, "disabled"), "rtc1": (PMU, True)})
+        p = run(t, "--upstream", "go", "--rtc", "rtc0")
+        check(p.returncode != 0 and 'not enabled as a wake source: rtc0 "' + SMC + '" (its device/power/wakeup reads disabled)' in p.stderr and up_untouched(t),
+              "--upstream go --rtc rtc0, named by the owner and not a wake source: refused all the same", p.stdout + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         up_setup(t, rtcs={"rtc0": (SMC, True), "rtc1": (PMU, True), "rtc2": ("apple-pmu-rtc", True)})
         p = run(t, "--upstream", "go", "--rtc", "rtc2")
@@ -961,6 +1040,7 @@ def main():
     one_at_a_time()
     preconditions()
     go_stops()
+    wake_source()
     selection_before()
     upstream_happy()
     upstream_preconditions()

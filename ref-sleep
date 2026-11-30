@@ -43,9 +43,12 @@
 #  2. writes deep to /sys/power/mem_sleep and requires "[deep]" to read back.
 #  3. saves the boot's log (sleep-drain-safe save): the record, if the Mac
 #     never comes back. No save, no attempt.
-#  4. arms the wake: rtcwake -d rtc1 -m no -s SECONDS, if /dev/rtc1 is there
-#     and its name says it is the PMU's RTC. If not, it says no timed wake is
-#     armed: the power button, a key or the lid are then the wakes.
+#  4. arms the wake: rtcwake -d rtc1 -m no -s SECONDS, if /dev/rtc1 is there,
+#     its name says it is the PMU's RTC, and its device is enabled as a wake
+#     source (device/power/wakeup reads "enabled": rtcwake -m no doesn't ask,
+#     and sets an alarm that would wake nothing). If not, it says no timed
+#     wake is armed, and why: the power button, a key or the lid are then the
+#     wakes.
 #  5. marks the kernel log, and holds the xART proof once more.
 #  6. writes mem to /sys/power/state.
 # When that write returns (the Mac woke, or the kernel refused the suspend) it
@@ -73,7 +76,11 @@
 # /sys/power/state as the only way into a sleep. And its apple_sep has no
 # switch for a read-only store. So, for both commands:
 # - a safe boot, as above;
-# - systemd's five sleep targets masked on the kernel's command line;
+# - systemd's five sleep targets masked on the kernel's command line, which is
+#   what guards the boot from its start, and each of the five shown by systemd
+#   itself as LoadState=masked: the words alone don't say systemd acted on
+#   them (its debug generator can be off). The second finding catches a guard
+#   that failed; it can't put one up after the fact;
 # - /proc/device-tree/chosen/aurora,s2r-mailbox is there: the boot loader
 #   handed the kernel its mailbox;
 # - the kernel log has the driver's line "deep sleep is the default: boot
@@ -89,9 +96,10 @@
 # "go" there, in this order: selects deep if it isn't selected, and reads it
 # back; saves the log (no save, no attempt); arms the PMU's RTC alarm, the RTC
 # found by its name in /sys/class/rtc (the one whose name has "pmu" in it, not
-# a fixed rtc1; --rtc rtcN names it instead). With none found, or several, it
-# stops, unless --no-timed-wake says to go on with no alarm: the power button,
-# a key or the lid are then the wakes. Then the mark in the kernel log, a last
+# a fixed rtc1; --rtc rtcN names it instead), and only one whose device is
+# enabled as a wake source. With none such found, or several, it stops, unless
+# --no-timed-wake says to go on with no alarm: the power button, a key or the
+# lid are then the wakes. Then the mark in the kernel log, a last
 # look at the mailbox node (and at the store, if it was shown read-only), and
 # mem to /sys/power/state. Afterwards the write's result and duration, the
 # log's lines since the mark, the boot object's resume count if a later line
@@ -127,6 +135,7 @@ MASK_WORDS="systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=h
 MAILBOX_NODE=${RS_MAILBOX_NODE:-/proc/device-tree/chosen/aurora,s2r-mailbox}
 RTC_CLASS=${RS_RTC_CLASS:-/sys/class/rtc}
 DEV=${RS_DEV:-/dev}
+SYSTEMCTL=${RS_SYSTEMCTL:-systemctl}
 UP_LINE='deep sleep (is the default|available, not the default): boot object resumes [0-9]+'
 UP_NONE='no aurora,s2r-mailbox from the boot object'
 MIN_SECONDS=15
@@ -200,10 +209,26 @@ is_on() { [[ $1 == Y || $1 == 1 ]]; }
 # The word mem_sleep has in brackets: the one selected.
 selected() { sed -n 's/.*\[\([a-z0-9]*\)\].*/\1/p' <<< "$1"; }
 
-# Whether the alarm that wakes the reference's deep sleep is there: /dev/rtc1, named as the PMU's. Sets rtc_name.
+# wake_enabled RTC-DIR: whether an RTC's device is enabled as a wake source, by its device/power/wakeup, which has to
+# read "enabled". rtcwake -m no doesn't look: it sets the alarm of an RTC that wakes nothing. Sets wake_reads.
+wake_enabled() {
+  wake_reads=$(cat "$1/device/power/wakeup" 2> /dev/null) || wake_reads="nothing: there is no such file"
+  [[ $wake_reads == enabled ]]
+}
+
+# Whether the alarm that wakes the reference's deep sleep can be armed: /dev/rtc1 is there, named as the PMU's, and
+# enabled as a wake source. Sets rtc_name, and rtc_why when it can't.
 pmu_rtc() {
   rtc_name=$(cat "$RTC_SYS/name" 2> /dev/null) || rtc_name=
-  [[ -e $RTC_DEV && ${rtc_name,,} == *pmu* ]]
+  rtc_why=
+  if [[ ! -e $RTC_DEV ]]; then
+    rtc_why="isn't there"
+  elif [[ ${rtc_name,,} != *pmu* ]]; then
+    rtc_why="is named \"$rtc_name\", not the PMU's RTC"
+  elif ! wake_enabled "$RTC_SYS"; then
+    rtc_why="is named \"$rtc_name\" and is not enabled as a wake source (its device/power/wakeup reads $wake_reads): rtcwake would set its alarm all the same, and it would wake nothing"
+  fi
+  [[ -z $rtc_why ]]
 }
 
 # The preconditions. Prints every finding, and sets bad to how many don't hold.
@@ -246,9 +271,9 @@ state_of_things() {
     echo "        NOTE: $PM_TEST reads: $v. A suspend would be the kernel's test of one, not a real one"
   fi
   if pmu_rtc; then
-    echo "        ${RTC_DEV##*/} is there and is named \"$rtc_name\": the timed wake can be armed"
+    echo "        ${RTC_DEV##*/} is there, is named \"$rtc_name\" and is enabled as a wake source: the timed wake can be armed"
   else
-    echo "        no timed wake: ${RTC_DEV##*/} $([[ -e $RTC_DEV ]] && echo "is named \"$rtc_name\", which isn't the PMU's RTC" || echo "isn't there")"
+    echo "        no timed wake: ${RTC_DEV##*/} $rtc_why"
   fi
 }
 
@@ -371,7 +396,7 @@ cmd_go() {
     alarm_armed=1
     echo "4. armed the wake: ${RTC_DEV##*/} (\"$rtc_name\"), $secs s from now$(v=$(cat "$RTC_SYS/wakealarm" 2> /dev/null) && echo "; its wakealarm reads ${v:-nothing}")"
   else
-    echo "4. NO TIMED WAKE IS ARMED: ${RTC_DEV##*/} $([[ -e $RTC_DEV ]] && echo "is named \"$rtc_name\", not the PMU's RTC" || echo "isn't there"). The power button, a key or the lid are the wakes"
+    echo "4. NO TIMED WAKE IS ARMED: ${RTC_DEV##*/} $rtc_why. The power button, a key or the lid are the wakes"
   fi
 
   # 5. the mark, then the proof once more: the last thing before the write.
@@ -432,11 +457,25 @@ masks_on_cmdline() {
   [[ -z $masks_missing ]]
 }
 
+# Whether systemd itself shows each of the five sleep targets as masked. The command line's words are a request to its
+# debug generator; this is whether they took. Sets masks_states to what the ones that aren't masked are shown as.
+masks_loaded() {
+  local m t st
+  masks_states=
+  for m in $MASK_WORDS; do
+    t=${m#systemd.mask=}
+    st=$("$SYSTEMCTL" show -p LoadState --value "$t" 2> /dev/null) || st=
+    [[ $st == masked ]] || masks_states+="${masks_states:+, }$t is ${st:-not shown by systemctl}"
+  done
+  [[ -z $masks_states ]]
+}
+
 # The RTC whose alarm wakes that sleep: the PMU's, found by its name, whatever its number. With a name given
-# (--rtc), that one, whatever it is called. Sets up_rtc and up_rtc_name on success; up_rtc_why otherwise, and
+# (--rtc), that one, whatever it is called. Either way only one with a device node whose device is enabled as a wake
+# source: check and go go by the same finding. Sets up_rtc and up_rtc_name on success; up_rtc_why otherwise, and
 # up_rtc_seen to every RTC there is, either way.
 find_rtc() {
-  local want=${1:-} d base n
+  local want=${1:-} d base n nowake=
   local -a c=()
   up_rtc= up_rtc_name= up_rtc_why= up_rtc_seen=
   for d in "$RTC_CLASS"/rtc*; do
@@ -449,6 +488,10 @@ find_rtc() {
     else
       [[ ${n,,} == *pmu* && -e $DEV/$base ]] || continue
     fi
+    if ! wake_enabled "$d"; then
+      nowake+="${nowake:+, }$base \"$n\" (its device/power/wakeup reads $wake_reads)"
+      continue
+    fi
     c+=("$base")
     up_rtc_name=$n
   done
@@ -457,7 +500,9 @@ find_rtc() {
     return 0
   fi
   up_rtc_name=
-  if [[ -n $want ]]; then
+  if [[ -n $nowake ]] && ((${#c[@]} == 0)); then
+    up_rtc_why="not enabled as a wake source: $nowake. rtcwake would set its alarm all the same, and it would wake nothing"
+  elif [[ -n $want ]]; then
     up_rtc_why="there is no $want with a $DEV/$want (the RTCs here: ${up_rtc_seen:-none})"
   elif ((${#c[@]} == 0)); then
     up_rtc_why="no RTC has \"pmu\" in its name (the RTCs here: ${up_rtc_seen:-none})"
@@ -490,6 +535,11 @@ up_preconditions() {
     good "systemd's five sleep targets are masked on the kernel's command line: only a write to $STATE starts a sleep in this boot"
   else
     miss "systemd's sleep targets are not all masked on the kernel's command line (not: $masks_missing): with deep the default, a lid close or the idle timer could start a deep sleep that nothing checked and no alarm ends"
+  fi
+  if masks_loaded; then
+    good "systemd shows each of the five as LoadState=masked: the masks are in effect"
+  else
+    miss "systemd doesn't show the five sleep targets as masked ($masks_states): whatever the command line asks, the masks are not in effect, and a lid close or the idle timer can start a sleep through systemd"
   fi
   if [[ -e $MAILBOX_NODE ]]; then
     good "the boot loader's mailbox is in the device tree: $MAILBOX_NODE"
@@ -527,7 +577,7 @@ up_state_of_things() {
     echo "        NOTE: $PM_TEST reads: $v. A suspend would be the kernel's test of one, not a real one"
   fi
   if find_rtc "$1"; then
-    echo "        the timed wake can be armed on $up_rtc, named \"$up_rtc_name\"$([[ -z $1 ]] || echo " (--rtc)")"
+    echo "        the timed wake can be armed on $up_rtc, named \"$up_rtc_name\"$([[ -z $1 ]] || echo " (--rtc)"), enabled as a wake source"
   else
     echo "        no timed wake can be armed: $up_rtc_why"
   fi

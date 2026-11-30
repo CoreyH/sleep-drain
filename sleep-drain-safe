@@ -65,8 +65,11 @@
 # masked from the boot's first moment, no lid close, idle timer or systemctl
 # suspend starts a sleep in it, and only a write to /sys/power/state does. It
 # has none of the Secure Enclave driver's words: it asks nothing of the store.
-# No entry of this script's own has that line; "status" says when the running
-# boot's command line has the five.
+# No entry of this script's own has that line. "status", in a safe boot, says
+# two things of the five and keeps them apart: whether the running boot's
+# command line asks for them, and whether they are in effect, which is systemd's
+# to say (LoadState=masked for each, by systemctl show). The words can be there
+# with systemd's debug generator off, and then nothing is masked.
 set -euo pipefail
 
 GRUB_CFG=/boot/grub/grub.cfg
@@ -366,6 +369,18 @@ masks_on() {
   done
 }
 
+# masks_effect: sets masks_eff to how many of the five sleep targets systemd itself shows as masked, and masks_not to
+# what the others are shown as. The command line's words are a request; this is whether it took.
+masks_effect() {
+  local m t st
+  masks_eff=0 masks_not=
+  for m in $MASK_WORDS; do
+    t=${m#systemd.mask=}
+    st=$(systemctl show -p LoadState --value "$t" 2> /dev/null) || st=
+    if [[ $st == masked ]]; then masks_eff=$((masks_eff + 1)); else masks_not+="${masks_not:+, }$t is ${st:-not shown by systemctl}"; fi
+  done
+}
+
 # set_masked_args CMDLINE: sets masked_args to what follows the kernel's path in a masked safe entry's linux line, for
 # a regular line check_regular() passes: that line, each of the five mask words it doesn't have already, the hook's
 # flag. Dies if the line it made doesn't have each of the five exactly once.
@@ -602,15 +617,21 @@ cmd_status() {
         odd="${d##*/}'s $XART_ATTR reads $(printf '%q' "${v%.}"), which is neither \"enabled\" nor \"disabled\" and a newline"
       fi
     done
-    # The sleep targets: what this boot's command line asks of systemd (masked-cmdline's five words). All five: said.
-    # Some of them: said too, since a boot that looks guarded and isn't is the worse case.
+    # The sleep targets, two things kept apart: what this boot's command line asks of systemd (masked-cmdline's five
+    # words), and whether it is in effect, which only systemd can say. "Masked" is claimed on the second alone; words
+    # that didn't take are said as that, since a boot that looks guarded and isn't is the worse case.
     local nm
     masks_on "$(< "$PROC_CMDLINE")"
     nm=$masks_n
-    if ((nm == 5)); then
-      echo "systemd's sleep targets are masked for this boot (its command line has systemd.mask= for all five: sleep, suspend, hibernate, hybrid-sleep, suspend-then-hibernate): no lid close, idle timer or systemctl suspend starts a sleep in it; a write to /sys/power/state still does"
+    masks_effect
+    if ((nm == 5 && masks_eff == 5)); then
+      echo "systemd's sleep targets are masked for this boot: asked for on its command line (systemd.mask= for all five: sleep, suspend, hibernate, hybrid-sleep, suspend-then-hibernate) and in effect (systemd shows each as LoadState=masked). No lid close, idle timer or systemctl suspend starts a sleep in it; a write to /sys/power/state still does"
+    elif ((nm == 5)); then
+      echo "systemd's sleep targets are asked to be masked on this boot's command line (all five), and that is NOT IN EFFECT: systemd shows $masks_not. A sleep can still be started through systemd"
     elif ((nm)); then
-      echo "ONLY $nm of systemd's five sleep targets are masked on this boot's command line (not: $masks_missing): a sleep can still be started through systemd"
+      echo "ONLY $nm of systemd's five sleep targets are asked to be masked on this boot's command line (not: $masks_missing); in effect: $( ((masks_eff == 5)) && echo "all five all the same (systemd shows each as LoadState=masked)" || echo "$masks_eff of the five (systemd shows $masks_not). A sleep can still be started through systemd")"
+    elif ((masks_eff == 5)); then
+      echo "systemd's sleep targets are masked in this boot (systemd shows each of the five as LoadState=masked), though its command line doesn't ask for it"
     fi
     if ((open)); then
       echo "the Secure Enclave's store (xART) is OPEN TO WRITES in this boot: the bound driver's $XART_ATTR reads \"enabled\". The command line $asks"
