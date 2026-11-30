@@ -43,7 +43,7 @@ step() { # step CMD...: the command shown, run, its status shown and returned
 }
 
 main() {
-  local f rc live want
+  local f rc live want out
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
@@ -59,20 +59,30 @@ main() {
   fi
   step "$T" install "$PKG" "$NAME" || return
   step "$T" boot "$NAME" || return
-  # The loader is left alone if the live file already reads as the bundle; ref-loader's status is shown with that.
+  # The loader is left alone only if the live file is the bundle by ref-loader's own status: that reads it from the
+  # device and fails if it can't. The hash here, through the page cache, only chooses which of the two to ask for; a
+  # status that fails, or names another file, goes the way of a failed swap below.
   want=$(sha256sum < "$BUNDLE" | cut -d' ' -f1)
   live=$(sha256sum < /boot/m1n1/boot.bin | cut -d' ' -f1)
   if [[ -n $want && $live == "$want" ]]; then
-    echo "the live second stage already is the bundle (sha256 $want): not written again"
-    "$RL" status
-    rc=0
+    echo "\$ $RL status"
+    out=$("$RL" status 2>&1)
+    rc=$?
+    echo "$out"
+    echo "rc=$rc"
+    if ((rc == 0)) && [[ $(head -n 1 <<< "$out") != "m1n1/boot.bin: sha256 $want "* ]]; then
+      echo "install-direct: ref-loader's status doesn't name the bundle (sha256 $want) as the live file"
+      rc=1
+    fi
+    ((rc)) || echo "the live second stage already is the bundle (sha256 $want, read from the device): not written again"
   else
     step "$RL" install --recovery-checked "$BUNDLE"
     rc=$?
   fi
   if ((rc)); then
-    # The loader wasn't swapped. With the stock one shown in place the selection is taken back; if that can't be
-    # shown, ref-loader's own words above say what to do before any restart, and the selection is left alone.
+    # The loader wasn't swapped, or the bundle isn't shown in place. With the stock one shown in place the selection
+    # is taken back; if that can't be shown, ref-loader's own words above say what to do before any restart, and the
+    # selection is left alone.
     if "$RL" verify-recipe > /dev/null 2>&1; then
       step "$T" unselect || echo "install-direct: the selection for the next boot could NOT be taken back"
     else
