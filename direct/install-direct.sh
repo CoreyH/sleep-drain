@@ -100,6 +100,10 @@ main() {
     fi
     return "$rc"
   fi
+  # Before it is selected: everything of the kernel still in place, the protection of its modules from the boot-time
+  # clean-up as the manager would run it included (test-kernel check; exit 0 only if so). In a boot of NAME itself no
+  # install above has looked at that.
+  step "$T" check "$NAME" || return
   # The selection, last, by the helper just installed: its arm holds test-kernel's lock while it checks that the live
   # second stage is the bundle ref-loader installed and selects the entry, and its restore holds the same lock while
   # it puts the stock loader back. So a restore can't come between the check and the selection.
