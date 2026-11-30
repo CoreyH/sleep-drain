@@ -98,22 +98,38 @@ used to sit in CLAUDE.md, entry for entry):
   way) and on one with no safe entry; a regular line that masks one or all five already; nine ways it can't
   install, each leaving nothing behind and naming its own option; a candidate `grub.cfg` that would lack a mask.
   The module tree (`module_trees()`; on the Mac `linux-modules-cleanup.service` moved every test kernel's tree
-  away at each regular boot, and four runs were made without modules). `systemctl` is a stub whose `cat` shows
-  the unit, if a scratch file says it is installed, with the drop-ins that were there at the last
-  `daemon-reload`. Without the unit: no drop-in, no reload, and `list` and `check` say so. With it, in each of
-  the three install modes: the drop-in written with exactly the text that worked by hand (held against the
-  test's own writing-out, mode 644), one reload before anything is unpacked, said; `list`; `check`; `remove`
-  taking it away with the last kernel. Two kernels (written once, kept while one is left). A drop-in put there
-  by hand with another text (made the tool's, and said; with another text again: NOT in place for `list` and
-  `check`, a warning at `boot`, left alone by `remove`). A drop-in that systemd doesn't show. Five things that
-  stop an install in every mode with nothing left (a unit whose command isn't the known one, a directory that
-  can't be made, a directory in the file's place, a reload that fails, one after which the drop-in isn't shown),
-  the reload failures over a hand-made text (put back), and an install that fails later (the drop-in taken back
-  if that run made it, left if it was there). `depmod` leaving no `modules.dep`. The tree or its `modules.dep`
-  gone since the install, for kernels of all three kinds: every form of `boot` refuses, `list` says MODULES
-  MISSING, `check` exits non-zero, `remove` still works. `check`'s other findings one at a time (each image, each
-  entry). And, where the unit is really installed, its command by `systemctl cat` held against the one the tool
-  knows (it says so and skips if not).
+  away at each regular boot, and four runs were made without modules). `systemctl` is a fixture that keeps the
+  unit's backing files and the manager's state apart (Pullfrog on #141): `cat` lists the files on disk (the unit,
+  if a scratch file says it is installed, and every drop-in), while `show -p ExecStart --value` prints, in
+  systemd's own form, the commands the manager would run by what it read at the last `daemon-reload` (the unit's
+  lines, then each drop-in's in the order of their names, an empty `ExecStart=` emptying the list);
+  `show -p NeedDaemonReload` says whether the files changed since, `show -p LoadState` whether the unit is there.
+  Without the unit: no drop-in, no reload, and `list` and `check` say so. With it, in each of the three install
+  modes: the drop-in written with exactly the text that worked by hand (held against the test's own writing-out,
+  mode 644), one reload and then the manager asked what it would run, before anything is unpacked, said; `list`;
+  `check`; `remove` taking it away with the last kernel. Two kernels (written once, kept while one is left). A
+  drop-in put there by hand with another text and the same command, loaded (made the tool's, and said; changed
+  again with systemd not told: NOT OK, the files changed since it read them; read again: the trees are left
+  alone, with the file's text said to be another; left alone by `remove`). **A later drop-in** that puts the
+  package's command back, adds a second command, or puts another in: the tool's drop-in is still on disk and
+  still in what `systemctl cat` lists, and `check`, `list` and `boot`'s warning say what systemd would run; an
+  install of another kernel fails with nothing installed; and with that drop-in there before the first install,
+  every mode fails and takes its own drop-in back. The manager going by the unit alone while the drop-in is on
+  disk. A `systemctl` that fails (not taken for a system without the unit: NOT OK for `check`, said by `list`,
+  and `install` fails). Five things that stop an install in every mode with nothing left (a unit whose command
+  isn't the known one, a directory that can't be made, a directory in the file's place, a reload that fails, one
+  after which systemd would still run the package's command), the reload failures over a hand-made text (put
+  back), and an install that fails later (the drop-in taken back if that run made it, left if it was there).
+  `depmod` leaving no `modules.dep`. The tree or its `modules.dep` gone since the install, for kernels of all
+  three kinds: every form of `boot` refuses, `list` says MODULES MISSING, `check` exits non-zero, `remove` still
+  works. `check`'s other findings one at a time (each image, each entry). And, where the unit is really loaded,
+  what `systemctl show -p ExecStart` prints for it held against the form the fixture prints the package's or the
+  drop-in's command in (it says so and skips if not). One at a time (`one_at_a_time()`, Pullfrog on #141): with
+  the lock held by the test, `install`, `remove`, `boot` and `unselect` each end at once with nothing read,
+  written or selected, while `list` and `check` run; the race itself, a `remove` of the only other kernel while
+  an install is held between its verified drop-in and its record (the remove ends at once, the kernel and the
+  drop-in stay, the install finishes guarded); the lock still held at the reload a failed install's taking-back
+  makes; a lock that can't be opened.
 - `tests/ref_loader_test.py` runs `ref-loader` with its `REFL_*` paths in a scratch directory (a directory for
   the boot partition, made-up m1n1.bin, U-Boot and device trees with real headers, a made-up
   `/etc/default/update-m1n1`), the root commands as uid 0 in a bubblewrap user namespace; findmnt, df, mount,
