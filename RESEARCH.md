@@ -5426,7 +5426,7 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
-### Upstream's PR on this Mac: one sleep in six woke; five reset after the commit (2026-11-30)
+### Upstream's PR on this Mac: one sleep in six woke; five reset, three of them seen at the last noted step before the commit (2026-11-30)
 
 aurora-silicon/linux#3534 at 305ef36c as a test kernel, aura built unchanged from its nightly source tag of
 11-28 (26c1a85, after the wake fix 3526be04) as the second stage with that kernel's device trees rebuilt in,
@@ -5443,14 +5443,19 @@ writable (Corey's OK of 11-27). `results/pr3534-20261130/` has the table, the no
 - **Five ended in a restart, and not at the alarm.** With 60 s alarms the restart "felt like about 60
   seconds" (Corey), which read as a failed wake and was posted so; with a 120 s alarm it came in under a
   minute, and in the last run about 30 s after the panel went dark. Each sleep was the first of its boot.
-- **The kernel's own notes say where:** with the PMU step notes switched on locally (0x8308; the PR has them
-  off for T6000), every restart left step **0x7a**, the last note of `.enter` before the commit (after its
-  step 9; WD1 armed for 125 s, then 150 s), and the wake's 0x7b was never written; the woken run left 0x7e
-  ("back in Linux"). With the driver's `incomplete` mask added to the notes, it read **0** before two of the
-  restarts: the enclave power-gated, the PMP off, the memory's clock state reached, by the driver's checks.
-  So the entry goes out complete and the SoC resets some tens of seconds after the commit: the shape of
-  every one-way run of the replay here, and about the sequencer's own 30 s watchdog (WD2; RESEARCH.md,
-  "M1 run 15"). That it is WD2 is a reading: the PR's driver arms WD1 only, for 150 s at that point.
+- **How far the kernel's own notes reach:** with the PMU step notes switched on locally (0x8308; the PR has
+  them off for T6000), the **three restarts that had notes** left step **0x7a** (the first two restarts ran
+  with notes off and left nothing), and the wake's 0x7b was never written; the woken run left 0x7e ("back
+  in Linux"). 0x7a is the last note `.enter` writes, after its step 9, and it comes *before* the final
+  PMGR, clock, fabric and SIO state (steps 10 to 12), the SPMI vector, the AIC masking and the commit
+  itself. With the driver's `incomplete` mask added to that note, it read **0** in the two restarts that had
+  it: the enclave power-gated, the PMP off, the memory's clock state reached, by the driver's checks up to
+  there. So three resets got as far as 0x7a with nothing tracked left undone, and the failure lies anywhere
+  from step 10 through the commit to the sequencer: the notes don't say the commit went out. What speaks
+  for after the commit is the time (a reset within about 30 s, where WD1 is armed for 125 s at 0x7a and
+  150 s before the commit, and the sequencer's own WD2 bites at 30 s: RESEARCH.md, "M1 run 15") and the
+  likeness to the replay's runs. That is a reading. A note written right before the commit's write would
+  close the window, and is the next thing to add.
 - **What it isn't:** the alarm's time (120 s woke once and reset once); the last second before the sleep (a
   run started 20 s after the last keypress, hands off, reset too: so not the key's release, the password
   dialog closing or fprintd winding down); a fingerprint match (the driver refuses each verify "before
@@ -5466,7 +5471,7 @@ writable (Corey's OK of 11-27). `results/pr3534-20261130/` has the table, the no
 - Posted on the PR with Corey's OK: the first row (comment 7275637589, which calls it a failed wake) and
   its correction with the six runs (7278478717).
 
-**Open.** Why five in six stall after a complete entry here and none in 25 on olivergreg's J314s; whether
+**Open.** Why five in six reset here, at or after the end of the entry, and none in 25 on olivergreg's J314s; whether
 Ante042's reference, which woke on its one try here (11-27), is reliable here or was the one in six.
 
 ### Upstream's port, the first try with aura, and the system update (2026-11-27 to -30)
