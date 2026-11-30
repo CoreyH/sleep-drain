@@ -7,8 +7,8 @@
 #
 # Everything it prints also goes to a new file in /var/log/sleep-drain, which only root can write and anyone can read.
 # The first required step that fails ends it, with that step's status, and nothing after it is tried. The order is
-# the helper, the kernel, the loader, and the selection last, so that this run never selects the kernel on a loader
-# that isn't the bundle. If the loader step fails with the stock loader shown in place, a test kernel's selection
+# the helper, the kernel, the loader, and the selection last (by the helper's own arm, which checks the loader and
+# selects under one lock), so that this run never selects the kernel on a loader that isn't the bundle. If the loader step fails with the stock loader shown in place, a test kernel's selection
 # from before is taken back; with a loader that is neither, nothing more is changed and it says not to restart.
 set -u
 umask 022
@@ -100,8 +100,10 @@ main() {
     fi
     return "$rc"
   fi
-  # The selection, last.
-  step "$T" boot "$NAME" || return
+  # The selection, last, by the helper just installed: its arm holds test-kernel's lock while it checks that the live
+  # second stage is the bundle ref-loader installed and selects the entry, and its restore holds the same lock while
+  # it puts the stock loader back. So a restore can't come between the check and the selection.
+  step /usr/local/lib/sleep-drain/sleep-test arm "$NAME" || return
   "$T" list
   ls /usr/lib/modules/
   echo "install-direct: done. The next boot is the experimental kernel $NAME through the aura bundle."
