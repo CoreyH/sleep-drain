@@ -1,5 +1,12 @@
 # aurora-silicon/linux#3534 on this J314s, 2026-11-30
 
+**Read this first:** four of the six morning runs in the table below (11:15, 11:42, 12:34, 13:1x) were made by
+the test kernel without its modules, removed between runs by the system's `linux-modules-cleanup.service`.
+`modules-per-boot.txt` shows which boots had them. The runs that count, with the afternoon's series
+(`series.log`, `woke-145335.txt`, `woke-145653.txt`, `woke-145956.txt`): four wakes and one reset (12:49) of
+the PR, one wake of the reference (13:56). `scripts/trial.sh` and `scripts/protect-and-setup-pr.sh` are the
+afternoon's helper and the drop-in that protects a test kernel's modules.
+
 Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
 7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second
 stage with that kernel's t600x device trees, the stock m1n1 v1.6.1 first stage, in a safe boot with
