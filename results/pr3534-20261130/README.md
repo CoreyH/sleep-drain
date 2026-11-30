@@ -5,7 +5,9 @@ the test kernel without its modules, removed between runs by the system's `linux
 `modules-per-boot.txt` shows which boots had them. The runs that count, with the afternoon's series
 (`series.log`, `woke-145335.txt`, `woke-145653.txt`, `woke-145956.txt`): four wakes and one reset (12:49) of
 the PR, one wake of the reference (13:56). `scripts/trial.sh` and `scripts/protect-and-setup-pr.sh` are the
-afternoon's helper and the drop-in that protects a test kernel's modules.
+afternoon's helper and the drop-in that protects a test kernel's modules. After those, twelve sleeps in a row
+in one ordinary (not safe) boot of the same kernel, all woke: `direct-series.log` (the helper's own lines) and
+`direct-series-kernel.txt` (that boot's kernel log, the lines of the sleeps). That makes 16 wakes in 17.
 
 Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
 7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second

@@ -1,0 +1,164 @@
+[   10.744750] kernel: apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+[   10.759235] kernel: pci 0000:00:00.0: PME# supported from D0 D3hot D3cold
+[   10.759454] kernel: pci 0000:00:01.0: PME# supported from D0 D3hot D3cold
+[   10.759836] kernel: pci 0000:01:00.0: PME# supported from D0 D1 D2 D3hot D3cold
+[   10.760297] kernel: pci 0000:01:00.1: PME# supported from D0 D1 D2 D3hot D3cold
+[   10.760832] kernel: pci 0000:02:00.0: PME# supported from D1 D2 D3hot D3cold
+[   83.489077] unknown: sleep-test 4994-1796049116: writing mem, alarm 60 s on rtc1
+[   83.536051] kernel: PM: suspend entry (deep)
+[   84.708010] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[   84.708118] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[   84.708467] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+[   84.708569] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[   84.709765] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[   84.709951] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[   84.710140] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[   84.710328] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[   84.719837] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[   84.732863] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[   84.733388] kernel: PM: suspend exit
+[   85.088272] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[   85.088539] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[   87.136070] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[   87.136832] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[   91.168348] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[   91.168720] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[   97.256032] unknown: sleep-test 5276-1796049191: writing mem, alarm 30 s on rtc1
+[   97.280028] kernel: PM: suspend entry (deep)
+[   98.711817] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[   98.711955] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[   98.712367] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 1 -> 2
+[   98.712478] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[   98.712966] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[   98.713314] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[   98.713440] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[   98.719725] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[   98.720302] kernel: PM: suspend exit
+[   99.232066] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[   99.232414] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[  106.785051] unknown: sleep-test 5528-1796049231: writing mem, alarm 30 s on rtc1
+[  106.817161] kernel: PM: suspend entry (deep)
+[  108.238966] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  108.239705] kernel: apple-sleep 28e080000.sleep-controller: 194 of 252 AP pins changed by the sleep, all put back
+[  108.240225] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 2 -> 3
+[  108.240319] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  108.240821] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  108.241017] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  108.241317] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  108.249340] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  108.249962] kernel: PM: suspend exit
+[  115.680090] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[  115.680653] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[  116.355052] unknown: sleep-test 5776-1796049271: writing mem, alarm 30 s on rtc1
+[  116.380715] kernel: PM: suspend entry (deep)
+[  117.542494] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  117.542604] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  117.543104] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 3 -> 4
+[  117.543192] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  117.543626] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  117.543848] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  117.544420] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  117.556338] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  117.556810] kernel: PM: suspend exit
+[  125.690123] unknown: sleep-test 6017-1796049311: writing mem, alarm 30 s on rtc1
+[  125.721090] kernel: PM: suspend entry (deep)
+[  127.129773] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  127.129891] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  127.130658] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 4 -> 5
+[  127.130770] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  127.132617] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  127.132765] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  127.132912] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  127.140913] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  127.141456] kernel: PM: suspend exit
+[  135.250021] unknown: sleep-test 6261-1796049351: writing mem, alarm 30 s on rtc1
+[  135.274023] kernel: PM: suspend entry (deep)
+[  136.687887] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  136.687999] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  136.688635] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  136.688726] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 5 -> 6
+[  136.688810] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  136.690272] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  136.690466] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  136.690589] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  136.698372] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  136.699105] kernel: PM: suspend exit
+[  147.937052] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[  147.937452] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[  161.197087] unknown: sleep-test 6620-1796049407: writing mem, alarm 15 s on rtc1
+[  161.216050] kernel: PM: suspend entry (deep)
+[  162.636495] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  162.636666] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  162.637073] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  162.637174] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 6 -> 7
+[  162.637295] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  162.637904] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  162.638139] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  162.638305] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  162.647622] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  162.648116] kernel: PM: suspend exit
+[  166.743018] unknown: sleep-test 6729-1796049429: writing mem, alarm 15 s on rtc1
+[  166.784091] kernel: PM: suspend entry (deep)
+[  168.211375] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  168.212136] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  168.212917] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  168.213117] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 7 -> 8
+[  168.213290] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  168.214202] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  168.214488] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  168.214729] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  168.228360] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  168.229167] kernel: PM: suspend exit
+[  172.276034] unknown: sleep-test 6934-1796049450: writing mem, alarm 15 s on rtc1
+[  172.298022] kernel: PM: suspend entry (deep)
+[  173.737712] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  173.737887] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  173.738273] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  173.738361] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 8 -> 9
+[  173.738444] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  173.738872] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  173.739101] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  173.739225] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  173.744897] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  173.745368] kernel: PM: suspend exit
+[  177.846053] unknown: sleep-test 7058-1796049471: writing mem, alarm 15 s on rtc1
+[  177.882830] kernel: PM: suspend entry (deep)
+[  179.292683] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  179.293199] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  179.294065] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  179.294155] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 9 -> 10
+[  179.294234] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  179.294697] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  179.294862] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  179.294982] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  179.303508] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  179.303915] kernel: PM: suspend exit
+[  183.404172] unknown: sleep-test 7161-1796049492: writing mem, alarm 15 s on rtc1
+[  183.427032] kernel: PM: suspend entry (deep)
+[  184.864751] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  184.864869] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  184.865449] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  184.865541] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 10 -> 11
+[  184.865618] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  184.866072] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  184.866223] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  184.866340] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  184.871474] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  184.872146] kernel: PM: suspend exit
+[  188.953013] unknown: sleep-test 7437-1796049513: writing mem, alarm 300 s on rtc1
+[  188.965013] kernel: PM: suspend entry (deep)
+[  190.365476] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  190.365593] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  190.366262] kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+[  190.366358] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 11 -> 12
+[  190.366445] kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  190.366954] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  190.367134] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  190.367312] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  190.376316] kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+[  190.376752] kernel: PM: suspend exit
+[  209.888077] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[  209.888594] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[  271.328080] kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+[  271.328852] kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+[  271.338284] kernel: apple_soc_edac 28e080000.event-log: event-log source 19 stays asserted, leaving IRQ 167 masked

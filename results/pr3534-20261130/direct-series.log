@@ -1,0 +1,25 @@
+2026-11-30T15:31:56+01:00 7.3.0-s2rpr armed: the next boot is aurora-test-s2rpr
+2026-11-30T15:31:56+01:00 7.3.0-s2rpr go 60: starting (sleep-test 4994-1796049116)
+2026-11-30T15:32:58+01:00 7.3.0-s2rpr go 60: WOKE after 62 s: boot object resumes 0 -> 1; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:33:11+01:00 7.3.0-s2rpr go 30: starting (sleep-test 5276-1796049191)
+2026-11-30T15:33:43+01:00 7.3.0-s2rpr go 30: WOKE after 32 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:33:51+01:00 7.3.0-s2rpr go 30: starting (sleep-test 5528-1796049231)
+2026-11-30T15:34:23+01:00 7.3.0-s2rpr go 30: WOKE after 32 s: boot object resumes 2 -> 3; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:34:31+01:00 7.3.0-s2rpr go 30: starting (sleep-test 5776-1796049271)
+2026-11-30T15:35:02+01:00 7.3.0-s2rpr go 30: WOKE after 31 s: boot object resumes 3 -> 4; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:35:11+01:00 7.3.0-s2rpr go 30: starting (sleep-test 6017-1796049311)
+2026-11-30T15:35:43+01:00 7.3.0-s2rpr go 30: WOKE after 32 s: boot object resumes 4 -> 5; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:35:51+01:00 7.3.0-s2rpr go 30: starting (sleep-test 6261-1796049351)
+2026-11-30T15:36:23+01:00 7.3.0-s2rpr go 30: WOKE after 32 s: boot object resumes 5 -> 6; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:36:47+01:00 7.3.0-s2rpr go 15: starting (sleep-test 6620-1796049407)
+2026-11-30T15:37:05+01:00 7.3.0-s2rpr go 15: WOKE after 18 s: boot object resumes 6 -> 7; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:37:09+01:00 7.3.0-s2rpr go 15: starting (sleep-test 6729-1796049429)
+2026-11-30T15:37:26+01:00 7.3.0-s2rpr go 15: WOKE after 17 s: boot object resumes 7 -> 8; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:37:30+01:00 7.3.0-s2rpr go 15: starting (sleep-test 6934-1796049450)
+2026-11-30T15:37:47+01:00 7.3.0-s2rpr go 15: WOKE after 17 s: boot object resumes 8 -> 9; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:37:51+01:00 7.3.0-s2rpr go 15: starting (sleep-test 7058-1796049471)
+2026-11-30T15:38:08+01:00 7.3.0-s2rpr go 15: WOKE after 17 s: boot object resumes 9 -> 10; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:38:12+01:00 7.3.0-s2rpr go 15: starting (sleep-test 7161-1796049492)
+2026-11-30T15:38:29+01:00 7.3.0-s2rpr go 15: WOKE after 17 s: boot object resumes 10 -> 11; wake source: NUB.SPMISw3IRQ
+2026-11-30T15:38:33+01:00 7.3.0-s2rpr go 300: starting (sleep-test 7437-1796049513)
+2026-11-30T15:43:35+01:00 7.3.0-s2rpr go 300: WOKE after 302 s: boot object resumes 11 -> 12; wake source: NUB.SPMISw3IRQ

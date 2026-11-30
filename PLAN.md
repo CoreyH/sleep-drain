@@ -59,11 +59,33 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-11-30, afternoon: with its modules in place, upstream's port woke this Mac four times in five**
+**2026-11-30, late afternoon: sixteen wakes in seventeen; Claude runs the sleeps itself** (RESEARCH.md,
+"Twelve deep sleeps in a row"). The PR's kernel booted as an ordinary system woke twelve times out of twelve
+in one boot (15 s to 300 s alarms), run through `direct/sleep-test` without a password or a restart between
+them. On aurora-silicon/linux#3534 our three comments are now one (7275637589; 7278478717 and 7280987977 are
+deleted). olivergreg answered (7281948796): their only known failure is an event in the last stage of the
+entry; about 90 to 110 mW asleep on theirs; and a test branch, `test/t6000-s2r-commit-fixes` (c02b26ef), which
+they ask us to try for its new note 0x7c. **The Mac as left:** in the experimental kernel `7.3.0-s2rpr`, the
+aura bundle live (`boot.bin.stock` kept), `aurora-test-s2rpr` selected for the next boot;
+`pkexec /usr/local/lib/sleep-drain/sleep-test restore` puts the stock loader back and clears the selection.
+Next, in order:
+- **Their test branch here:** built as `7.3.0-s2rcf` in `~/.local/share/sleep-drain/cf-20261130/` (its
+  `build.sh`; the source and build tree are `pr3534-20261130/linux` and `kbuild`, now on c02b26ef), installed
+  beside `s2rpr` by `direct/install-direct.sh s2rcf` (one password), then a series with the direct helper and
+  the notes read after each (`sleep-test notes`). A restart needs Corey for the disk's password.
+- **A reply on the PR** with that result and the note that our rows crossed, with Corey's OK
+  (`~/.local/share/sleep-drain/drafts-20261130/`).
+- **Longer and real sleeps of the PR's kernel:** an hour by the alarm; a lid close and open by Corey; a night
+  on battery. A reset in any of them: `sleep-test notes` first, then that boot's log.
+- **The measurement** with the USB-C meter (theirs: 90 to 110 mW).
+- **The nights** on the new kernel (the alarm modules don't load there; `rtc-apple-pmu` is built in), and
+  Touch ID's enrolment, lost with the kernel update.
+
+**2026-11-30, afternoon, continued above: with its modules in place, upstream's port woke this Mac four times in five**
 (RESEARCH.md, "The test kernels were losing their modules between runs"). The morning's "one in six" was
 mostly a fault of the method: the system's `linux-modules-cleanup.service` removed the test kernel's
 modules at every regular boot between runs, and four of the five resets were sleeps without them. Corrected
-on aurora-silicon/linux#3534 (comment 7280987977). The reference woke two times in two. One reset of the
+on aurora-silicon/linux#3534 (comment 7280987977, since folded into 7275637589). The reference woke two times in two. One reset of the
 PR (12:49) had its modules and is unexplained. As things are left: the stock loader live; the PR's kernel
 `s2rpr` installed (notes on) with its modules protected by a drop-in for the cleanup service, not selected;
 `results/pr3534-20261130/scripts/trial.sh` runs a round and keeps the series inside test boots. Next, in
@@ -80,7 +102,7 @@ order:
 "Upstream's PR on this Mac"). Three of the five resets had notes: each reached the last noted step before the commit (0x7a), two with
 nothing tracked left undone and one with its mask not recorded; the SoC reset within about half a minute, before any alarm. Steps 10 to 12
 and the commit itself come after that note and are still in the window. Posted on aurora-silicon/linux#3534 (comments
-7275637589 and its correction 7278478717), with an offer to read whatever olivergreg wants at the commit.
+7275637589 and its correction 7278478717, both since replaced by one row in 7275637589), with an offer to read whatever olivergreg wants at the commit.
 As things are left: the stock loader back (`boot.bin.stock` is the post-update stock), the test kernel
 `s2rpr` installed (masked safe entry only; its last build has the notes on and the `incomplete` note), not
 selected; the builds and both aura bundles in `~/.local/share/sleep-drain/pr3534-20261130/`. Next, in order:
