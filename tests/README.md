@@ -97,6 +97,23 @@ used to sit in CLAUDE.md, entry for entry):
   from an older regular line; `unselect` and `remove`; `--safe-masked` on a sep-ro kernel (installed either
   way) and on one with no safe entry; a regular line that masks one or all five already; nine ways it can't
   install, each leaving nothing behind and naming its own option; a candidate `grub.cfg` that would lack a mask.
+  The module tree (`module_trees()`; on the Mac `linux-modules-cleanup.service` moved every test kernel's tree
+  away at each regular boot, and four runs were made without modules). `systemctl` is a stub whose `cat` shows
+  the unit, if a scratch file says it is installed, with the drop-ins that were there at the last
+  `daemon-reload`. Without the unit: no drop-in, no reload, and `list` and `check` say so. With it, in each of
+  the three install modes: the drop-in written with exactly the text that worked by hand (held against the
+  test's own writing-out, mode 644), one reload before anything is unpacked, said; `list`; `check`; `remove`
+  taking it away with the last kernel. Two kernels (written once, kept while one is left). A drop-in put there
+  by hand with another text (made the tool's, and said; with another text again: NOT in place for `list` and
+  `check`, a warning at `boot`, left alone by `remove`). A drop-in that systemd doesn't show. Five things that
+  stop an install in every mode with nothing left (a unit whose command isn't the known one, a directory that
+  can't be made, a directory in the file's place, a reload that fails, one after which the drop-in isn't shown),
+  the reload failures over a hand-made text (put back), and an install that fails later (the drop-in taken back
+  if that run made it, left if it was there). `depmod` leaving no `modules.dep`. The tree or its `modules.dep`
+  gone since the install, for kernels of all three kinds: every form of `boot` refuses, `list` says MODULES
+  MISSING, `check` exits non-zero, `remove` still works. `check`'s other findings one at a time (each image, each
+  entry). And, where the unit is really installed, its command by `systemctl cat` held against the one the tool
+  knows (it says so and skips if not).
 - `tests/ref_loader_test.py` runs `ref-loader` with its `REFL_*` paths in a scratch directory (a directory for
   the boot partition, made-up m1n1.bin, U-Boot and device trees with real headers, a made-up
   `/etc/default/update-m1n1`), the root commands as uid 0 in a bubblewrap user namespace; findmnt, df, mount,
@@ -151,11 +168,11 @@ used to sit in CLAUDE.md, entry for entry):
 - `tests/ref_sleep_test.py` runs `ref-sleep` as uid 0 in a bubblewrap user namespace with its `RS_*` paths in a
   scratch directory and stubs for dmesg, journalctl, rtcwake, `sleep-drain-safe` and cat (how the script reads
   sysfs: the stub answers for the kernel, so a written `deep` reads back `s2idle [deep]`, and logs each read with
-  what enable, mem_sleep and state held then). `check`: the five findings and what `go` would do, nothing
+  what enable, mem_sleep and state held then). `check`: the six findings and what `go` would do, nothing
   changed. `go`'s order from that log: 1 to enable before anything, deep after it, the save before any alarm,
   the alarm, the xART attribute read as the last thing before state holds mem, then the reading again and the
   second save, mem_sleep put back and the alarm switched off. Each precondition failing alone, for `check` and
-  `go` (seven ways for the first four, fourteen states of the SEP driver's directory), all five at once, the
+  `go` (nine ways for the first five, the module tree among them; fourteen states of the SEP driver's directory), all six at once, the
   mailbox line only in the journal, no root: nothing written. Each step of `go` failing (an enable or a deep that
   doesn't take, the save, rtcwake, the xART attribute changing after the alarm is armed, the write of mem, the
   proof gone or the save failing after the wake, mem_sleep not going back, a kernel log that can't be marked), no
@@ -172,15 +189,15 @@ used to sit in CLAUDE.md, entry for entry):
   doesn't take leaves mem_sleep unwritten; deep selected before the run is said, and stays.
   `--upstream` (`upstream_*()`), in a fake boot of the upstream kernel (no `apple_s2r`, the five masks on the
   command line, a file for the boot loader's mailbox node, the sleep driver's line in the log, RTCs by name):
-  `check`'s seven findings and the store's line; `go`'s order with deep the default (mem_sleep never written, the
+  `check`'s nine findings and the store's line; `go`'s order with deep the default (mem_sleep never written, the
   save, the alarm on the RTC found by name, the mark, the last look, mem; the lines since the mark, the resume
   count before and after, the second save, mem_sleep left as it is, the alarm switched off) and with deep only
   available (written, read back, and left selected). Each precondition failing alone, for `check`, `go` and
-  `go` with both options (twenty-five ways: each mask missing, none, after `--`, a look-alike; no node; no line,
+  `go` with both options (twenty-nine ways: the module tree gone or without `modules.dep`; no bound device or no driver; each mask missing, none, after `--`, a look-alike; no node; no line,
   the no-mailbox line, both lines, the reference's line; deep not offered; and, with the five words all there,
   systemd showing each target in turn as loaded, all five as loaded, one as not-found, or systemctl failing:
   Pullfrog on #138, the masks have to be in effect by systemd's own `LoadState=masked`, through a stub
-  `systemctl`), all seven at once, the targets masked without the words (the entry's own guard is still
+  `systemctl`), all nine at once, the targets masked without the words (the entry's own guard is still
   required), the log only in the journal, no root, bad arguments, the lock. The store in five states not shown read-only: `check` reports
   it open and names the option; `go` refuses without `--xart-writable-ok` in words that say what it stands for;
   with it, it says the store is writable, marks the log with that, and goes on; read-only at the start and not
@@ -192,7 +209,11 @@ used to sit in CLAUDE.md, entry for entry):
   there: `check` says no timed wake can be armed and why, `go` and `go --rtc rtc1` stop with nothing written
   and no rtcwake call, `--no-timed-wake` goes on; of two named as the PMU's the one that is a wake source is
   armed; `--rtc` naming one that isn't is refused. And for the reference mode's rtc1 (`wake_source()`): no
-  alarm, said with the reason, and the attempt made unarmed. The save, rtcwake, the mailbox node gone at the last look, the write of mem and the second
+  alarm, said with the reason, and the attempt made unarmed. The running kernel's own module tree, in both
+  modes (gone, or without `modules.dep`: NOT OK, nothing written). In `--upstream`, no device bound to
+  `apple_sep` (the device gone, or no driver directory) is a failed precondition that `--xart-writable-ok`
+  doesn't let pass, with or without the other option, and isn't reported as an open store; and a device gone by
+  the last look stops `go`. The save, rtcwake, the mailbox node gone at the last look, the write of mem and the second
   save failing. What the upstream driver's log lines look like is taken from the brief, not from a boot.
 - `tests/safe_boot_save_test.py` runs `sleep-drain-safe save` in a fake safe boot and `collect` in a fake next
   boot (a `mktemp -d` that names nothing among its cases: `collect` ends there with the tar kept).
