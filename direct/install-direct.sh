@@ -1,0 +1,119 @@
+#!/bin/bash
+# As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME]): the sleep-test helper and its polkit rule
+# installed from this directory; the experimental kernel NAME (s2rpr, the default, or s2rcf: sleep-test's header says
+# what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the second stage swapped for
+# the unmodified aura bundle, unless the live one already is that file. The kernel packages and the bundle are local
+# builds, outside the repo (below).
+#
+# Everything it prints also goes to a new file in /var/log/sleep-drain, which only root can write and anyone can read.
+# The first required step that fails ends it, with that step's status, and nothing after it is tried. The order is
+# the helper, the kernel, the loader, and the selection last (by the helper's own arm, which checks the loader and
+# selects under one lock), so that this run never selects the kernel on a loader that isn't the bundle. If the loader step fails with the stock loader shown in place, a test kernel's selection
+# from before is taken back; with a loader that is neither, nothing more is changed and it says not to restart.
+set -u
+umask 022
+trap '' PIPE
+[[ $(id -u) == 0 ]] || { echo "install-direct: run as root: pkexec bash $(readlink -f "$0")" >&2; exit 1; }
+PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+L=/home/corey/.local/share/sleep-drain
+NAME=${1:-s2rpr}
+case $NAME in
+s2rpr) PKG=$L/pr3534-20261130/linux-s2rpr-7.3.0-s2rpr.pkg.tar.zst ;;
+s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
+*) echo "install-direct: NAME is s2rpr or s2rcf" >&2; exit 2 ;;
+esac
+(($# <= 1)) || { echo "install-direct: one NAME at most" >&2; exit 2; }
+# One bundle for both: the t600x device trees of the two kernels are the same files (checked when s2rcf was built).
+BUNDLE=$L/pr3534-20261130/boot.bin.aura
+T=/usr/local/bin/test-kernel
+RL=/usr/local/bin/ref-loader
+LOGDIR=/var/log/sleep-drain
+
+install -d -o root -g root -m 755 "$LOGDIR" || exit 1
+# The directory has to be root's alone to write: a log opened in one somebody else can write could be a link of theirs.
+[[ ! -L $LOGDIR && $(stat -c '%u %A' "$LOGDIR") == "0 drwxr-xr-x" ]] ||
+  { echo "install-direct: $LOGDIR isn't a directory only root can write: nothing done" >&2; exit 1; }
+LOG=$(mktemp "$LOGDIR/install-direct-$(date +%Y%m%dT%H%M%S)-XXXXXX.log") || exit 1
+chmod 644 "$LOG" || exit 1
+
+step() { # step CMD...: the command shown, run, its status shown and returned
+  echo "\$ $*"
+  "$@"
+  local rc=$?
+  echo "rc=$rc"
+  return $rc
+}
+
+main() {
+  local f rc live want out
+  for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
+    [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
+  done
+  step install -d -o root -g root -m 755 /usr/local/lib/sleep-drain || return
+  step install -o root -g root -m 755 "$HERE/sleep-test" /usr/local/lib/sleep-drain/sleep-test || return
+  step install -o root -g root -m 644 "$HERE/49-sleep-drain-sleep-test.rules" \
+    /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules || return
+  ls -la /usr/local/lib/sleep-drain/sleep-test /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules
+  # The kernel: one of that name that is installed goes first (its entries are rewritten). The running kernel can't be
+  # removed: in a boot of NAME itself the kernel is left as it is, and the rest (the helper, the loader, the selection)
+  # is still done.
+  if [[ $(uname -r) == "7.3.0-$NAME" ]]; then
+    echo "this boot is $NAME itself: the kernel is left as installed"
+    [[ -f /usr/lib/modules/7.3.0-$NAME/modules.dep ]] || { echo "install-direct: its modules aren't there"; return 1; }
+  else
+    if [[ -e /var/lib/sleep-drain/test-kernels/$NAME ]]; then
+      step "$T" remove "$NAME" || return
+    fi
+    step "$T" install "$PKG" "$NAME" || return
+  fi
+  # The loader, before anything is selected: an interruption or a failure here leaves no selection of this run's on a
+  # loader that isn't the bundle. It is left alone only if the live file is the bundle by ref-loader's own status: that
+  # reads it from the device and fails if it can't. The hash here, through the page cache, only chooses which of the
+  # two to ask for.
+  want=$(sha256sum < "$BUNDLE" | cut -d' ' -f1)
+  live=$(sha256sum < /boot/m1n1/boot.bin | cut -d' ' -f1)
+  if [[ -n $want && $live == "$want" ]]; then
+    echo "\$ $RL status"
+    out=$("$RL" status 2>&1)
+    rc=$?
+    echo "$out"
+    echo "rc=$rc"
+    if ((rc == 0)) && [[ $(head -n 1 <<< "$out") != "m1n1/boot.bin: sha256 $want "* ]]; then
+      echo "install-direct: ref-loader's status doesn't name the bundle (sha256 $want) as the live file"
+      rc=1
+    fi
+    ((rc)) || echo "the live second stage already is the bundle (sha256 $want, read from the device): not written again"
+  else
+    step "$RL" install --recovery-checked "$BUNDLE"
+    rc=$?
+  fi
+  if ((rc)); then
+    # The bundle isn't shown in place, and this run has selected nothing. A selection from before may be pending: with
+    # the stock loader shown in place, a test kernel's is taken back (test-kernel unselect leaves any other kind). If
+    # the stock can't be shown either, the live loader is something else or unread: nothing more is changed, and
+    # ref-loader's words above say what to do before any restart.
+    if "$RL" verify-recipe > /dev/null 2>&1; then
+      step "$T" unselect || echo "install-direct: a selection for the next boot could NOT be taken back"
+    else
+      echo "install-direct: the live loader is shown neither as the bundle nor as the stock. Selected for the next boot now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). DO NOT RESTART before ref-loader status and what it says above are dealt with"
+    fi
+    return "$rc"
+  fi
+  # Before it is selected: everything of the kernel still in place, the protection of its modules from the boot-time
+  # clean-up as the manager would run it included (test-kernel check; exit 0 only if so). In a boot of NAME itself no
+  # install above has looked at that.
+  step "$T" check "$NAME" || return
+  # The selection, last, by the helper just installed: its arm holds test-kernel's lock while it checks that the live
+  # second stage is the bundle ref-loader installed and selects the entry, and its restore holds the same lock while
+  # it puts the stock loader back. So a restore can't come between the check and the selection.
+  step /usr/local/lib/sleep-drain/sleep-test arm "$NAME" || return
+  "$T" list
+  ls /usr/lib/modules/
+  echo "install-direct: done. The next boot is the experimental kernel $NAME through the aura bundle."
+}
+
+main 2>&1 | tee "$LOG"
+rc=${PIPESTATUS[0]}
+echo "install-direct: exit status $rc; the transcript is $LOG"
+exit "$rc"

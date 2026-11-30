@@ -12,11 +12,16 @@ BEGIN and END lines. What this shows is what the script writes, selects and remo
 
     python3 -I -B tests/test_kernel_test.py
 """
+import fcntl
+import glob
 import hashlib
 import os
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOL = os.path.realpath(os.path.join(HERE, "..", "test-kernel"))
@@ -52,6 +57,105 @@ def stub(t, name, body):
     write(os.path.join(t, "bin", name), "#!/bin/bash\n" + body, 0o755)
 
 
+# The words systemd makes of a command line of a unit file: split at spaces, a single-quoted stretch one word's part, \'
+# inside it a quote. Enough for the two commands here. As source, since the systemctl fixture, a program of its own, has
+# the same function; the test holds it against the live unit where there is one.
+EXEC_WORDS_SRC = r'''
+def exec_words(line):
+    out, cur, q, i = [], None, False, 0
+    while i < len(line):
+        ch = line[i]
+        if q:
+            if ch == "\\" and line[i + 1:i + 2] == "'":
+                cur += "'"
+                i += 1
+            elif ch == "'":
+                q = False
+            else:
+                cur += ch
+        elif ch == "'":
+            q, cur = True, cur or ""
+        elif ch == " ":
+            if cur is not None:
+                out.append(cur)
+            cur = None
+        else:
+            cur = (cur or "") + ch
+        i += 1
+    return out + ([cur] if cur is not None else [])
+'''
+exec(EXEC_WORDS_SRC)
+
+SYSTEMCTL_STUB = r'''#!/usr/bin/python3 -I
+import glob, os, shutil, subprocess, sys
+T = "@T@"
+args = sys.argv[1:]
+with open(T + "/calls/log", "a") as f:
+    f.write("systemctl " + " ".join(args) + "\n")
+if os.path.exists(T + "/calls/systemctl-broken"):
+    sys.exit(1)
+UNIT, DROP, LOADED = T + "/unit", T + "/dropins", T + "/calls/loaded"
+
+
+def read(p):
+    with open(p) as f:
+        return f.read()
+
+
+def files(unit, confs):
+    out = [("unit", read(unit))] if os.path.isfile(unit) else []
+    return out + [(os.path.basename(c), read(c)) for c in sorted(glob.glob(confs + "/*.conf")) if os.path.isfile(c)]
+
+
+def disk():
+    return files(UNIT, DROP)
+
+
+def loaded():
+    return files(LOADED + "/unit", LOADED) if os.path.isdir(LOADED) else files(UNIT, T + "/nowhere")
+
+''' + EXEC_WORDS_SRC + r'''
+
+if args[:1] == ["cat"]:
+    if not os.path.isfile(UNIT):
+        sys.exit(1)
+    for i, (name, text) in enumerate(disk()):
+        print(("" if i == 0 else "\n") + "# " + ("/usr/lib/systemd/system/linux-modules-cleanup.service" if i == 0 else "/etc/systemd/system/linux-modules-cleanup.service.d/" + name))
+        print(text, end="")
+elif args[:1] == ["daemon-reload"]:
+    if os.path.exists(T + "/calls/reload-fails"):
+        sys.exit(1)
+    if not os.path.exists(T + "/calls/reload-nothing"):
+        shutil.rmtree(LOADED, ignore_errors=True)
+        os.makedirs(LOADED)
+        for name, text in disk():
+            with open(LOADED + "/" + name, "w") as f:
+                f.write(text)
+elif args[:3] == ["show", "-p", "LoadState"]:
+    print("masked" if os.path.exists(T + "/calls/masked") and loaded() else "loaded" if loaded() else "not-found")
+elif args[:3] == ["show", "-p", "UnitFileState"]:
+    print(read(T + "/calls/masked").strip() if os.path.exists(T + "/calls/masked") else "enabled" if loaded() else "")
+elif args[:3] == ["show", "-p", "NeedDaemonReload"]:
+    print("yes" if disk() != loaded() else "no")
+elif args[:3] == ["show", "-p", "ExecStart"] and os.path.exists(T + "/calls/masked"):
+    print()
+elif args[:3] == ["show", "-p", "ExecStart"]:
+    cmds = []
+    for _, text in loaded():
+        for l in text.splitlines():
+            if l.startswith("ExecStart="):
+                cmds = cmds + [l[10:]] if l[10:] else []
+    rel = subprocess.run(["uname", "-r"], capture_output=True, text=True).stdout.strip()
+    for c in cmds:
+        w = exec_words(c)
+        print("{ path=%s ; argv[]=%s ; ignore_errors=no ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }" % (w[0], " ".join(w).replace("%v", rel)))
+    if not cmds:
+        print()
+else:
+    sys.exit(1)
+'''
+
+
 def regular_section(regular):
     return ("### BEGIN /etc/grub.d/10_linux ###\nmenuentry 'Omarchy' --id regular {\n"
             f"    linux /vmlinuz-linux-aurora {regular}\n    initrd /initramfs-linux-aurora.img\n}}\n### END /etc/grub.d/10_linux ###\n")
@@ -82,7 +186,20 @@ def setup(t, regular=REG, hook=True, avail=200, initramfs_mib=40):
         assert src.count(old) == 1, old
         src = src.replace(old, new)
     write(os.path.join(t, "sleep-drain-safe"), src, 0o755)
-    stub(t, "depmod", f'echo "depmod $*" >> {t}/calls/log\n')
+    # depmod leaves modules.dep in the tree, as the real one does; calls/depmod-nothing makes it leave none.
+    stub(t, "depmod", f'echo "depmod $*" >> {t}/calls/log\n[[ -e {t}/calls/depmod-nothing ]] || echo "kernel/foo.ko:" > {t}/modules/$1/modules.dep\n')
+    # systemctl, for linux-modules-cleanup.service, with its backing files and the manager's state kept apart (Pullfrog on
+    # #141). The backing files are the scratch file unit (there if kernel-modules-hook is installed) and dropins/*.conf.
+    # The manager's state is what it read at the last daemon-reload (calls/loaded), or the unit alone, as at a boot
+    # before any drop-in was written. "cat" lists the backing files as they are on disk. "show -p ExecStart --value"
+    # prints the commands the manager would run, one a line in systemd's own form, worked out as systemd does from
+    # what it loaded: the unit's ExecStart lines and then each drop-in's in the order of their names, an empty
+    # ExecStart= emptying the list. "show -p NeedDaemonReload" says whether the files changed since. "show -p LoadState"
+    # says loaded or not-found. A mask (calls/masked, holding what UnitFileState then reads: "masked" for one made for
+    # good, "masked-runtime" for one that lasts this boot, as this Mac's systemd has them): LoadState says masked for
+    # either, and no command is shown. daemon-reload reads the files (calls/reload-fails: it fails; calls/reload-nothing: it
+    # returns 0 and reads nothing). calls/systemctl-broken: every call fails.
+    write(os.path.join(t, "bin/systemctl"), SYSTEMCTL_STUB.replace("@T@", t), 0o755)
     # mkinitcpio: the image says what it was built with; calls/mk-fail-safe fails the build that has -A, and
     # calls/mk-edit is a command run during that build (the regular line changing under it).
     stub(t, "mkinitcpio", f'''echo "mkinitcpio $*" >> {t}/calls/log
@@ -116,7 +233,9 @@ exit 0
     stub(t, "df", f'echo Avail; echo "$(cat {t}/calls/avail)M"\n')
     stub(t, "pacman", "exit 1\n")
     # mktemp: calls/fail-mktemp says how it fails: by its exit, with no name, or with the name of nothing.
-    stub(t, "mktemp", f'''case $(cat {t}/calls/fail-mktemp 2> /dev/null) in
+    # (calls/hold-mktemp: it waits until calls/release is there: an install held between its checks and its first write.)
+    stub(t, "mktemp", f'''if [[ -e {t}/calls/hold-mktemp ]]; then touch {t}/calls/holding; while [[ ! -e {t}/calls/release ]]; do /usr/bin/sleep 0.05; done; fi
+case $(cat {t}/calls/fail-mktemp 2> /dev/null) in
   fail) exit 1 ;;
   empty) exit 0 ;;
   nodir) echo {t}/nothere/tmp.x; exit 0 ;;
@@ -142,13 +261,21 @@ while (($#)); do [[ $1 == -o ]] && out=$2; shift; done
     write(os.path.join(t, "boot/grub/grub.cfg"), regular_section(regular))
 
 
-def run(t, *args, root=True, safe=None):
+def run(t, *args, root=True, safe=None, start=False):
     env = {"PATH": os.path.join(t, "bin") + ":/usr/bin", "TK_BOOT": f"{t}/boot", "TK_STATE": f"{t}/state", "TK_GRUB_D": f"{t}/etc/grub.d",
-           "TK_MODULES": f"{t}/modules", "TK_INITCPIO": f"{t}/etc/initcpio", "TK_SAFE": safe or f"{t}/sleep-drain-safe"}
+           "TK_MODULES": f"{t}/modules", "TK_INITCPIO": f"{t}/etc/initcpio", "TK_SAFE": safe or f"{t}/sleep-drain-safe",
+           "TK_SYSTEMCTL": f"{t}/bin/systemctl", "TK_DROPIN_DIR": f"{t}/dropins", "TK_LOCK": f"{t}/lock"}
     cmd = [TOOL, *args]
     if root:
         cmd = ["bwrap", "--unshare-user", "--uid", "0", "--gid", "0", "--dev-bind", "/", "/"] + cmd
+    if start:
+        return subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
     return subprocess.run(cmd, capture_output=True, text=True, env=env)
+
+
+def kernels(out):
+    """list's lines about kernels: all but its last, which is about the boot-time clean-up of module trees."""
+    return "".join(l for l in out.splitlines(True) if not l.startswith("linux-modules-cleanup.service"))
 
 
 def install(t, *flags, **kw):
@@ -191,7 +318,7 @@ def written(t):
     """Everything the tool could have written: every directory, file and link under the boot partition, grub.d, the
     modules and the state directory, a file with a hash of its contents. A refused install must leave this as it was."""
     out = {}
-    for sub in ("boot", "etc", "modules", "state"):
+    for sub in ("boot", "etc", "modules", "state", "dropins"):
         for d, dirs, files in os.walk(os.path.join(t, sub)):
             out[os.path.relpath(d, t) + "/"] = "a directory"
             for f in files + [x for x in dirs if os.path.islink(os.path.join(d, x))]:
@@ -238,7 +365,7 @@ def both_entries():
               and state(t) == f"{REL}\nentries=plain,safe\n" and nxt(t) is None,
               "the modules without pkgbase and dtbs, as before; the state file has the release and entries=plain,safe; nothing selected", str(state(t)))
         p = run(t, "list")
-        check(p.returncode == 0 and p.stdout == f"s2r\t{REL}\tin grub.cfg; safe entry: in grub.cfg\n", "list: both entries in grub.cfg", p.stdout + p.stderr)
+        check(p.returncode == 0 and kernels(p.stdout) == f"s2r\t{REL}\tin grub.cfg; safe entry: in grub.cfg\n", "list: both entries in grub.cfg", p.stdout + p.stderr)
         p = run(t, "boot", "s2r")
         check(p.returncode == 0 and nxt(t) == PLAIN and "the next restart boots s2r once" in p.stdout and "safe boot" not in p.stdout,
               "boot s2r: the plain entry is selected and read back", p.stdout + p.stderr)
@@ -250,7 +377,7 @@ def both_entries():
                   f"{' '.join(args)}: the safe entry is selected and read back; the message says the store being read-only is the driver's to say",
                   p.stdout + p.stderr)
         p = run(t, "list")
-        check(p.stdout == f"s2r\t{REL}\tin grub.cfg; safe entry: in grub.cfg, boots next (the safe entry)\n", "list after it: the safe entry boots next", p.stdout + p.stderr)
+        check(kernels(p.stdout) == f"s2r\t{REL}\tin grub.cfg; safe entry: in grub.cfg, boots next (the safe entry)\n", "list after it: the safe entry boots next", p.stdout + p.stderr)
         # The selection's read-back, as sleep-drain-safe boot makes it.
         for body, why, left in (("exit 1\n", "grub-reboot failed; nothing new selected", SAFE), ("exit 0\n", f"the next entry isn't {PLAIN}: next_entry={SAFE}", SAFE)):
             stub(t, "grub-reboot", body)
@@ -412,7 +539,7 @@ def plain_only():
                           f"install with {what}: the plain entry only, as before, and it says why there is no safe one",
                           p.stdout + p.stderr + cfg + str(images(t)))
                     p = run(t, "list")
-                    check(p.stdout == f"s2r\t{REL}\tin grub.cfg; no safe entry\n", "    list: no safe entry", p.stdout + p.stderr)
+                    check(kernels(p.stdout) == f"s2r\t{REL}\tin grub.cfg; no safe entry\n", "    list: no safe entry", p.stdout + p.stderr)
                     p = run(t, "boot", "s2r", "--safe-sepro", safe=safe)
                     check(p.returncode != 0 and "s2r has no safe entry" in p.stderr and nxt(t) is None, "    boot s2r --safe-sepro: refused, nothing selected", p.stdout + p.stderr)
                     p = run(t, "boot", "s2r")
@@ -431,7 +558,7 @@ def plain_only():
         install(t)
         write(os.path.join(t, "state/s2r"), REL + "\n")
         p, q, r = run(t, "list"), run(t, "boot", "s2r", "--safe-sepro"), run(t, "boot", "s2r")
-        check(p.stdout == f"s2r\t{REL}\tin grub.cfg; no safe entry\n" and q.returncode != 0 and "has no safe entry" in q.stderr and r.returncode == 0 and nxt(t) == PLAIN,
+        check(kernels(p.stdout) == f"s2r\t{REL}\tin grub.cfg; no safe entry\n" and q.returncode != 0 and "has no safe entry" in q.stderr and r.returncode == 0 and nxt(t) == PLAIN,
               "a state file from before the safe entry (the release alone): a plain kernel to list and boot, with no safe entry", p.stdout + q.stderr + r.stderr)
         p = run(t, "remove", "s2r")
         check(p.returncode == 0 and state(t) is None and not os.path.exists(os.path.join(t, "modules", REL)), "    and remove takes it away by that release", p.stdout + p.stderr)
@@ -453,7 +580,7 @@ def safe_only():
               and images(t) == ["initramfs-safe.img", "mkinitcpio-safe.log", "vmlinuz"] and state(t) == f"{REL}\nentries=safe\n",
               "    one image built, the safe one; no plain initramfs on the boot partition; the state file says entries=safe", str(calls(t, "mkinitcpio")) + str(images(t)))
         p = run(t, "list")
-        check(p.stdout == f"s2r\t{REL}\tsafe entry only (--safe-only): in grub.cfg\n", "    list says so", p.stdout + p.stderr)
+        check(kernels(p.stdout) == f"s2r\t{REL}\tsafe entry only (--safe-only): in grub.cfg\n", "    list says so", p.stdout + p.stderr)
         p = run(t, "boot", "s2r")
         check(p.returncode != 0 and "s2r has only the safe entry (installed with --safe-only): test-kernel boot s2r --safe-sepro" in p.stderr and nxt(t) is None
               and "the next restart" not in p.stdout,
@@ -649,7 +776,7 @@ def masked():
               "    one image, the safe one; the state file says entries=safe-masked; install says the entry asks nothing of the enclave's driver, and how to boot it",
               p.stdout + str(images(t)) + str(state(t)))
         p = run(t, "list")
-        check(p.stdout == f"s2r\t{REL}\tsafe entry only, systemd's sleep targets masked (--safe-masked-only): in grub.cfg\n", "    list says which kind it has", p.stdout + p.stderr)
+        check(kernels(p.stdout) == f"s2r\t{REL}\tsafe entry only, systemd's sleep targets masked (--safe-masked-only): in grub.cfg\n", "    list says which kind it has", p.stdout + p.stderr)
         p = run(t, "boot", "s2r")
         check(p.returncode != 0 and "s2r has only the safe entry (installed with --safe-masked-only): test-kernel boot s2r --safe-masked" in p.stderr and nxt(t) is None,
               "    boot s2r: refused, it has only the safe entry, and the option that boots it is named", p.stdout + p.stderr)
@@ -774,6 +901,480 @@ def masked():
     check(words == [f'MASK_WORDS="{MASKS}"'] * len(words), "test-kernel and sleep-drain-safe have the same five mask words", str(words))
 
 
+UNIT = r"""[Unit]
+Description=Clean up modules from old kernels
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -exc 'for i in /usr/lib/modules/[0-9]*; do if [[ $${i##*/} = \'%v\' ]] || pacman -Qo "$${i}"; then continue; fi; rsync -AHXal "$${i}" /usr/lib/modules/.old/; rm -rf "$${i}"; done'
+
+[Install]
+WantedBy=basic.target
+"""
+# The drop-in as it was put in place by hand on the Mac, where it was seen to work, with this tool's own two comment lines.
+DROPIN_EXEC = (r"""ExecStart=/bin/bash -exc 'for i in /usr/lib/modules/[0-9]*; do if [[ $${i##*/} = \'%v\' ]] || pacman -Qo "$${i}" """
+               r"""|| grep -q -x -F -- "$${i##*/}" /var/lib/sleep-drain/test-kernels/* 2>/dev/null; then continue; fi; rsync -AHXal "$${i}" /usr/lib/modules/.old/; rm -rf "$${i}"; done'"""
+               "\n")
+DROPIN_TEXT = ("# Written by sleep-drain's test-kernel: the boot-time clean-up leaves the module trees of installed test kernels alone\n"
+               "# (their releases are the first lines of the files in /var/lib/sleep-drain/test-kernels). It goes with the last of them.\n"
+               "[Service]\nExecStart=\n" + DROPIN_EXEC)
+BY_HAND = "# Written for sleep-drain's test-kernel (2026-11-30): leave the module trees of installed test kernels alone.\n[Service]\nExecStart=\n" + DROPIN_EXEC
+DROPIN = "dropins/sleep-drain-test-kernels.conf"
+IN_PLACE = "linux-modules-cleanup.service is on this system, and what systemd would run for it leaves test kernels' module trees alone: the drop-in's command and no other"
+NOT_IN_PLACE = "linux-modules-cleanup.service is on this system, and what systemd would run for it does NOT leave test kernels' module trees alone: "
+NO_UNIT = "linux-modules-cleanup.service isn't on this system: nothing moves module trees away at boot"
+STOCK_EXEC = UNIT.splitlines()[5] + "\n"
+# Later drop-ins, by name, of somebody else's: one that puts the package's command back, one that adds a second command.
+RESET = "[Service]\nExecStart=\n" + STOCK_EXEC
+SECOND = "[Service]\n" + STOCK_EXEC
+
+
+def dropin(t):
+    p = os.path.join(t, DROPIN)
+    return open(p).read() if os.path.isfile(p) else None
+
+
+def reloads(t):
+    p = os.path.join(t, "calls/log")
+    return sum(l == "systemctl daemon-reload" for l in (open(p).read().splitlines() if os.path.exists(p) else []))
+
+
+def manager_reads(t):
+    """The manager reads the unit's files as they are now, as at a boot or a daemon-reload made by somebody else: not a call of the tool's."""
+    d = os.path.join(t, "calls/loaded")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d)
+    shutil.copy(os.path.join(t, "unit"), os.path.join(d, "unit"))
+    for f in glob.glob(os.path.join(t, "dropins/*.conf")):
+        shutil.copy(f, d)
+
+
+def manager_has(t):
+    d = os.path.join(t, "calls/loaded")
+    return sorted(f for f in os.listdir(d) if f.endswith(".conf")) if os.path.isdir(d) else []
+
+
+def second_pkg(t, rel="8.8.8-test"):
+    """A second package, of another release, for a second test kernel."""
+    tree = os.path.join(t, "pkg2/usr/lib/modules", rel)
+    write(os.path.join(tree, "kernel/foo.ko"), "a module\n")
+    with open(os.path.join(tree, "vmlinuz"), "wb") as f:
+        f.write(b"another kernel\n")
+    subprocess.run(["tar", "--zstd", "--owner=0", "--group=0", "-cf", os.path.join(t, "k2.pkg.tar.zst"), "-C", os.path.join(t, "pkg2"), "usr"], check=True)
+    return os.path.join(t, "k2.pkg.tar.zst")
+
+
+def module_trees():
+    """The module tree has to outlast the regular boots between the install and the test boot. On the Mac it didn't:
+    kernel-modules-hook's linux-modules-cleanup.service moved every test kernel's tree away at each boot, and four runs
+    were made with a kernel that had none of its modules, while list, boot and the trial's check all passed."""
+    # No such unit on the system: nothing is written, nothing reloaded, and it is said.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        p = install(t)
+        check(p.returncode == 0 and dropin(t) is None and not os.path.exists(os.path.join(t, "dropins")) and reloads(t) == 0 and "boot-time clean-up" not in p.stdout,
+              "install on a system without linux-modules-cleanup.service: no drop-in written, systemd not reloaded", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1] == NO_UNIT and kernels(p.stdout) == f"s2r\t{REL}\tin grub.cfg; safe entry: in grub.cfg\n", "    list says the unit isn't on this system", p.stdout)
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "ok      " + NO_UNIT in p.stdout and "everything of s2r is in place" in p.stdout and "NOT OK" not in p.stdout
+              and f"ok      its module tree is there: {t}/modules/{REL}/modules.dep" in p.stdout and "the entry aurora-test-s2r is in grub.cfg" in p.stdout
+              and "the entry aurora-test-s2r-safe is in grub.cfg" in p.stdout and "initramfs-safe.img is there" in p.stdout and "it isn't selected for the next restart" in p.stdout,
+              "    check s2r: every finding ok, exit 0", p.stdout + p.stderr)
+    # The unit is there: every mode of install puts the drop-in in place, reloads, and says so before it says installed.
+    for mode in ((), ("--safe-only",), ("--safe-masked-only",)):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            write(os.path.join(t, "unit"), UNIT)
+            p = install(t, *mode)
+            log = open(os.path.join(t, "calls/log")).read().splitlines()
+            shows = [i for i, l in enumerate(log) if l.startswith("systemctl show -p ExecStart")]
+            check(p.returncode == 0 and dropin(t) == DROPIN_TEXT and reloads(t) == 1 and log.index("systemctl daemon-reload") < log.index(f"depmod {REL}")
+                  and shows and shows[-1] > log.index("systemctl daemon-reload") and shows[-1] < log.index(f"depmod {REL}")
+                  and "the boot-time clean-up (linux-modules-cleanup.service) leaves this kernel's module tree alone" in p.stdout and "sleep-drain-test-kernels.conf written" in p.stdout
+                  and "its command is the one systemd would run" in p.stdout
+                  and stat.S_IMODE(os.stat(os.path.join(t, DROPIN)).st_mode) == 0o644 and os.listdir(os.path.join(t, "dropins")) == ["sleep-drain-test-kernels.conf"],
+                  f"install {' '.join(mode)} with linux-modules-cleanup.service on the system: the drop-in is written with exactly the text that worked by hand (and two comment"
+                  " lines), systemd is reloaded once and then asked what it would run, before anything of the kernel is unpacked, and install says so",
+                  p.stdout + p.stderr + str(dropin(t)))
+            p = run(t, "list")
+            check(p.stdout.splitlines()[-1].startswith(IN_PLACE) and "sleep-drain-test-kernels.conf is there)" in p.stdout and "MODULES MISSING" not in p.stdout,
+                  "    list: what systemd would run leaves the trees alone", p.stdout)
+            p = run(t, "check", "s2r")
+            check(p.returncode == 0 and "ok      " + IN_PLACE in p.stdout and "everything of s2r is in place" in p.stdout, "    check s2r: ok", p.stdout + p.stderr)
+            p = run(t, "remove", "s2r")
+            check(p.returncode == 0 and dropin(t) is None and not os.path.exists(os.path.join(t, "dropins")) and reloads(t) == 2
+                  and "no test kernel is left: removed" in p.stdout and manager_has(t) == [],
+                  "    remove, the last test kernel: the drop-in and its directory are gone, and systemd reloaded", p.stdout + p.stderr)
+    # Two kernels: the drop-in is written once, stays while one is left, and goes with the last.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0
+        ino = os.stat(os.path.join(t, DROPIN)).st_ino
+        p = run(t, "install", second_pkg(t), "other")
+        check(p.returncode == 0 and "sleep-drain-test-kernels.conf was there already" in p.stdout and os.stat(os.path.join(t, DROPIN)).st_ino == ino and dropin(t) == DROPIN_TEXT,
+              "a second test kernel: the drop-in was there already, and isn't written again", p.stdout + p.stderr)
+        p = run(t, "remove", "s2r")
+        check(p.returncode == 0 and dropin(t) == DROPIN_TEXT and "no test kernel is left" not in p.stdout, "    remove one of the two: the drop-in stays", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1].startswith(IN_PLACE) and kernels(p.stdout).startswith("other\t8.8.8-test\t"), "    list: the other one, and the trees left alone", p.stdout)
+        p = run(t, "remove", "other")
+        check(p.returncode == 0 and dropin(t) is None and "no test kernel is left: removed" in p.stdout, "    remove the last: the drop-in goes", p.stdout + p.stderr)
+    # A file of that name with another text and the same command, loaded: the one put there by hand on the Mac. What the
+    # manager would run is right, and that is said, with the file's text said beside it. install makes the text the tool's;
+    # remove takes away only a text that is.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        write(os.path.join(t, DROPIN), BY_HAND)
+        manager_reads(t)
+        p = install(t)
+        check(p.returncode == 0 and dropin(t) == DROPIN_TEXT and "had another text and has this tool's now" in p.stdout,
+              "install with the drop-in put there by hand (another comment line), and loaded: it gets this tool's text, and install says it had another", p.stdout + p.stderr)
+        write(os.path.join(t, DROPIN), BY_HAND)
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "NOT OK  " + NOT_IN_PLACE + "the unit's files changed on disk since systemd read them (NeedDaemonReload reads yes)" in p.stdout
+              and "has another text than this tool's" in p.stdout,
+              "    the file changed again and systemd not told: check says what the manager shows isn't what the next boot loads: NOT OK", p.stdout + p.stderr)
+        manager_reads(t)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1].startswith(IN_PLACE) and "has another text than this tool's)" in p.stdout,
+              "    once systemd has read it: the command is the drop-in's, so the trees are left alone, and list says the file's text isn't the tool's", p.stdout)
+        p = run(t, "remove", "s2r")
+        check(p.returncode == 0 and dropin(t) == BY_HAND and "is left where it is: its text isn't this tool's" in p.stdout,
+              "    remove with a text there that isn't this tool's: left where it is, and said", p.stdout + p.stderr)
+    # The reviewer's case: every file is there to list, and a drop-in that sorts later decides what runs.
+    for what, name, text, why in (("puts the package's command back", "zz-theirs.conf", RESET, "systemd would run the package's own command, which moves them away"),
+                                  ("adds a second command, the package's", "zz-theirs.conf", SECOND, "systemd would run 2 commands for it, not the drop-in's alone"),
+                                  ("puts another command in", "zz-theirs.conf", "[Service]\nExecStart=\nExecStart=/bin/true\n", "systemd would run another command than the drop-in's: /bin/true")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            write(os.path.join(t, "unit"), UNIT)
+            assert install(t).returncode == 0
+            write(os.path.join(t, "dropins", name), text)
+            manager_reads(t)
+            cat = subprocess.run([os.path.join(t, "bin/systemctl"), "cat", "linux-modules-cleanup.service"], capture_output=True, text=True).stdout
+            p = run(t, "check", "s2r")
+            check(DROPIN_EXEC.strip() in cat.splitlines() and p.returncode != 0 and "NOT OK  " + NOT_IN_PLACE + why in p.stdout and "sleep-drain-test-kernels.conf is there)" in p.stdout,
+                  f"check with a later drop-in that {what}: the tool's drop-in is still on disk and still listed by systemctl cat, and check says what systemd would run: NOT OK",
+                  p.stdout + p.stderr)
+            p = run(t, "list")
+            check(p.stdout.splitlines()[-1].startswith(NOT_IN_PLACE + why), "    list says the same", p.stdout)
+            p = run(t, "boot", "s2r")
+            check(p.returncode == 0 and nxt(t) == PLAIN and "WARNING: " + NOT_IN_PLACE + why in p.stderr, "    boot s2r: selected, with that as a warning", p.stdout + p.stderr)
+            before = written(t)
+            p = run(t, "install", second_pkg(t), "other")
+            check(p.returncode != 0 and ("after the reload, what systemd would run" in p.stderr or "isn't a command this tool knows" in p.stderr) and "Nothing installed" in p.stderr
+                  and written(t) == before and not os.path.exists(os.path.join(t, "state/other")) and "installed other" not in p.stdout,
+                  f"    install of another kernel with that later drop-in there: it fails, nothing installed; the tool's drop-in, there before, stays", p.stdout + p.stderr)
+    # The same later drop-in there before the first install: the install's own drop-in is taken back.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        write(os.path.join(t, "dropins/zz-theirs.conf"), RESET)
+        manager_reads(t)
+        before = written(t)
+        for mode in ((), ("--safe-only",), ("--safe-masked-only",)):
+            p = install(t, *mode)
+            check(p.returncode != 0 and "after the reload, what systemd would run for linux-modules-cleanup.service is not" in p.stderr
+                  and "systemd would run the package's own command" in p.stderr and written(t) == before and state(t) is None and calls(t, "depmod") == [],
+                  f"install {' '.join(mode)} with a later drop-in that puts the package's command back: the files would all be there, and it fails on what systemd would run;"
+                  " its own drop-in is taken back", p.stdout + p.stderr + str(sorted(set(written(t).items()) ^ set(before.items()))))
+    # The file ours and the manager not having read it.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0
+        shutil.rmtree(os.path.join(t, "calls/loaded"))
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "NOT OK  " + NOT_IN_PLACE + "systemd would run the package's own command" in p.stdout,
+              "check when the drop-in is on disk and the manager goes by the unit alone: NOT OK", p.stdout + p.stderr)
+        p = run(t, "install", second_pkg(t), "other")
+        check(p.returncode == 0 and reloads(t) == 2 and manager_has(t) == ["sleep-drain-test-kernels.conf"],
+              "    the next install reloads systemd though the file was there, and asks again what it would run", p.stdout + p.stderr)
+    # A mask (Pullfrog on #141). LoadState reads masked for one made for good and for one that lasts this boot only;
+    # only the first means the clean-up can't run at the next boot. While it is masked the manager shows no command.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        write(os.path.join(t, "calls/masked"), "masked\n")
+        p = install(t)
+        check(p.returncode == 0 and dropin(t) is None and reloads(t) == 0 and "is masked for good (UnitFileState reads masked) and can't run; no drop-in is written" in p.stdout,
+              "install with the unit masked for good: installed, no drop-in written, and it says why none is needed", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1] == "linux-modules-cleanup.service isn't on this system to run (it is masked for good: UnitFileState reads masked): nothing moves module trees away at boot",
+              "    list says it is masked for good", p.stdout)
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "ok      linux-modules-cleanup.service isn't on this system to run (it is masked for good" in p.stdout, "    check s2r: ok", p.stdout + p.stderr)
+        # The same kernel, and the mask one that lasts this boot only: nothing guards the tree at the next.
+        write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+        RUNTIME = "linux-modules-cleanup.service is on this system and masked for this boot only (UnitFileState reads masked-runtime): the mask is gone at the next boot"
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "NOT OK  " + RUNTIME in p.stdout and "NOT known to be safe from it" in p.stdout and "1 of these don't hold" in p.stdout
+              and "everything of s2r is in place" not in p.stdout,
+              "check with the unit masked for this boot only: NOT OK, exit non-zero; a mask that is gone at the next boot is not protection", p.stdout + p.stderr)
+        p = run(t, "list")
+        check(p.stdout.splitlines()[-1].startswith(RUNTIME), "    list says which kind of mask it is", p.stdout)
+        p = run(t, "boot", "s2r")
+        check(p.returncode == 0 and nxt(t) == PLAIN and "WARNING: " + RUNTIME in p.stderr, "    boot s2r: selected, with that as a warning", p.stdout + p.stderr)
+        before = written(t)
+        p = run(t, "install", second_pkg(t), "other")
+        check(p.returncode != 0 and "masked for this boot only (UnitFileState reads masked-runtime)" in p.stderr and "systemctl unmask --runtime linux-modules-cleanup.service" in p.stderr
+              and "Nothing installed" in p.stderr and written(t) == before and not os.path.exists(os.path.join(t, "state/other")),
+              "    install of another kernel: it fails, saying what the mask is and how to go on; nothing installed, no drop-in written on a guess", p.stdout + p.stderr)
+        # A mask systemd doesn't name as either kind: not known.
+        for odd in ("bad", "", "disabled"):
+            write(os.path.join(t, "calls/masked"), odd + "\n")
+            p = run(t, "check", "s2r")
+            q = run(t, "install", second_pkg(t), "other")
+            check(p.returncode != 0 and "NOT OK  systemd couldn't be asked about linux-modules-cleanup.service" in p.stdout and q.returncode != 0 and "Nothing installed" in q.stderr
+                  and written(t) == before,
+                  f"check and install with LoadState masked and UnitFileState reading {odd!r}: not known, NOT OK, nothing installed", p.stdout + q.stderr)
+    # A runtime mask with the tool's drop-in already in place and loaded: still not shown, so still NOT OK.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0 and run(t, "check", "s2r").returncode == 0
+        write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "masked for this boot only" in p.stdout and "sleep-drain-test-kernels.conf is there)" in p.stdout,
+              "check with the drop-in in place and the unit then masked for this boot: what it would run at the next can't be read, so NOT OK, with the file said to be there",
+              p.stdout + p.stderr)
+        os.remove(os.path.join(t, "calls/masked"))
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "ok      " + IN_PLACE in p.stdout, "    the mask off again: ok", p.stdout + p.stderr)
+    for mode in ((), ("--safe-only",), ("--safe-masked-only",)):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            write(os.path.join(t, "unit"), UNIT)
+            write(os.path.join(t, "calls/masked"), "masked-runtime\n")
+            before = written(t)
+            p = install(t, *mode)
+            check(p.returncode != 0 and "masked for this boot only" in p.stderr and "Nothing installed" in p.stderr and written(t) == before and dropin(t) is None
+                  and calls(t, "depmod") == [] and "installed" not in p.stdout,
+                  f"install {' '.join(mode)} with the unit masked for this boot only: it fails before anything is unpacked; nothing installed", p.stdout + p.stderr)
+    # What this systemd prints for the two kinds of mask, where it has a unit of each kind (read only).
+    r = subprocess.run(["systemctl", "list-unit-files", "--state=masked,masked-runtime", "--no-legend"], capture_output=True, text=True)
+    kinds = {}
+    for l in r.stdout.splitlines():
+        w = l.split()
+        if len(w) >= 2 and w[1] in ("masked", "masked-runtime") and w[1] not in kinds:
+            kinds[w[1]] = w[0]
+    for kind, unit in sorted(kinds.items()):
+        got = [subprocess.run(["systemctl", "show", "-p", prop, "--value", unit], capture_output=True, text=True).stdout.strip() for prop in ("LoadState", "UnitFileState", "ExecStart")]
+        check(got == ["masked", kind, ""], f"a unit this system has {kind} ({unit}): LoadState masked, UnitFileState {kind}, no command shown, as the fixture has it", str(got))
+    if len(kinds) < 2:
+        print(f"skip this system has no unit of {'either kind of mask' if not kinds else 'the other kind of mask'}: the fixture's form of it is not held against a live one in this run")
+    # systemd not answering is not a system without the unit.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0
+        write(os.path.join(t, "calls/systemctl-broken"), "")
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "NOT OK  systemd couldn't be asked about linux-modules-cleanup.service" in p.stdout and "is NOT known" in p.stdout and NO_UNIT not in p.stdout,
+              "check when systemctl fails: not taken for a system without the unit; NOT OK, not known", p.stdout + p.stderr)
+        p = run(t, "list")
+        check("systemd couldn't be asked about linux-modules-cleanup.service" in p.stdout.splitlines()[-1], "    list says so", p.stdout)
+        before = written(t)
+        p = run(t, "install", second_pkg(t), "other")
+        check(p.returncode != 0 and "systemd couldn't be asked whether linux-modules-cleanup.service is on this system" in p.stderr and "Nothing installed" in p.stderr and written(t) == before,
+              "    install: it fails, nothing installed", p.stdout + p.stderr)
+    # What stops an install, in every mode, with nothing installed or left behind.
+    stops = (("a linux-modules-cleanup.service whose command isn't the one this tool knows", lambda t: write(os.path.join(t, "unit"), UNIT.replace("rsync -AHXal", "rsync -a")),
+              "its command isn't the one this tool knows"),
+             ("the drop-in's directory impossible to make", lambda t: write(os.path.join(t, "dropins"), "a file where the directory would be\n"), "couldn't create"),
+             ("a directory where the drop-in would be", lambda t: os.makedirs(os.path.join(t, DROPIN)), "isn't a regular file"),
+             ("a daemon-reload that fails", lambda t: write(os.path.join(t, "calls/reload-fails"), ""), "systemctl daemon-reload failed"),
+             ("a daemon-reload after which systemd would still run the package's command", lambda t: write(os.path.join(t, "calls/reload-nothing"), ""), "after the reload, what systemd would run"))
+    for what, do, why in stops:
+        for mode in ((), ("--safe-only",), ("--safe-masked-only",)):
+            with tempfile.TemporaryDirectory() as t:
+                setup(t)
+                write(os.path.join(t, "unit"), UNIT)
+                do(t)
+                before = written(t)
+                p = install(t, *mode)
+                check(p.returncode != 0 and why in p.stderr and "nothing installed" in p.stderr.lower() and written(t) == before and "installed" not in p.stdout
+                      and calls(t, "depmod") == [] and state(t) is None,
+                      f"install {' '.join(mode)} with {what}: it fails before the kernel is unpacked; nothing installed, and no drop-in left that this run made",
+                      p.stdout + p.stderr + str(sorted(set(written(t).items()) ^ set(before.items()))))
+    # The same two reload failures over a drop-in put there by hand: its text is put back.
+    for flagname in ("reload-fails", "reload-nothing"):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            write(os.path.join(t, "unit"), UNIT)
+            write(os.path.join(t, DROPIN), BY_HAND)
+            write(os.path.join(t, "calls", flagname), "")
+            p = install(t)
+            check(p.returncode != 0 and dropin(t) == BY_HAND and "its earlier text is back" in p.stderr and state(t) is None,
+                  f"install over another text with {flagname.replace('-', ' ')}: it fails, and the text that was there is back", p.stdout + p.stderr)
+    # An install that fails later takes the drop-in back if this run made it, and leaves one that was there.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        stub(t, "grub-mkconfig", "exit 1\n")
+        before = written(t)
+        p = install(t, "--safe-only")
+        check(p.returncode != 0 and written(t) == before and dropin(t) is None and "sleep-drain-test-kernels.conf" in p.stderr and reloads(t) == 2 and manager_has(t) == [],
+              "install --safe-only that fails at grub.cfg: the drop-in this run wrote is taken back with everything else, and systemd reloaded again", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert run(t, "install", second_pkg(t), "other").returncode == 0
+        stub(t, "grub-mkconfig", "exit 1\n")
+        p = install(t, "--safe-only")
+        check(p.returncode != 0 and dropin(t) == DROPIN_TEXT and state(t) is None and os.path.exists(os.path.join(t, "state/other")),
+              "the same with another test kernel installed: the drop-in, which was there before this run, stays", p.stdout + p.stderr)
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        write(os.path.join(t, "calls/probe-hook"), f"mkdir -p {t}/boot/aurora-test/s2r && echo theirs > {t}/boot/aurora-test/s2r/theirs\n")
+        p = install(t)
+        check(p.returncode != 0 and dropin(t) is None and state(t) is None and os.path.isfile(os.path.join(t, "boot/aurora-test/s2r/theirs")),
+              "a plain install that fails before its four things exist: the drop-in it wrote is taken back too", p.stdout + p.stderr)
+    # depmod leaving no modules.dep.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "calls/depmod-nothing"), "")
+        before = written(t)
+        p = install(t, "--safe-only")
+        check(p.returncode != 0 and "depmod left no" in p.stderr and written(t) == before, "install --safe-only when depmod leaves no modules.dep: it fails, nothing left behind", p.stdout + p.stderr)
+    # The tree gone since the install: what happened on the Mac. boot refuses in each of its forms, list and check say it.
+    for mode, boots in (((), (["boot", "s2r"], ["boot", "s2r", "--safe-sepro"])), (("--safe-only",), (["boot", "s2r", "--safe-sepro"],)), (("--safe-masked-only",), (["boot", "s2r", "--safe-masked"],))):
+        for what, gone in (("its whole module tree moved away", lambda t: shutil.rmtree(os.path.join(t, "modules", REL))),
+                           ("modules.dep gone from its tree", lambda t: os.remove(os.path.join(t, "modules", REL, "modules.dep")))):
+            with tempfile.TemporaryDirectory() as t:
+                setup(t)
+                assert install(t, *mode).returncode == 0
+                for b in boots:
+                    assert run(t, *b).returncode == 0 and nxt(t) is not None, b
+                    os.remove(os.path.join(t, "next"))
+                gone(t)
+                for b in boots:
+                    p = run(t, *b)
+                    check(p.returncode != 0 and "s2r's module tree is gone" in p.stderr and "something removed it since the install; remove s2r and install it again" in p.stderr
+                          and "Nothing selected" in p.stderr and nxt(t) is None and "the next restart" not in p.stdout,
+                          f"{' '.join(b)} on a kernel installed with {' '.join(mode) or 'both entries'} and {what}: refused, nothing selected", p.stdout + p.stderr)
+                p = run(t, "list")
+                check(kernels(p.stdout).rstrip("\n").endswith(", MODULES MISSING") and kernels(p.stdout).count("\n") == 1, "    list says MODULES MISSING", p.stdout)
+                p = run(t, "check", "s2r")
+                check(p.returncode != 0 and "NOT OK  MODULES MISSING" in p.stdout and "1 of these don't hold" in p.stdout and "everything of s2r is in place" not in p.stdout,
+                      "    check s2r: NOT OK, exit non-zero", p.stdout + p.stderr)
+                p = run(t, "remove", "s2r")
+                check(p.returncode == 0 and state(t) is None and images(t) is None, "    remove still takes the rest away", p.stdout + p.stderr)
+    # check's other findings, one at a time.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        assert install(t).returncode == 0 and run(t, "boot", "s2r", "--safe-sepro").returncode == 0
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and "it boots next (the safe entry)" in p.stdout, "check s2r with its safe entry selected: said, exit 0", p.stdout + p.stderr)
+        good_cfg = cfg_of(t)
+        for what, do, undo, why in (("its kernel image gone", lambda: os.rename(f"{t}/boot/aurora-test/s2r/vmlinuz", f"{t}/away"), lambda: os.rename(f"{t}/away", f"{t}/boot/aurora-test/s2r/vmlinuz"), "vmlinuz isn't there"),
+                                    ("its safe image gone", lambda: os.rename(f"{t}/boot/aurora-test/s2r/initramfs-safe.img", f"{t}/away"),
+                                     lambda: os.rename(f"{t}/away", f"{t}/boot/aurora-test/s2r/initramfs-safe.img"), "initramfs-safe.img isn't there"),
+                                    ("its plain image gone", lambda: os.rename(f"{t}/boot/aurora-test/s2r/initramfs.img", f"{t}/away"),
+                                     lambda: os.rename(f"{t}/away", f"{t}/boot/aurora-test/s2r/initramfs.img"), "initramfs.img isn't there"),
+                                    ("its safe entry out of grub.cfg", lambda: write(f"{t}/boot/grub/grub.cfg", good_cfg.replace(f"--id {SAFE} ", "--id other ")),
+                                     lambda: write(f"{t}/boot/grub/grub.cfg", good_cfg), f"the entry {SAFE} is NOT in grub.cfg"),
+                                    ("grub.cfg as before any test kernel", lambda: write(f"{t}/boot/grub/grub.cfg", regular_section(REG)),
+                                     lambda: write(f"{t}/boot/grub/grub.cfg", good_cfg), f"the entry {PLAIN} is NOT in grub.cfg")):
+            do()
+            p = run(t, "check", "s2r")
+            check(p.returncode != 0 and "NOT OK  " in p.stdout and why in p.stdout and "don't hold" in p.stdout, f"check s2r with {what}: NOT OK, exit non-zero", p.stdout + p.stderr)
+            undo()
+        for args, rc, why in ((["check"], 2, "usage"), (["check", "s2r", "x"], 2, "usage"), (["check", "nothere"], 1, "nothere isn't installed")):
+            p = run(t, *args)
+            check(p.returncode == rc and why in p.stderr, f"{' '.join(args)}: refused", p.stderr)
+        p = run(t, "check", "s2r", root=False)
+        check(p.returncode != 0 and "run as root" in p.stderr, "check without root: refused", p.stderr)
+        p = run(t)
+        check("| check <name> |" in p.stderr, "the usage names check", p.stderr)
+    # The tool's two commands against the test's own writing-out of them, and the state directory the drop-in names.
+    src = open(TOOL).read()
+    check(STOCK_EXEC in src and DROPIN_EXEC in src and 'STATE=${TK_STATE:-/var/lib/sleep-drain/test-kernels}' in src and "/var/lib/sleep-drain/test-kernels/*" in DROPIN_EXEC,
+          "the unit's command and the drop-in's are in the tool as written out here, and the drop-in names the tool's own state directory")
+    # Where the unit is really installed: the form systemd shows its command in is the one the fixture prints, so what
+    # the tool reads here is what it would read there. (Read only; as whoever runs the test.)
+    r = subprocess.run(["systemctl", "show", "-p", "ExecStart", "--value", "linux-modules-cleanup.service"], capture_output=True, text=True)
+    live = [l for l in r.stdout.splitlines() if l.startswith("{ path=")]
+    if r.returncode == 0 and live:
+        rel = os.uname().release
+        want = {" ".join(exec_words(x.strip()[len("ExecStart="):])).replace("%v", rel) for x in (STOCK_EXEC, DROPIN_EXEC)}
+        argv = [l.split(" ; argv[]=", 1)[1].split(" ; ignore_errors=", 1)[0] for l in live]
+        check(len(live) == 1 and argv[0] in want and live[0].startswith("{ path=/bin/bash ; argv[]=/bin/bash -exc for i in "),
+              "linux-modules-cleanup.service as loaded on this system: systemctl show prints its one command in the form the fixture prints the package's or the drop-in's in",
+              r.stdout)
+    else:
+        print("skip linux-modules-cleanup.service isn't loaded here: the fixture's form of its command is not held against the live unit in this run")
+
+
+def one_at_a_time():
+    """Pullfrog on #141: a remove of the last kernel could take the drop-in away under an install that had just verified it
+    and not yet written its record. install, remove, boot and unselect hold one lock, to their last line."""
+    HELD = "another test-kernel install, remove, boot or unselect is at work"
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert install(t).returncode == 0 and run(t, "boot", "s2r").returncode == 0
+        before, n = written(t), len(open(os.path.join(t, "calls/log")).read().splitlines())
+        with open(os.path.join(t, "lock"), "w") as held:
+            fcntl.flock(held, fcntl.LOCK_EX)
+            for args in (["install", second_pkg(t), "other"], ["remove", "s2r"], ["boot", "s2r", "--safe-sepro"], ["unselect"]):
+                p = run(t, *args)
+                check(p.returncode != 0 and HELD in p.stderr and "nothing done" in p.stderr and written(t) == before and nxt(t) == PLAIN
+                      and len(open(os.path.join(t, "calls/log")).read().splitlines()) == n and p.stdout == "",
+                      f"{args[0]} while the lock is held: it ends at once, saying another is at work; nothing read, written or selected", p.stdout + p.stderr)
+            p, q = run(t, "list"), run(t, "check", "s2r")
+            check(p.returncode == 0 and q.returncode == 0 and kernels(p.stdout).startswith("s2r\t"), "    list and check, which change nothing, need no lock", p.stdout + q.stdout)
+        p = run(t, "unselect")
+        check(p.returncode == 0 and nxt(t) is None, "    unselect once the lock is free: done", p.stdout + p.stderr)
+    # The race itself: the last kernel removed while an install sits between its verified drop-in and its record.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        assert run(t, "install", second_pkg(t), "other").returncode == 0
+        write(os.path.join(t, "calls/hold-mktemp"), "")
+        first = install(t, start=True)
+        deadline = time.time() + 60
+        while not os.path.exists(os.path.join(t, "calls/holding")) and time.time() < deadline:
+            time.sleep(0.05)
+        mid_state, mid_dropin = state(t), dropin(t)
+        p = run(t, "remove", "other")
+        still = os.path.exists(os.path.join(t, "state/other")) and dropin(t) == DROPIN_TEXT and manager_has(t) == ["sleep-drain-test-kernels.conf"]
+        write(os.path.join(t, "calls/release"), "")
+        out, err = first.communicate(timeout=120)
+        check(os.path.exists(os.path.join(t, "calls/holding")) and mid_state is None and mid_dropin == DROPIN_TEXT and p.returncode != 0 and HELD in p.stderr and still,
+              "remove of the only other kernel while an install is between its verified drop-in and its record: the remove ends at once; that kernel and the drop-in stay",
+              p.stdout + p.stderr)
+        q = run(t, "check", "s2r")
+        check(first.returncode == 0 and state(t) is not None and dropin(t) == DROPIN_TEXT and q.returncode == 0 and "ok      " + IN_PLACE in q.stdout,
+              "    the install then finishes, and its kernel's module tree is guarded: check says so", out + err + q.stdout)
+        os.remove(os.path.join(t, "calls/hold-mktemp"))
+        p = run(t, "remove", "other")
+        check(p.returncode == 0 and dropin(t) == DROPIN_TEXT and state(t) is not None, "    remove of the other afterwards: done, and the drop-in stays for the one that is left", p.stdout + p.stderr)
+    # A failed install holds the lock through its taking-back.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        write(os.path.join(t, "unit"), UNIT)
+        # systemctl's second daemon-reload is the one the taking-back makes: the lock is tried there.
+        real = os.path.join(t, "bin/systemctl.real")
+        os.rename(os.path.join(t, "bin/systemctl"), real)
+        stub(t, "systemctl", f'if [[ $1 == daemon-reload ]]; then flock -n {t}/lock true && echo free >> {t}/calls/lockseen || echo held >> {t}/calls/lockseen; fi\nexec {real} "$@"\n')
+        stub(t, "grub-mkconfig", "exit 1\n")
+        p = install(t, "--safe-only")
+        seen = open(os.path.join(t, "calls/lockseen")).read().split() if os.path.exists(os.path.join(t, "calls/lockseen")) else []
+        check(p.returncode != 0 and seen == ["held", "held"] and dropin(t) is None,
+              "an install that fails: the lock is held at its own reload and still at the reload its taking-back makes", p.stdout + p.stderr + str(seen))
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        os.makedirs(os.path.join(t, "lock"))
+        before = written(t)
+        p = install(t)
+        check(p.returncode != 0 and "couldn't open the lock" in p.stderr and written(t) == before, "install when the lock can't be opened: refused, nothing done", p.stdout + p.stderr)
+
+
 def unselect():
     with tempfile.TemporaryDirectory() as t:
         setup(t)
@@ -814,6 +1415,8 @@ def unselect():
 
 def main():
     not_ours()
+    module_trees()
+    one_at_a_time()
     masked()
     scratch_dir()
     unselect()

@@ -74,6 +74,8 @@ def setup(t, enable="N", devices=None, klog=BASE, rtc_name="rtc-apple-pmu 23d1f0
     write(f"{t}/mem_sleep", "[s2idle] deep\n")
     write(f"{t}/state", "")
     write(f"{t}/pm_test", "[none] core processors platform devices freezer\n")
+    # The running kernel's own module tree, as depmod left it.
+    write(f"{t}/modself/modules.dep", "kernel/foo.ko:\n")
     for name, val in ({DEV: b"disabled\n"} if devices is None else devices).items():
         os.makedirs(f"{t}/sepdrv/{name}/diag", exist_ok=True)
         if val is not None:
@@ -161,7 +163,7 @@ def run(t, *args, root=True, start=False):
     env = {"PATH": f"{t}/bin:/usr/bin", "RS_SAFE_FLAG": f"{t}/run/active", "RS_PROC_CMDLINE": f"{t}/proc-cmdline", "RS_S2R": f"{t}/s2r",
            "RS_MEM_SLEEP": f"{t}/mem_sleep", "RS_STATE": f"{t}/state", "RS_PM_TEST": f"{t}/pm_test", "RS_SEP_DRIVER": f"{t}/sepdrv",
            "RS_RTC_SYS": f"{t}/rtc1", "RS_RTC_DEV": f"{t}/dev/rtc1", "RS_KMSG": f"{t}/kmsg", "RS_SAVE": f"{t}/bin/save", "RS_LOCK": f"{t}/lock",
-           "RS_MAILBOX_NODE": f"{t}/mailbox-node", "RS_RTC_CLASS": f"{t}/rtcclass", "RS_DEV": f"{t}/dev", "RS_SYSTEMCTL": f"{t}/bin/systemctl"}
+           "RS_MAILBOX_NODE": f"{t}/mailbox-node", "RS_RTC_CLASS": f"{t}/rtcclass", "RS_DEV": f"{t}/dev", "RS_SYSTEMCTL": f"{t}/bin/systemctl", "RS_MODULES_DIR": f"{t}/modself"}
     cmd = [TOOL, *args]
     if root:
         cmd = ["bwrap", "--unshare-user", "--uid", "0", "--gid", "0", "--dev-bind", "/", "/"] + cmd
@@ -203,12 +205,13 @@ def happy():
         setup(t)
         p = run(t, "check")
         o = p.stdout
-        check(p.returncode == 0 and o.count("\nok      ") + o.startswith("ok      ") == 5 and "NOT OK" not in o and "all of the preconditions hold" in o
+        check(p.returncode == 0 and o.count("\nok      ") + o.startswith("ok      ") == 6 and "NOT OK" not in o and "all of the preconditions hold" in o
+              and f"this kernel's own module tree is there: {t}/modself/modules.dep" in o
               and "the kernel log has the mailbox line: " + MAILBOX.strip() in o and 'the bound driver\'s diag/xart reads "disabled"' in o
               and "write 1 to" in o and "(one way for this boot)" in o and "write deep to" in o and "sleep-drain-safe" not in o.replace(f"{t}/bin/save", "")
               and f"{t}/bin/save save" in o and "arm the wake: rtcwake -d rtc1 -m no -s SECONDS" in o and "write mem to" in o and "Nothing was changed by this check" in o
               and untouched(t),
-              "check with everything in place: the five findings, each ok, and what go would do, in order; nothing written, saved, armed or marked",
+              "check with everything in place: the six findings, each ok, and what go would do, in order; nothing written, saved, armed or marked",
               o + p.stderr + str(events(t)))
         p = run(t, "go")
         o, ev = p.stdout, events(t)
@@ -295,7 +298,10 @@ def preconditions():
     def no_module(t): os.rename(f"{t}/s2r", f"{t}/s2r.away")
     def no_mailbox(t): write(f"{t}/klog-base", "[    1.2] apple-s2r: no m1n1 mailbox, doing nothing\n[    2.0] PM: something\n")
     def no_log(t): flag(t, "fail-dmesg")
-    cases = (("the safe boot's marker isn't there", no_flag, "not a safe boot"),
+    def no_tree(t): shutil.rmtree(f"{t}/modself")
+    def no_dep(t): os.remove(f"{t}/modself/modules.dep")
+    cases = (("this kernel's own module tree is gone", no_tree, "this kernel's own module tree is NOT there"),
+             ("this kernel's module tree has no modules.dep", no_dep, "this kernel's own module tree is NOT there"),("the safe boot's marker isn't there", no_flag, "not a safe boot"),
              ("sleepdrain.safe isn't on the kernel's command line", no_word, "sleepdrain.safe isn't on the kernel's command line"),
              ("sleepdrain.safe is on the command line only after a --", word_after_sep, "sleepdrain.safe isn't on the kernel's command line"),
              ("sleepdrain.safe is only part of other words", word_inside, "sleepdrain.safe isn't on the kernel's command line"),
@@ -309,10 +315,10 @@ def preconditions():
             for cmd in (["check"], ["go"], ["go", "30"]):
                 p = run(t, *cmd)
                 o = p.stdout
-                check(p.returncode != 0 and f"NOT OK  " in o and why in o and o.count("NOT OK") == 1 and o.count("\nok      ") + o.startswith("ok      ") == 4
+                check(p.returncode != 0 and f"NOT OK  " in o and why in o and o.count("NOT OK") == 1 and o.count("\nok      ") + o.startswith("ok      ") == 5
                       and untouched(t) and "all of the preconditions hold" not in o
                       and (("would refuse and write nothing" in o) if cmd == ["check"] else ("nothing written, no suspend asked for" in p.stderr)),
-                      f"{' '.join(cmd)} when {what}: that one finding NOT OK, the other four ok, and nothing written: no enable, no deep, no save, no alarm, no mem",
+                      f"{' '.join(cmd)} when {what}: that one finding NOT OK, the other five ok, and nothing written: no enable, no deep, no save, no alarm, no mem",
                       o + p.stderr + str(events(t)))
     # The xART proof: the strict reading, as sleep-drain-safe status and run-floor make it.
     DEV2 = "396500000.sep"
@@ -356,9 +362,10 @@ def preconditions():
         write(f"{t}/proc-cmdline", "root=x\n")
         os.rename(f"{t}/s2r", f"{t}/s2r.away")
         write(f"{t}/klog-base", "nothing\n")
+        shutil.rmtree(f"{t}/modself")
         p = run(t, "go")
-        check(p.returncode != 0 and p.stdout.count("NOT OK") == 5 and "5 of the preconditions don't hold" in p.stderr and untouched(t, enable=None),
-              "go with none of the five holding: all five are said, and nothing is written", p.stdout + p.stderr)
+        check(p.returncode != 0 and p.stdout.count("NOT OK") == 6 and "6 of the preconditions don't hold" in p.stderr and untouched(t, enable=None),
+              "go with none of the six holding: all six are said, and nothing is written", p.stdout + p.stderr)
     # The mailbox line only in the journal: the ring buffer has wrapped.
     with tempfile.TemporaryDirectory() as t:
         setup(t)
@@ -665,13 +672,14 @@ def upstream_happy():
         up_setup(t)
         p = run(t, "--upstream", "check")
         o = p.stdout
-        check(p.returncode == 0 and oks(o) == 8 and "NOT OK" not in o and "OPEN" not in o and "all of the preconditions hold" in o
+        check(p.returncode == 0 and oks(o) == 10 and "NOT OK" not in o and "OPEN" not in o and "all of the preconditions hold" in o
+              and "this kernel's own module tree is there" in o and "the Secure Enclave's driver is bound: a device is bound to apple_sep" in o
               and "systemd's five sleep targets are masked on the kernel's command line" in o and "systemd shows each of the five as LoadState=masked: the masks are in effect" in o
               and "enabled as a wake source" in o and "the boot loader's mailbox is in the device tree" in o
               and "the kernel log has the sleep driver's line: " + UP_DEFAULT.strip() in o and "offers deep: s2idle [deep]" in o
               and 'the timed wake can be armed on rtc1, named "' + PMU + '"' in o and "leave" in o and "(deep is selected)" in o
               and "arm the wake: rtcwake -d rtc1 -m no -s SECONDS" in o and "--xart-writable-ok" not in o and up_untouched(t),
-              "--upstream check with everything in place: the seven findings ok, the store reported read-only, the PMU's RTC found by name, what go would do; nothing changed",
+              "--upstream check with everything in place: the nine findings ok, the store reported read-only, the PMU's RTC found by name, what go would do; nothing changed",
               o + p.stderr)
         p = run(t, "--upstream", "go")
         o, ev = p.stdout, events(t)
@@ -737,7 +745,16 @@ def upstream_preconditions():
     def ref_line(t): write(f"{t}/klog-base", BASE)
     def no_deep(t): write(f"{t}/mem_sleep", "[s2idle]\n")
     def deeper(t): write(f"{t}/mem_sleep", "[s2idle] deeper\n")
-    cases = [("the safe boot's marker isn't there", no_flag, "not a safe boot"),
+    def no_tree(t): shutil.rmtree(f"{t}/modself")
+    def no_dep(t): os.remove(f"{t}/modself/modules.dep")
+    def unbound(t): shutil.rmtree(f"{t}/sepdrv/{DEV}")
+    def no_driver(t): shutil.rmtree(f"{t}/sepdrv")
+    # The Mac's own case (four runs made that way): the test kernel's module tree moved away since its install, so no
+    # apple_sep; --xart-writable-ok, given in the third command of each case, covered "no device bound" before.
+    cases = [("this kernel's own module tree is gone", no_tree, "this kernel's own module tree is NOT there"),
+             ("this kernel's module tree has no modules.dep", no_dep, "this kernel's own module tree is NOT there"),
+             ("no device is bound to apple_sep", unbound, "no device is bound to apple_sep"),
+             ("there is no apple_sep driver at all", no_driver, "no device is bound to apple_sep"),("the safe boot's marker isn't there", no_flag, "not a safe boot"),
              ("sleepdrain.safe isn't on the kernel's command line", no_word, "sleepdrain.safe isn't on the kernel's command line"),
              ("the mailbox node isn't in the device tree", no_node, "the boot loader gave this kernel no mailbox"),
              ("the kernel log has no line of the sleep driver", no_line, 'the kernel log has no "deep sleep ...: boot object resumes N" line'),
@@ -774,7 +791,7 @@ def upstream_preconditions():
             for cmd in (["--upstream", "check"], ["--upstream", "go"], ["--upstream", "go", "--xart-writable-ok", "--no-timed-wake"]):
                 p = run(t, *cmd)
                 o = p.stdout
-                check(p.returncode != 0 and "NOT OK  " in o and why in o and o.count("NOT OK") == 1 and oks(o) == 7 and up_untouched(t, mem) and "all of the preconditions hold" not in o
+                check(p.returncode != 0 and "NOT OK  " in o and why in o and o.count("NOT OK") == 1 and oks(o) == (8 if "no device is bound" in why else 9) and up_untouched(t, mem) and "all of the preconditions hold" not in o
                       and (("would refuse and write nothing" in o) if cmd[1] == "check" else ("nothing written, no suspend asked for" in p.stderr)),
                       f"{' '.join(cmd)} when {what}: that finding NOT OK, the others ok, nothing written, whatever options are given", o + p.stderr)
     with tempfile.TemporaryDirectory() as t:
@@ -782,9 +799,11 @@ def upstream_preconditions():
         os.remove(f"{t}/run/active")
         write(f"{t}/mem_sleep", "[s2idle]\n")
         flag(t, "loadstate", "".join(f"{x}.target=loaded\n" for x in TARGETS))
-        p = run(t, "--upstream", "go")
-        check(p.returncode != 0 and p.stdout.count("NOT OK") == 7 and "7 of the preconditions don't hold" in p.stderr and up_untouched(t, "[s2idle]\n"),
-              "--upstream go with none of the seven holding: all seven are said, nothing written", p.stdout + p.stderr)
+        shutil.rmtree(f"{t}/modself")
+        shutil.rmtree(f"{t}/sepdrv")
+        p = run(t, "--upstream", "go", "--xart-writable-ok", "--no-timed-wake")
+        check(p.returncode != 0 and p.stdout.count("NOT OK") == 9 and "9 of the preconditions don't hold" in p.stderr and up_untouched(t, "[s2idle]\n"),
+              "--upstream go with none of the nine holding, and both options given: all nine are said, nothing written", p.stdout + p.stderr)
     # The words missing and the targets masked all the same: the boot's own guard wasn't there, and that is still NOT OK.
     with tempfile.TemporaryDirectory() as t:
         up_setup(t, cmdline="root=UUID=aaaa rw quiet sleepdrain.safe")
@@ -832,7 +851,6 @@ def upstream_store():
     read-only only with the owner's decision stated."""
     MEANS = "--xart-writable-ok stands for the owner's decision that test boots of this kernel run with the Secure Enclave's store writable, as every regular boot of this Mac does"
     states = (("the device says enabled", {DEV: b"enabled\n"}, "reads $'enabled\\n'"),
-              ("no device is bound to apple_sep", {}, "no device is bound to apple_sep"),
               ("the bound device has no such attribute, as with a driver that has no diag/xart", {DEV: None}, "diag/xart isn't there or can't be read"),
               ("the attribute says disabled with no newline", {DEV: b"disabled"}, "which isn't exactly"),
               ("one of two devices says enabled", {DEV: b"disabled\n", "396500000.sep": b"enabled\n"}, "396500000.sep's diag/xart reads"))
@@ -842,7 +860,7 @@ def upstream_store():
             p = run(t, "--upstream", "check")
             o = p.stdout
             check(p.returncode == 0 and "OPEN    the Secure Enclave's store (xART) is NOT shown read-only: " in o and why in o and "It is taken to be writable" in o
-                  and oks(o) == 7 and "NOT OK" not in o and "so go needs --xart-writable-ok. " + MEANS in o and "It is a decision, not a check" in o and up_untouched(t),
+                  and oks(o) == 9 and "NOT OK" not in o and "so go needs --xart-writable-ok. " + MEANS in o and "It is a decision, not a check" in o and up_untouched(t),
                   f"--upstream check when {what}: reported as open, not as a failed precondition; it says go needs --xart-writable-ok and what that stands for", o + p.stderr)
             p = run(t, "--upstream", "go")
             check(p.returncode != 0 and "is not shown read-only" in p.stderr and "--xart-writable-ok wasn't given: nothing written, no suspend asked for" in p.stderr
@@ -854,6 +872,26 @@ def upstream_store():
             check(p.returncode == 0 and "--xart-writable-ok: this attempt is made with the Secure Enclave's store WRITABLE, by the owner's decision" in p.stdout
                   and raw(t, "state") == "mem\n" and "xART writable (--xart-writable-ok)" in mark and "4. the mailbox node is there still\n" in p.stdout,
                   f"--upstream go --xart-writable-ok when {what}: it says the store is writable, marks the kernel log with it, and goes on", p.stdout + p.stderr)
+    # No bound driver is not a writable store: its own finding, which the option doesn't cover.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, devices={})
+        p = run(t, "--upstream", "check")
+        o = p.stdout
+        check(p.returncode != 0 and "NOT OK  no device is bound to apple_sep" in o and "--xart-writable-ok doesn't cover this" in o and "OPEN" not in o
+              and "----    the Secure Enclave's store (xART): nothing says how it is open, with no driver bound" in o and "so go needs --xart-writable-ok" not in o and up_untouched(t),
+              "--upstream check with no device bound to apple_sep: a failed precondition of its own, not a store reported as open; the option isn't offered for it", o + p.stderr)
+        for args in ((), ("--xart-writable-ok",), ("--xart-writable-ok", "--no-timed-wake")):
+            p = run(t, "--upstream", "go", *args)
+            check(p.returncode != 0 and "NOT OK  no device is bound to apple_sep" in p.stdout and "1 of the preconditions don't hold" in p.stderr and "WRITABLE" not in p.stdout
+                  and up_untouched(t), f"--upstream go {' '.join(args)} with no device bound to apple_sep: refused, nothing written; --xart-writable-ok doesn't let it pass",
+                  p.stdout + p.stderr)
+    # The driver gone between the start and the last look, with the option given.
+    with tempfile.TemporaryDirectory() as t:
+        up_setup(t, devices={DEV: b"enabled\n"})
+        stub(t, "rtcwake", open(f"{t}/bin/rtcwake").read().split("\n", 1)[1] + f"case \" $* \" in *\" -m no \"*) rm -rf {t}/sepdrv/{DEV} ;; esac\n")
+        p = run(t, "--upstream", "go", "--xart-writable-ok")
+        check(p.returncode != 0 and "no device is bound to apple_sep any more. No suspend asked for" in p.stderr and raw(t, "state") == "",
+              "--upstream go --xart-writable-ok when the driver's device is gone at the last look: no suspend", p.stdout + p.stderr)
     # Shown read-only at the start and not at the last look.
     with tempfile.TemporaryDirectory() as t:
         up_setup(t)
