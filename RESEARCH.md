@@ -5426,6 +5426,67 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Twelve deep sleeps in a row in one ordinary boot; the PR's author answers, and has a test branch (2026-11-30, late afternoon)
+
+**How these were run.** Corey, after the afternoon's rounds: "can we get it so you can run the tests directly?
+tbh I'm a little tired of booting, typing, long cycles. let's just run the experimental kernel and hope for the
+best. if it breaks, I think I can mostly figure out how to fix it". So: the PR's kernel (`7.3.0-s2rpr`, notes
+on) booted as an ordinary system, not a safe boot (the disk writable, the desktop up, Wi-Fi connected), through
+the unmodified aura bundle, on battery with nothing attached and the lid open; and a root helper Claude runs
+without a password (`direct/sleep-test`, a polkit rule for that one program): it checks the kernel, its
+modules, a bound `apple_sep`, the mailbox and the driver's line, arms the PMU RTC's alarm and writes `mem`.
+
+**The result: twelve of twelve woke**, one after the other in one boot, 15:31 to 15:43
+(`results/pr3534-20261130/direct-series.log`, `direct-series-kernel.txt`):
+
+| Alarm | Sleeps | Result |
+| --- | --- | --- |
+| 60 s | 1 | woke after 62 s |
+| 30 s | 5 | each woke after 31 or 32 s |
+| 15 s | 5 | each woke after 17 or 18 s |
+| 300 s | 1 | woke after 302 s |
+
+- The loader's count went up by one each time ("boot object resumes 0 -> 1" to "11 -> 12"), and each wake's
+  source was `NUB.SPMISw3IRQ`, the alarm. Nothing was reported incomplete.
+- Each wake has the same lines around it: three PCIe functions "Unable to change power state from D3hot to D0,
+  device inaccessible" (Bluetooth, the SD reader, Wi-Fi), "Bluetooth: hci0: power lost in the sleep, rebinding
+  the driver", and `event-log source 19` errors from `apple_soc_edac`, which also come without a sleep.
+- After the twelfth: Wi-Fi connected and passing traffic, Bluetooth powered, a 64 MiB direct write to the disk
+  fine.
+- Across the 302 s sleep the gauge's `energy_now` and `charge_now` read the same before and after
+  (42442200 uWh, 3723000 uAh). That isn't a power figure: what the gauge's step is, and whether it counts
+  during this sleep, isn't known. The measurement is still to do.
+- **The count, with the modules in place: 16 wakes in 17 sleeps of the PR at 305ef36c** (the four
+  first-of-boot wakes and the one unexplained reset of the section below, and these twelve). First-of-boot
+  sleeps and repeat sleeps both work; a safe boot and an ordinary one both work.
+
+**On the PR.** At Corey's word ("let's post it, but maybe we should clean up the previous comments? we are like
+bomborading his PR") the three comments became one: 7275637589 rewritten as a single row (16 of 17, the setup,
+the one reset, what the earlier text had wrong and why), 7278478717 and 7280987977 deleted.
+
+**olivergreg's answer** (comment 7281948796, a minute after that edit, so written against the older text):
+- The day before, they had turned most fixed waits of the late commit into polls or dropped them, the 200 ms
+  after 0x7a among them, and suspected that for the resets. **That is untested here.** Every run of ours used
+  the one kernel source, with those waits gone; the 16 in 17 pools two loader builds, safe and ordinary boots,
+  first and repeat sleeps. It says the failure was uncommon in these runs, and nothing about what the waits do.
+- **Their one known failure: an event right at the last stage of the entry** (everything powered down, the
+  mailboxes cleared) "re-wakes and causes a hang that needs a force reboot"; they only get it by plugging or
+  unplugging the charger at that moment. The 12:49 reset here could be that: nothing rules out an event in
+  that window.
+- Theirs is the 8-core chip too, 16 GB; second stage aura 26c1a85 like ours; **first stage aura 1.0.0b13**
+  (ours: m1n1 v1.6.1); an older device tree with a small overlay (ours: rebuilt from the PR's tree, with more
+  nodes on). "Many working sleeps" over the weekend, **about 90 to 110 mW**.
+- A test branch, `olivergreg/linux` `test/t6000-s2r-commit-fixes` (c02b26ef, not yet run by them): the waits
+  after 0x7a back (2 ms twice, 100 us, 200 ms before the alarm vector), the SMC told before the other
+  coprocessors stop, nineteen late clock-mux words written with fixed values and put back at the wake where
+  the PR moved four, a write to the always-on clock generator (0x292240000) likewise saved and restored, the
+  AIC drained after it is masked, a refusal at the final check if `ISR_EL1` shows an interrupt pending, and a
+  note 0x7c after step 12. They ask whether it reaches 0x7c here.
+
+**Next.** That branch as a second experimental kernel (`7.3.0-s2rcf`: c02b26ef with the same local notes-on
+patch, the PR's build tree reused; the t600x device trees compared with the PR's before the same bundle is
+trusted for it), run with the direct helper, and the row to them with Corey's OK.
+
 ### The test kernels were losing their modules between runs; with them in place the PR woke four times in five (2026-11-30, afternoon)
 
 **The fault in the method.** This system has `linux-modules-cleanup.service` (kernel-modules-hook, enabled).
