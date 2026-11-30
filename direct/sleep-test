@@ -8,10 +8,13 @@
 #                            is 0 only for a wake shown by the driver's "back from sleep" line: the write's own
 #                            status if that failed, 3 if the write returned 0 with no such line after it
 #   sleep-test arm [NAME]    select an experimental kernel's plain entry for the next boot (once): NAME is one of
-#                            the names below, by default the running kernel's, or s2rpr in any other boot
+#                            the names below, by default the running kernel's, or s2rpr in any other boot. Only
+#                            with the bundle ref-loader installed as the live second stage, and never over a
+#                            selection that isn't one of these entries (a safe boot somebody asked for)
 #   sleep-test notes         the PMU's scratch rows and the sleep driver's five note bytes, read only
 #   sleep-test status        what this boot is, read only
-#   sleep-test restore       the stock loader back, and no entry selected for the next boot
+#   sleep-test restore       the stock loader back, and no experimental entry selected for the next boot; a
+#                            selection of another kind is left as it is, and said
 #
 # The experimental kernels, as test-kernel names them (release 7.3.0-NAME, entry aurora-test-NAME):
 #   s2rpr   aurora-silicon/linux#3534 at 305ef36c
@@ -21,12 +24,19 @@
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+export LC_ALL=C
 NAMES="s2rpr s2rcf"
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
 [[ $(id -u) == 0 ]] || { echo "sleep-test: run through pkexec" >&2; exit 1; }
-mkdir -p /var/log/sleep-drain
+# pkexec keeps the caller's umask, and the log is appended to as root: the directory has to be root's alone to write,
+# or the log's name could be somebody's link.
+umask 022
+LOGDIR=${LOG%/*}
+mkdir -p "$LOGDIR" || exit 1
+[[ ! -L $LOGDIR && $(stat -c '%u %A' "$LOGDIR") == "0 drwxr-xr-x" && ! -L $LOG ]] ||
+  { echo "sleep-test: $LOGDIR isn't a directory only root can write, or $LOG is a link: nothing done" >&2; exit 1; }
 say() { echo "$*"; echo "$(date -Is) $(uname -r) $*" >> "$LOG"; }
 die() { say "REFUSED: $*"; exit 1; }
 
@@ -56,6 +66,20 @@ nvmem() {
   done
   return 1
 }
+next_entry() { # prints GRUB's next_entry (empty if unset); fails if the environment can't be read
+  local env
+  env=$(grub-editenv /boot/grub/grubenv list) || return 1
+  sed -n 's/^next_entry=//p' <<< "$env" | head -n 1
+}
+ours() { # is $1 one of the experimental kernels' entries, plain or safe?
+  local n
+  for n in $NAMES; do [[ $1 == "aurora-test-$n" || $1 == "aurora-test-$n-safe" ]] && return 0; done
+  return 1
+}
+tk_lock() { # test-kernel's own lock: its install, remove, boot and unselect change the same selection
+  exec 8> /run/test-kernel.lock || die "couldn't open test-kernel's lock"
+  flock -n 8 || die "a test-kernel install, remove, boot or unselect is at work: run this again when it has ended"
+}
 row() { dd if="$1" bs=1 skip=$(($2)) count="$3" 2> /dev/null | xxd -p -c 32 | sed 's/../& /g'; }
 
 case ${1:-} in
@@ -79,7 +103,14 @@ arm)
   name=${2:-$(running_name || echo s2rpr)}
   [[ " $NAMES " == *" $name "* && $name != *" "* ]] || { echo "sleep-test arm [NAME]: NAME is one of: $NAMES" >&2; exit 2; }
   ENTRY=aurora-test-$name
+  tk_lock
   grep -q -- "--id $ENTRY " /boot/grub/grub.cfg || die "no $ENTRY entry in grub.cfg"
+  was=$(next_entry) || die "GRUB's environment can't be read"
+  [[ -z $was ]] || ours "$was" || die "another selection is pending for the next boot ($was): left as it is"
+  # These kernels are booted through the bundle (their device trees and the mailbox are in it), never the stock loader.
+  st=$(/usr/local/bin/ref-loader status 2>&1) || die "ref-loader status failed: $(tail -n 1 <<< "$st")"
+  [[ $(head -n 1 <<< "$st") == *": the bundle ref-loader installed"* ]] ||
+    die "the live second stage isn't the bundle ref-loader installed: $(head -n 1 <<< "$st")"
   [[ -f /usr/lib/modules/7.3.0-$name/modules.dep ]] || die "that kernel's modules aren't there (7.3.0-$name)"
   grub-reboot "$ENTRY" || die "grub-reboot failed"
   env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
@@ -87,16 +118,28 @@ arm)
   say "armed: the next boot is $ENTRY"
   ;;
 restore)
-  grub-editenv /boot/grub/grubenv unset next_entry
-  env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
-  left=$(grep '^next_entry=' <<< "$env") || left=
-  [[ -z $left || $left == next_entry= ]] || die "next_entry still reads $left"
+  (($# == 1)) || { echo "sleep-test restore" >&2; exit 2; }
+  tk_lock
+  was=$(next_entry) || die "GRUB's environment can't be read"
+  kept=
+  if [[ -n $was ]] && ! ours "$was"; then
+    kept=$was
+  else
+    grub-editenv /boot/grub/grubenv unset next_entry || die "next_entry couldn't be unset"
+    left=$(next_entry) || die "GRUB's environment can't be read back"
+    [[ -z $left ]] || die "next_entry still reads $left"
+  fi
   /usr/local/bin/ref-loader restore || die "ref-loader restore failed (above): do what it says before any restart"
-  say "restored: the stock loader, nothing selected for the next boot"
+  if [[ -n $kept ]]; then
+    say "restored: the stock loader; the selection for the next boot isn't an experimental kernel's and is left: $kept"
+  else
+    say "restored: the stock loader, nothing selected for the next boot"
+  fi
   ;;
 go)
   secs=${2:-}
-  [[ $secs =~ ^[0-9]+$ ]] && ((secs >= 15 && secs <= 3600)) || { echo "sleep-test go SECONDS (15..3600)" >&2; exit 2; }
+  # Two to four ASCII digits without a leading zero, then the range: nothing bash would read as octal or wrap.
+  [[ $secs =~ ^[1-9][0-9]{1,3}$ ]] && ((secs >= 15 && secs <= 3600)) || { echo "sleep-test go SECONDS (15..3600)" >&2; exit 2; }
   (($# == 2)) || { echo "sleep-test go SECONDS" >&2; exit 2; }
   exec 9> /run/sleep-test.lock; flock -n 9 || die "another sleep-test go is running"
   running_name > /dev/null || die "this boot's kernel is $(uname -r), not an experimental one ($NAMES)"
@@ -109,6 +152,10 @@ go)
   rtc=$(pmu_rtc) || die "no wake-enabled PMU RTC"
   if [[ " $ms " != *" [deep] "* ]]; then echo deep > /sys/power/mem_sleep; fi
   [[ " $(cat /sys/power/mem_sleep) " == *" [deep] "* ]] || die "deep couldn't be selected"
+  # From here the alarm is taken off again on every way out, and a closed pipe or an interrupt doesn't end the helper
+  # between the arming and the sleep.
+  trap '' PIPE INT HUP TERM
+  trap 'rtcwake -d "$rtc" -m disable > /dev/null 2>&1' EXIT
   rtcwake -d "$rtc" -m no -s "$secs" > /dev/null 2>&1 || die "couldn't arm $rtc"
   mark="sleep-test $$-$(date +%s)"
   echo "$mark: writing mem, alarm $secs s on $rtc" > /dev/kmsg
@@ -118,8 +165,9 @@ go)
   echo mem > /sys/power/state
   rc=$?
   t1=$(date +%s)
-  rtcwake -d "$rtc" -m disable > /dev/null 2>&1
-  lines=$(journalctl -k -b --no-pager -o cat 2> /dev/null | awk -v m="$mark" 'index($0, m) {f = 1} f' |
+  rtcwake -d "$rtc" -m disable > /dev/null 2>&1 || say "go $secs: the alarm on $rtc couldn't be taken off"
+  # The kernel's own buffer, not the journal: journald may not have taken the wake's lines in yet.
+  lines=$(dmesg 2> /dev/null | awk -v m="$mark" 'index($0, m) {f = 1} f' |
     grep -E 'apple-sleep|PM: suspend' | cut -c1-200)
   if ((rc == 0)) && grep -q 'back from sleep' <<< "$lines"; then
     say "go $secs: WOKE after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1); $(grep -o 'wake source: .*' <<< "$lines" | tail -1)"

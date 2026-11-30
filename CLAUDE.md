@@ -98,9 +98,12 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   branch): a new one is a change to it. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME]`: the helper and the rule,
-  that kernel reinstalled and selected, the aura bundle if it isn't the live
-  one; it stops at the first step that fails, with that step's status, and its
-  transcript goes to `/var/log/sleep-drain/`), not by `install.sh`; undo by
+  that kernel reinstalled, the aura bundle if it isn't the live one, and the
+  kernel selected last; it stops at the first step that fails, with that
+  step's status, and its transcript goes to `/var/log/sleep-drain/`), not by
+  `install.sh`. `arm` needs the bundle as the live second stage, and neither it
+  nor `restore` touches a pending selection that isn't an experimental
+  kernel's (a safe boot somebody asked for). Undo by
   deleting the rule. A restart still needs Corey, for the disk's password.
 - `sleep-drain-safe` and `safe-boot/`: the safe boot for risky experiments
   (A5). `pkexec sleep-drain-safe boot` makes the next restart, once, the

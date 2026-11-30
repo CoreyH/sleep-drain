@@ -6,10 +6,13 @@
 # builds, outside the repo (below).
 #
 # Everything it prints also goes to a new file in /var/log/sleep-drain, which only root can write and anyone can read.
-# The first required step that fails ends it, with that step's status: nothing after it is tried, except that a
-# failed loader swap takes the selection for the next boot back, so that the experimental kernel isn't booted through
-# the stock loader.
+# The first required step that fails ends it, with that step's status, and nothing after it is tried. The order is
+# the helper, the kernel, the loader, and the selection last, so that this run never selects the kernel on a loader
+# that isn't the bundle. If the loader step fails with the stock loader shown in place, a test kernel's selection
+# from before is taken back; with a loader that is neither, nothing more is changed and it says not to restart.
 set -u
+umask 022
+trap '' PIPE
 [[ $(id -u) == 0 ]] || { echo "install-direct: run as root: pkexec bash $(readlink -f "$0")" >&2; exit 1; }
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -52,16 +55,22 @@ main() {
   step install -o root -g root -m 644 "$HERE/49-sleep-drain-sleep-test.rules" \
     /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules || return
   ls -la /usr/local/lib/sleep-drain/sleep-test /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules
-  # A kernel of that name that is installed has to go first (its entries are rewritten); one that isn't is nothing
-  # to remove.
-  if [[ -e /var/lib/sleep-drain/test-kernels/$NAME ]]; then
-    step "$T" remove "$NAME" || return
+  # The kernel: one of that name that is installed goes first (its entries are rewritten). The running kernel can't be
+  # removed: in a boot of NAME itself the kernel is left as it is, and the rest (the helper, the loader, the selection)
+  # is still done.
+  if [[ $(uname -r) == "7.3.0-$NAME" ]]; then
+    echo "this boot is $NAME itself: the kernel is left as installed"
+    [[ -f /usr/lib/modules/7.3.0-$NAME/modules.dep ]] || { echo "install-direct: its modules aren't there"; return 1; }
+  else
+    if [[ -e /var/lib/sleep-drain/test-kernels/$NAME ]]; then
+      step "$T" remove "$NAME" || return
+    fi
+    step "$T" install "$PKG" "$NAME" || return
   fi
-  step "$T" install "$PKG" "$NAME" || return
-  step "$T" boot "$NAME" || return
-  # The loader is left alone only if the live file is the bundle by ref-loader's own status: that reads it from the
-  # device and fails if it can't. The hash here, through the page cache, only chooses which of the two to ask for; a
-  # status that fails, or names another file, goes the way of a failed swap below.
+  # The loader, before anything is selected: an interruption or a failure here leaves no selection of this run's on a
+  # loader that isn't the bundle. It is left alone only if the live file is the bundle by ref-loader's own status: that
+  # reads it from the device and fails if it can't. The hash here, through the page cache, only chooses which of the
+  # two to ask for.
   want=$(sha256sum < "$BUNDLE" | cut -d' ' -f1)
   live=$(sha256sum < /boot/m1n1/boot.bin | cut -d' ' -f1)
   if [[ -n $want && $live == "$want" ]]; then
@@ -80,16 +89,19 @@ main() {
     rc=$?
   fi
   if ((rc)); then
-    # The loader wasn't swapped, or the bundle isn't shown in place. With the stock one shown in place the selection
-    # is taken back; if that can't be shown, ref-loader's own words above say what to do before any restart, and the
-    # selection is left alone.
+    # The bundle isn't shown in place, and this run has selected nothing. A selection from before may be pending: with
+    # the stock loader shown in place, a test kernel's is taken back (test-kernel unselect leaves any other kind). If
+    # the stock can't be shown either, the live loader is something else or unread: nothing more is changed, and
+    # ref-loader's words above say what to do before any restart.
     if "$RL" verify-recipe > /dev/null 2>&1; then
-      step "$T" unselect || echo "install-direct: the selection for the next boot could NOT be taken back"
+      step "$T" unselect || echo "install-direct: a selection for the next boot could NOT be taken back"
     else
-      echo "install-direct: the stock loader could NOT be shown in place: do what ref-loader says above before any restart"
+      echo "install-direct: the live loader is shown neither as the bundle nor as the stock. Selected for the next boot now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). DO NOT RESTART before ref-loader status and what it says above are dealt with"
     fi
     return "$rc"
   fi
+  # The selection, last.
+  step "$T" boot "$NAME" || return
   "$T" list
   ls /usr/lib/modules/
   echo "install-direct: done. The next boot is the experimental kernel $NAME through the aura bundle."
