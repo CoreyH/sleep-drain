@@ -1,19 +1,27 @@
 #!/bin/bash
-# sleep-test: the deep-sleep trials of the experimental kernel, run directly (2026-11-30).
+# sleep-test: the deep-sleep trials of the experimental kernels, run directly (2026-11-30).
 # Installed root-owned in /usr/local/lib/sleep-drain/ and allowed to this Mac's owner without a password by a
 # polkit rule (49-sleep-drain-sleep-test.rules), at the owner's request: "can we get it so you can run the tests
 # directly? ... let's just run the experimental kernel and hope for the best." It takes no path and no free text:
 #
-#   sleep-test go SECONDS    one deep sleep with the PMU RTC's alarm SECONDS from now (15..3600)
-#   sleep-test arm           select the experimental kernel's plain entry for the next boot (once)
+#   sleep-test go SECONDS    one deep sleep with the PMU RTC's alarm SECONDS from now (15..3600); its exit status
+#                            is 0 only for a wake shown by the driver's "back from sleep" line: the write's own
+#                            status if that failed, 3 if the write returned 0 with no such line after it
+#   sleep-test arm [NAME]    select an experimental kernel's plain entry for the next boot (once): NAME is one of
+#                            the names below, by default the running kernel's, or s2rpr in any other boot
 #   sleep-test notes         the PMU's scratch rows and the sleep driver's five note bytes, read only
 #   sleep-test status        what this boot is, read only
 #   sleep-test restore       the stock loader back, and no entry selected for the next boot
 #
+# The experimental kernels, as test-kernel names them (release 7.3.0-NAME, entry aurora-test-NAME):
+#   s2rpr   aurora-silicon/linux#3534 at 305ef36c
+#   s2rcf   its author's test/t6000-s2r-commit-fixes at c02b26ef
+# Both with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
+#
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
-ENTRY=aurora-test-s2rpr
+NAMES="s2rpr s2rcf"
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
@@ -28,6 +36,11 @@ pmu_rtc() { # the PMU's RTC by name, wake-enabled: prints rtcN
     n=$(cat "$r/name" 2> /dev/null)
     [[ ${n,,} == *pmu* && $(cat "$r/device/power/wakeup" 2> /dev/null) == enabled ]] && { echo "${r##*/}"; return 0; }
   done
+  return 1
+}
+running_name() { # the running kernel's name, if it is one of NAMES
+  local n
+  for n in $NAMES; do [[ $(uname -r) == "7.3.0-$n" ]] && { echo "$n"; return 0; }; done
   return 1
 }
 sep_bound() {
@@ -62,8 +75,12 @@ notes)
   echo "0x8308: $(row "$f" 0x8308 5)  (magic, last step, detail, attempt, incomplete|0x80)"
   ;;
 arm)
+  (($# <= 2)) || { echo "sleep-test arm [NAME]" >&2; exit 2; }
+  name=${2:-$(running_name || echo s2rpr)}
+  [[ " $NAMES " == *" $name "* && $name != *" "* ]] || { echo "sleep-test arm [NAME]: NAME is one of: $NAMES" >&2; exit 2; }
+  ENTRY=aurora-test-$name
   grep -q -- "--id $ENTRY " /boot/grub/grub.cfg || die "no $ENTRY entry in grub.cfg"
-  [[ -f /usr/lib/modules/7.3.0-s2rpr/modules.dep ]] || die "the experimental kernel's modules aren't there"
+  [[ -f /usr/lib/modules/7.3.0-$name/modules.dep ]] || die "that kernel's modules aren't there (7.3.0-$name)"
   grub-reboot "$ENTRY" || die "grub-reboot failed"
   env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
   [[ $(grep '^next_entry=' <<< "$env") == "next_entry=$ENTRY" ]] || die "next_entry isn't $ENTRY"
@@ -82,7 +99,7 @@ go)
   [[ $secs =~ ^[0-9]+$ ]] && ((secs >= 15 && secs <= 3600)) || { echo "sleep-test go SECONDS (15..3600)" >&2; exit 2; }
   (($# == 2)) || { echo "sleep-test go SECONDS" >&2; exit 2; }
   exec 9> /run/sleep-test.lock; flock -n 9 || die "another sleep-test go is running"
-  [[ $(uname -r) == 7.3.0-s2rpr ]] || die "this boot's kernel is $(uname -r), not the experimental one"
+  running_name > /dev/null || die "this boot's kernel is $(uname -r), not an experimental one ($NAMES)"
   [[ -f /lib/modules/$(uname -r)/modules.dep ]] || die "this kernel's modules aren't there"
   sep_bound || die "no device is bound to apple_sep"
   [[ -e $MBOX ]] || die "the loader's mailbox isn't in the device tree"
@@ -108,6 +125,7 @@ go)
     say "go $secs: WOKE after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1); $(grep -o 'wake source: .*' <<< "$lines" | tail -1)"
   else
     say "go $secs: write returned $rc after $((t1 - t0)) s, and no 'back from sleep' line: NOT a wake"
+    ((rc)) || rc=3
   fi
   grep -E 'incomplete|refus|fail|error' <<< "$lines" | head -5
   exit "$rc"

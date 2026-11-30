@@ -88,16 +88,20 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   is installed root-owned as `/usr/local/lib/sleep-drain/sleep-test`, and a
   polkit rule (`49-sleep-drain-sleep-test.rules`) lets this Mac's owner run that
   one program through pkexec without a password. It does five fixed things and
-  takes no path: `go SECONDS` (one deep sleep with the PMU RTC's alarm, on the
+  takes no path: `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
-  mailbox and the sleep driver's line required), `arm` (select that kernel's
-  plain entry for the next boot), `notes`, `status`, `restore` (the stock
-  loader back, nothing selected). The disk is writable in such a boot: a sleep
-  that resets the Mac is an unclean shutdown. Installed by hand
-  (`direct/install-direct.sh`), not by `install.sh`; undo by deleting the rule.
-  `test-kernel` keeps a test kernel's module tree from the system's
-  `linux-modules-cleanup.service` with a drop-in, and `test-kernel check <name>`
-  says whether a test kernel is whole.
+  mailbox and the sleep driver's line required; its exit status is 0 only for a
+  wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
+  kernel's plain entry for the next boot), `notes`, `status`, `restore` (the
+  stock loader back, nothing selected). The experimental kernels are a fixed
+  list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
+  branch): a new one is a change to it. The disk is writable in such a boot: a
+  sleep that resets the Mac is an unclean shutdown. Installed by hand
+  (`pkexec bash .../direct/install-direct.sh [NAME]`: the helper and the rule,
+  that kernel reinstalled and selected, the aura bundle if it isn't the live
+  one; it stops at the first step that fails, with that step's status, and its
+  transcript goes to `/var/log/sleep-drain/`), not by `install.sh`; undo by
+  deleting the rule. A restart still needs Corey, for the disk's password.
 - `sleep-drain-safe` and `safe-boot/`: the safe boot for risky experiments
   (A5). `pkexec sleep-drain-safe boot` makes the next restart, once, the
   regular kernel with its own initramfs, whose `sleepdrain-safe` hook makes
