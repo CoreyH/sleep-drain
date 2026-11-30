@@ -59,7 +59,30 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-11-30: the next run is upstream's own port** (RESEARCH.md, "Upstream's port, the first try with
+**2026-11-30, after six runs of it: upstream's port wakes this Mac, one time in six** (RESEARCH.md,
+"Upstream's PR on this Mac"). Three of the five resets had notes: each reached the last noted step before the commit (0x7a), two with
+nothing tracked left undone and one with its mask not recorded; the SoC reset within about half a minute, before any alarm. Steps 10 to 12
+and the commit itself come after that note and are still in the window. Posted on aurora-silicon/linux#3534 (comments
+7275637589 and its correction 7278478717), with an offer to read whatever olivergreg wants at the commit.
+As things are left: the stock loader back (`boot.bin.stock` is the post-update stock), the test kernel
+`s2rpr` installed (masked safe entry only; its last build has the notes on and the `incomplete` note), not
+selected; the builds and both aura bundles in `~/.local/share/sleep-drain/pr3534-20261130/`. Next, in order:
+- **Wait a day for olivergreg's answer** before more cycles: which chip theirs is (8 or 10 cores), and
+  what to read at the commit. Corey restarts the Mac for every run, and each of today's failures cost one.
+- **A note right before the commit's write** in the PR's kernel (and one after the last WFI's set-up if
+  there is room). It narrows the window: a reset with it shows the code reached the point just before the
+  write, not that the write went out; that needs evidence of its own.
+- **The differential:** Ante042's reference against the PR, **one sleep per boot for both**, as the six
+  PR runs were (each the first of its boot): six boots of the reference. Reliable there and not with the
+  PR means something in the PR's sequence on this chip; flaky there too means this Mac. Five in one boot
+  would be another test, of repeat sleeps, and changes two things at once. It needs their kernel rebuilt without the 11-27 DRM-name patch (the system's Mesa now looks for
+  "aurora"), their bundle, and `test-kernel --safe-only`.
+- **More notes, if the answer asks for them:** the notes take five bytes at 0x8308 reliably; what is read
+  at the commit is the open question, and the replay's own list (the gate word 0x2922c0044, `PHASE`, the
+  cluster words) is where to start.
+- The measurement with the USB-C meter waits for a setup that sleeps reliably.
+
+**2026-11-30, before those runs: the next run is upstream's own port** (RESEARCH.md, "Upstream's port, the first try with
 aura, and the system update"). olivergreg's draft PR aurora-silicon/linux#3534 sleeps and wakes a J314s
 with the stock first stage and aura `main` as the second; the first try here (11-27) used aura's 1.0.0b17
 release, which hangs on every wake. This Mac is now on `linux-aurora` 7.3.0.aurora1 with `mesa-aurora`,

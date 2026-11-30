@@ -5426,6 +5426,56 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Upstream's PR on this Mac: one sleep in six woke; five reset, three of them seen at the last noted step before the commit (2026-11-30)
+
+aurora-silicon/linux#3534 at 305ef36c as a test kernel, aura built unchanged from its nightly source tag of
+11-28 (26c1a85, after the wake fix 3526be04) as the second stage with that kernel's device trees rebuilt in,
+the stock m1n1 v1.6.1 first stage, a safe boot with systemd's sleep targets masked and the enclave's store
+writable (Corey's OK of 11-27). `results/pr3534-20261130/` has the table, the notes and the patches.
+
+- **It boots and offers deep sleep by default:** `/chosen/aurora,s2r-mailbox` (0x100060ee000 in one boot; the
+  boot core's RVBAR read 0x10005fec000, locked), "deep sleep is the default: boot object resumes 0".
+- **One sleep woke** (12:13, a 120 s alarm): "back from sleep, boot object resumes 0 -> 1", "wake source:
+  NUB.SPMISw3IRQ", 123 s from the entry's log line to the exit's, all eight cores back, "193 of 252 AP pins
+  changed by the sleep, all put back", nothing reported incomplete. The first deep sleep and wake on this
+  Mac with upstream's own port, and with the device tree in the second stage, which the PR lists as not
+  yet run.
+- **Five ended in a restart, and not at the alarm.** With 60 s alarms the restart "felt like about 60
+  seconds" (Corey), which read as a failed wake and was posted so; with a 120 s alarm it came in under a
+  minute, and in the last run about 30 s after the panel went dark. Each sleep was the first of its boot.
+- **How far the kernel's own notes reach:** with the PMU step notes switched on locally (0x8308; the PR has
+  them off for T6000), the **three restarts that had notes** left step **0x7a** (the first two restarts ran
+  with notes off and left nothing), and the wake's 0x7b was never written; the woken run left 0x7e ("back
+  in Linux"). 0x7a is the last note `.enter` writes, after its step 9, and it comes *before* the final
+  PMGR, clock, fabric and SIO state (steps 10 to 12), the SPMI vector, the AIC masking and the commit
+  itself. With the driver's `incomplete` mask added to that note, it read **0** in the two restarts that had
+  it: the enclave power-gated, the PMP off, the memory's clock state reached, by the driver's checks up to
+  there. So three resets got as far as 0x7a, two of them with nothing tracked left undone and the third
+  with its mask not recorded, and the failure lies anywhere from step 10 through the commit to the
+  sequencer: the notes don't say the commit went out. What speaks
+  for after the commit is the time (a reset within about 30 s, where WD1 is armed for 125 s at 0x7a and
+  150 s before the commit, and the sequencer's own WD2 bites at 30 s: RESEARCH.md, "M1 run 15") and the
+  likeness to the replay's runs. That is a reading. A note written right before the commit's write would
+  narrow the window to that write and what follows it; it would show the code got there, not that the
+  write went out, which needs evidence of its own. It is the next thing to add.
+- **What it isn't:** the alarm's time (120 s woke once and reset once); the last second before the sleep (a
+  run started 20 s after the last keypress, hands off, reset too: so not the key's release, the password
+  dialog closing or fprintd winding down); a fingerprint match (the driver refuses each verify "before
+  touching the sensor", in the run that woke as in those that didn't).
+- **Not learnt from aura:** the local breadcrumbs on its wake path (0x6008-0x600c) never landed, the woken
+  run included, so their absence says nothing; only the byte written at boot did.
+- **This Mac's chip is the 8-core M1 Pro** (2 E and 6 P cores, three to a P cluster) with 32 GB. If the Macs
+  it is reliable on are the 10-core chip, that is the first hardware difference to name; `sleep.c` uses
+  `cpu_cores_per_cluster = 4` as a bound only. A lead, not a finding.
+- **Friday's leftover:** before these runs the notes still read `a5 7e 01 01 00` from 11-27's run on the
+  older branch with aura 1.0.0b17: that kernel had got back into Linux (0x7e) and died in the resume,
+  where it had looked like no wake at all.
+- Posted on the PR with Corey's OK: the first row (comment 7275637589, which calls it a failed wake) and
+  its correction with the six runs (7278478717).
+
+**Open.** Why five in six reset here, at or after the end of the entry, and none in 25 on olivergreg's J314s; whether
+Ante042's reference, which woke on its one try here (11-27), is reliable here or was the one in six.
+
 ### Upstream's port, the first try with aura, and the system update (2026-11-27 to -30)
 
 **The first aura trial (11-27, afternoon), a hand-made mix on the old system.** olivergreg's
