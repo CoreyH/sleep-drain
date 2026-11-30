@@ -5466,8 +5466,9 @@ the one reset, what the earlier text had wrong and why), 7278478717 and 72809879
 
 **olivergreg's answer** (comment 7281948796, a minute after that edit, so written against the older text):
 - The day before, they had turned most fixed waits of the late commit into polls or dropped them, the 200 ms
-  after 0x7a among them, and suspected that for the resets. (With the count now 16 in 17, the waits have little
-  against them here.)
+  after 0x7a among them, and suspected that for the resets. **That is untested here.** Every run of ours used
+  the one kernel source, with those waits gone; the 16 in 17 pools two loader builds, safe and ordinary boots,
+  first and repeat sleeps. It says the failure was uncommon in these runs, and nothing about what the waits do.
 - **Their one known failure: an event right at the last stage of the entry** (everything powered down, the
   mailboxes cleared) "re-wakes and causes a hang that needs a force reboot"; they only get it by plugging or
   unplugging the charger at that moment. The 12:49 reset here could be that: nothing rules out an event in

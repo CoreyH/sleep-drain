@@ -68,10 +68,14 @@ entry; about 90 to 110 mW asleep on theirs; and a test branch, `test/t6000-s2r-c
 they ask us to try for its new note 0x7c. **The Mac as left:** in the experimental kernel `7.3.0-s2rpr`, the
 aura bundle live (`boot.bin.stock` kept), `aurora-test-s2rpr` selected for the next boot;
 `pkexec /usr/local/lib/sleep-drain/sleep-test restore` puts the stock loader back and clears the selection.
+**The helper and its installer (`direct/sleep-test`, `direct/install-direct.sh`) are in PR #141, not yet on
+`main`:** until it merges they are on its branch, `tool/test-kernel-modules`, and the helper is installed on
+this Mac from there.
 Next, in order:
 - **Their test branch here:** built as `7.3.0-s2rcf` in `~/.local/share/sleep-drain/cf-20261130/` (its
   `build.sh`; the source and build tree are `pr3534-20261130/linux` and `kbuild`, now on c02b26ef), installed
-  beside `s2rpr` by `direct/install-direct.sh s2rcf` (one password), then a series with the direct helper and
+  beside `s2rpr` by `direct/install-direct.sh s2rcf` (one password; the script's NAME argument comes with
+  #141), then a series with the direct helper and
   the notes read after each (`sleep-test notes`). A restart needs Corey for the disk's password.
 - **A reply on the PR** with that result and the note that our rows crossed, with Corey's OK
   (`~/.local/share/sleep-drain/drafts-20261130/`).
