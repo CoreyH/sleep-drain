@@ -47,9 +47,14 @@ used to sit in CLAUDE.md, entry for entry):
   entries in `grub.cfg`; a regular line that masks one, two or all five of them already (none said twice), words
   that only look like one (all five still added), one mask twice (refused); ten lines refused in the words
   `sepro-cmdline` refuses them in; a blacklisted `apple_sep`, which stops `sepro-cmdline` and not this; the
-  length with two kernel paths; no `grub.cfg`. And `status` in a fake safe boot whose command line has all five
-  masks (said), four or one (said to be only some, with the ones missing), none, the five after `--`, or
-  look-alikes (no line), and in a regular boot (no line).
+  length with two kernel paths; no `grub.cfg`. And `status` in a fake safe boot, which keeps what the command
+  line asks of the five apart from what is in effect (Pullfrog on #138; `systemctl` is a stub that answers
+  `show -p LoadState --value` per target): all five asked and all five shown masked (said to be masked: the only
+  case with the words in which it is); all five asked and none shown masked, as with systemd's debug generator
+  off, one shown loaded, one not-found, systemctl failing (asked, NOT IN EFFECT, with what systemd shows); four
+  or one asked (only some, the ones missing, and what is in effect); none asked and all five masked (masked,
+  not by the command line); none asked and none or four masked, the five after `--`, look-alikes (no line);
+  and a regular boot (no line). Fourteen cases, each also held to say "masked" exactly when it may.
 - `tests/test_kernel_test.py` runs `test-kernel` as uid 0 in a bubblewrap user namespace with its `TK_*` paths in
   a scratch directory, a real `.tar.zst` package made there, the real `sleep-drain-safe` (a copy reading the
   scratch `grub.cfg`) for `sepro-cmdline`, and stubs for mkinitcpio, GRUB's tools, df, pacman and uname. `install`
@@ -167,19 +172,27 @@ used to sit in CLAUDE.md, entry for entry):
   doesn't take leaves mem_sleep unwritten; deep selected before the run is said, and stays.
   `--upstream` (`upstream_*()`), in a fake boot of the upstream kernel (no `apple_s2r`, the five masks on the
   command line, a file for the boot loader's mailbox node, the sleep driver's line in the log, RTCs by name):
-  `check`'s six findings and the store's line; `go`'s order with deep the default (mem_sleep never written, the
+  `check`'s seven findings and the store's line; `go`'s order with deep the default (mem_sleep never written, the
   save, the alarm on the RTC found by name, the mark, the last look, mem; the lines since the mark, the resume
   count before and after, the second save, mem_sleep left as it is, the alarm switched off) and with deep only
   available (written, read back, and left selected). Each precondition failing alone, for `check`, `go` and
-  `go` with both options (seventeen ways: each mask missing, none, after `--`, a look-alike; no node; no line,
-  the no-mailbox line, both lines, the reference's line; deep not offered), all six at once, the log only in
-  the journal, no root, bad arguments, the lock. The store in five states not shown read-only: `check` reports
+  `go` with both options (twenty-five ways: each mask missing, none, after `--`, a look-alike; no node; no line,
+  the no-mailbox line, both lines, the reference's line; deep not offered; and, with the five words all there,
+  systemd showing each target in turn as loaded, all five as loaded, one as not-found, or systemctl failing:
+  Pullfrog on #138, the masks have to be in effect by systemd's own `LoadState=masked`, through a stub
+  `systemctl`), all seven at once, the targets masked without the words (the entry's own guard is still
+  required), the log only in the journal, no root, bad arguments, the lock. The store in five states not shown read-only: `check` reports
   it open and names the option; `go` refuses without `--xart-writable-ok` in words that say what it stands for;
   with it, it says the store is writable, marks the log with that, and goes on; read-only at the start and not
   at the last look, with and without the option. The wake: the PMU's RTC as rtc0, as rtc2, one of two with a
   device node; none, no RTC, no device node, two candidates (`go` stops, `--no-timed-wake` goes on with no
   rtcwake call); `--rtc` naming one of two, one not named as the PMU's, one that isn't there; `--no-timed-wake`
-  with an RTC there. The save, rtcwake, the mailbox node gone at the last look, the write of mem and the second
+  with an RTC there. An RTC that isn't a wake source (Pullfrog on #138; the stub rtcwake takes any alarm, as
+  `rtcwake -m no` does): the PMU's RTC with `device/power/wakeup` reading disabled, something else, or not
+  there: `check` says no timed wake can be armed and why, `go` and `go --rtc rtc1` stop with nothing written
+  and no rtcwake call, `--no-timed-wake` goes on; of two named as the PMU's the one that is a wake source is
+  armed; `--rtc` naming one that isn't is refused. And for the reference mode's rtc1 (`wake_source()`): no
+  alarm, said with the reason, and the attempt made unarmed. The save, rtcwake, the mailbox node gone at the last look, the write of mem and the second
   save failing. What the upstream driver's log lines look like is taken from the brief, not from a boot.
 - `tests/safe_boot_save_test.py` runs `sleep-drain-safe save` in a fake safe boot and `collect` in a fake next
   boot (a `mktemp -d` that names nothing among its cases: `collect` ends there with the tar kept).
