@@ -5449,12 +5449,15 @@ its first sleep. So the night was the real thing:
 
 **The drain** (`sleep-drain.log.lines`): the gauge's energy 32.946 Wh before and 30.826 Wh at the wake,
 2.12 Wh in 17.12 h: **124 mW** (`avg_mw=124`, `valid=yes`); by its charge, 186 mAh at about 11.5 V, the same.
-A minute after the wake the gauge read 31.304 Wh and 2746 mAh, which makes it 96 mW: the gauge moves in
-steps and settles after a wake, so the night's figure is **about 100 to 125 mW**, 4% of the battery in 17
-hours. olivergreg's is 90 to 110 mW. The last s2idle night with the same hook (2026-11-26, 7.2.11, 25
-minutes) was 1942 mW by the coulomb counter. That counter (`cc`) didn't move across the deep sleep
-(`avg_mw_cc=0`): the SMC doesn't count while the SoC is down, so **`avg_mw_cc` can't be used for deep
-sleeps; `avg_mw`, the gauge's energy, is the figure, on long sleeps only**.
+A reading by hand about a minute after the wake (`manual-reading.txt`: not a tool's sample, and its time is
+known only to the minute) gave 31.304 Wh and 2746 mAh, which makes it 96 mW: the gauge moves in steps and
+settles after a wake, so the night's figure is **about 100 to 125 mW**, 4% of the battery in 17 hours; the
+archived sample is the hook's, 124 mW. olivergreg's is 90 to 110 mW. The last s2idle night with the same hook (2026-11-26, 7.2.11, 25
+minutes) was 1942 mW by the coulomb counter. That counter (`cc`) went from -3030797 to -3032285 across the
+deep sleep, which at the logged voltage is about 0.3 mW (`avg_mw_cc=0`) where the gauge's energy and charge
+both say over a hundred: on this run it underreports by far. Why isn't shown (a guess: it isn't advanced
+while the SoC is down). So **`avg_mw_cc` isn't to be used for deep sleeps until that is understood;
+`avg_mw`, the gauge's energy, is the figure, on long sleeps only**.
 
 **Also found.**
 - **This kernel's PMU clock takes an alarm at most 3600 s ahead** (`APPLE_PMU_RTC_MAX_DELAY` in
