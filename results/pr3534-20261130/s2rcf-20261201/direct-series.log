@@ -1,0 +1,10 @@
+2026-12-01T10:02:33+01:00 7.3.0-s2rpr armed: the next boot is aurora-test-s2rcf
+2026-12-01T10:05:38+01:00 7.3.0-s2rcf armed: the next boot is aurora-test-s2rpr
+2026-12-01T10:05:38+01:00 7.3.0-s2rcf go 60: starting (sleep-test 6034-1796115938)
+2026-12-01T10:05:49+01:00 7.3.0-s2rcf go 60: WOKE after 11 s: boot object resumes 0 -> 1; wake source: SMC.OutboxNotEmpty
+2026-12-01T10:06:02+01:00 7.3.0-s2rcf go 60: starting (sleep-test 6626-1796115962)
+2026-12-01T10:07:09+01:00 7.3.0-s2rcf go 60: WOKE after 67 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+2026-12-01T10:07:15+01:00 7.3.0-s2rcf go 60: starting (sleep-test 6904-1796116035)
+2026-12-01T10:07:17+01:00 7.3.0-s2rcf go 60: WOKE after 2 s: boot object resumes 2 -> 3; wake source: SMC.OutboxNotEmpty
+2026-12-01T10:07:23+01:00 7.3.0-s2rcf go 30: starting (sleep-test 7125-1796116043)
+2026-12-01T10:07:26+01:00 7.3.0-s2rcf go 30: WOKE after 3 s: boot object resumes 3 -> 4; wake source: SMC.OutboxNotEmpty

@@ -64,10 +64,15 @@ Lid closed at 16:45, opened at 09:52: 17 hours, woke on the lid, about 100 to 12
 4% of the battery. 20 wakes in 21 sleeps of the PR's kernel now. **The Mac as left:** still that boot of
 `7.3.0-s2rpr`, the aura bundle live, `aurora-test-s2rpr` selected for the next boot; `s2rcf` (olivergreg's test
 branch, notes on) installed beside it, not yet booted. Next, in order:
-- **The reply on aurora-silicon/linux#3534** with the night and the count, with Corey's OK
-  (`~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`).
-- **Their test branch:** `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rcf`, a restart (Corey, for the
-  disk's password), a series with the helper, `sleep-test notes` after each (do they reach 0x7c).
+- **The reply on aurora-silicon/linux#3534: one reply, after the test branch's series below.** Corey,
+  12-01: "lets wait until we have data from this morning to post to oliver". It carries the night, the count
+  and the branch's result (draft: `~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`, to be
+  brought up to date and shown to Corey for the OK before it goes).
+- **Their test branch, begun 12-01** (RESEARCH.md, "The author's test branch, first boot"): booted, four
+  sleeps, four wakes, three by the keyboard within seconds, one by the alarm; Corey needed the Mac and the
+  series is paused. **The Mac as left then:** running `7.3.0-s2rcf`, `aurora-test-s2rpr` selected for the next
+  boot. When Corey says: a series by the alarm with nobody at the keyboard (60 s, short ones, 300 s), a long
+  one; then the one reply above.
 - **Making it the daily setup, if Corey wants to keep sleeping this way:** it holds only while the test kernel
   and the bundle are selected by hand; the lasting way is the PR merged and Omarchy's packages carrying it
   with aura. Until then: `sleep-test arm s2rpr` before each restart, or a GRUB default (ask Corey first).

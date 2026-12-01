@@ -1,0 +1,35 @@
+diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
+index b1bf668ce..1f59b6aca 100644
+--- i/drivers/soc/apple/sleep-t6000.h
++++ w/drivers/soc/apple/sleep-t6000.h
+@@ -1754,6 +1754,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+ 	t6000_nco_enable();
+ 
+ 	sleep_note(s, 0x7a);
++	/* local: which steps of this entry did not complete, for after a reset (bit 7: written) */
++	sleep_note_at(s, 4, 0x80 | (t->incomplete & 0x7f));
+ 	t6000_wdt_arm(s, 125);
+ 
+ 	/* 10. Final PMGR, clock, fabric p-state and SIO state for the S2R sequencer */
+@@ -2077,7 +2079,7 @@ static const struct apple_sleep_soc t6000_sleep_soc = {
+ 	.early_context = true,
+ 	/* The safety net is WD1, armed by the operations themselves. */
+ 	.no_wd2 = true,
+-	.no_pmu_notes = true,
++	.no_pmu_notes = false,	/* local: the notes on, for the trial on this J314s */
+ 	.smc_gen1_keys = true,
+ 	.smc_before_peers = true,
+ 	.enclave_first = true,
+diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
+index f94f543aa..10e009699 100644
+--- i/drivers/soc/apple/sleep.c
++++ w/drivers/soc/apple/sleep.c
+@@ -5298,7 +5298,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
+ 
+ static bool sleep_notes_on(struct apple_sleep *s)
+ {
+-	return s && s->spmi && s->soc->untested && !s->soc->no_pmu_notes &&
++	return s && s->spmi && !s->soc->no_pmu_notes &&	/* local: without the untested condition */
+ 	       READ_ONCE(sleep_pmu_notes);
+ }
+ 

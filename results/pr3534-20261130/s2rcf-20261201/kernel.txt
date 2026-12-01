@@ -1,0 +1,50 @@
+[    0.063260] apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+[    1.033454] pci 0000:00:00.0: PME# supported from D0 D3hot D3cold
+[    1.033997] pci 0000:00:01.0: PME# supported from D0 D3hot D3cold
+[    1.038074] pci 0000:01:00.0: PME# supported from D0 D1 D2 D3hot D3cold
+[    1.039199] pci 0000:01:00.1: PME# supported from D0 D1 D2 D3hot D3cold
+[    1.043453] pci 0000:02:00.0: PME# supported from D1 D2 D3hot D3cold
+[  101.728588] sleep-test 6034-1796115938: writing mem, alarm 60 s on rtc1
+[  101.867131] PM: suspend entry (deep)
+[  102.357264] apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  102.357264] apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  102.386217] apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+[  102.386221] apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[  102.388742] macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 10 00 00 00 00 00 00: trackpadkeyboard
+[  102.398427] sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  102.398680] hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  102.402593] brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  103.438383] PM: suspend exit
+[  116.343928] sleep-test 6626-1796115962: writing mem, alarm 60 s on rtc1
+[  116.385784] PM: suspend entry (deep)
+[  116.875436] apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  116.875436] apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  116.904868] apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 1 -> 2
+[  116.904871] apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+[  116.907399] macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+[  116.916615] sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  116.918711] hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  116.919996] brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  121.814528] PM: suspend exit
+[  127.897148] sleep-test 6904-1796116035: writing mem, alarm 60 s on rtc1
+[  127.974247] PM: suspend entry (deep)
+[  128.442963] apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  128.442963] apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  128.472306] apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 2 -> 3
+[  128.472310] apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[  128.474857] macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 10 00 00 00 00 00 00: trackpadkeyboard
+[  128.484045] sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  128.484046] brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  128.486541] hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  129.523999] PM: suspend exit
+[  135.620076] sleep-test 7125-1796116043: writing mem, alarm 30 s on rtc1
+[  135.647399] PM: suspend entry (deep)
+[  136.125596] apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  136.125596] apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[  136.154994] apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 3 -> 4
+[  136.154998] apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[  136.157528] macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 10 00 00 00 00 00 00: trackpadkeyboard
+[  136.166266] sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  136.166282] hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[  136.168748] brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[  137.210862] PM: suspend exit

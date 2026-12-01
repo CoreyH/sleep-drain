@@ -5426,6 +5426,31 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The author's test branch, first boot: four sleeps, four wakes, three of them by the keyboard seconds in (2026-12-01)
+
+`7.3.0-s2rcf`: `olivergreg/linux` `test/t6000-s2r-commit-fixes` at c02b26ef with the local notes-on patch
+(`results/pr3534-20261130/s2rcf-20261201/kernel-notes-on-cf.patch`, `build.sh`), the same aura bundle (its
+t600x device trees are byte for byte the PR's), an ordinary boot, on battery. It booted to the desktop with
+its modules, `apple_sep` bound, Wi-Fi connected. Corey was using the Mac, and stopped the series after four:
+
+| Alarm | Result | Wake source |
+| --- | --- | --- |
+| 60 s | woke after 11 s | `SMC.OutboxNotEmpty`; wake record "trackpadkeyboard" |
+| 60 s | woke after 67 s | `NUB.SPMISw3IRQ`, the alarm |
+| 60 s | woke after 2 s | `SMC.OutboxNotEmpty`; "trackpadkeyboard" |
+| 30 s | woke after 3 s | the same |
+
+- **Four of four came back through the boot object** ("resumes 0 -> 1" to "3 -> 4"), nothing reported
+  incomplete, the notes `a5 7e 03 04 80` after the fourth. A wake overwrites the entry's last note (0x7b,
+  0x7d, 0x7e follow), so **0x7c itself is never read after a wake; a wake shows the entry passed it.** No
+  sleep of this branch has failed here, so the note hasn't been needed yet.
+- **A key or the trackpad wakes it**, and this branch's SMC driver names the reason. The 11, 2 and 3 s are the
+  helper's time for the whole write of `mem`, entry and resume together: they don't say when the key came
+  within it. So these say nothing about olivergreg's one known failure (an event at the last stage of the
+  entry hangs the Mac), for or against.
+- The one alarm sleep took 67 s by the same measure where the PR's took 62 for the same alarm. One sample.
+- Not run yet: a series by the alarm with nobody at the keyboard, a long sleep, a lid close.
+
 ### The first night in deep sleep: 17 hours on a lid close, about 100 to 125 mW, woke on the lid (2026-11-30 to 12-01)
 
 **What ran.** The PR's kernel (`7.3.0-s2rpr`, 305ef36c, notes on), the same ordinary boot as the twelve sleeps
