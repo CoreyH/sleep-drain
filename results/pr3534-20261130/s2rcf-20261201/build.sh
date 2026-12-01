@@ -11,7 +11,9 @@ cd "$P/linux" || exit 1
 # a rerun can't make a package of this name from another commit or without the patch; that build's own source was
 # confirmed afterwards (HEAD, git status, and the branch's own strings in sleep.o and the image).
 [[ $(git rev-parse HEAD) == c02b26ef258146f91e40b8c87a6146c9b9dd1b63 ]] || { echo "the source tree isn't at c02b26ef"; exit 1; }
-git diff | cmp -s - "$D/kernel-notes-on-cf.patch" || { echo "the tree's changes aren't kernel-notes-on-cf.patch"; exit 1; }
+# Against HEAD, not the index: a staged change is compiled too. The prefixes are the archived patch's.
+git diff --src-prefix=i/ --dst-prefix=w/ HEAD -- | cmp -s - "$D/kernel-notes-on-cf.patch" ||
+  { echo "the tree's changes against HEAD aren't kernel-notes-on-cf.patch"; exit 1; }
 cp "$P/kbuild/.config" "$D/config-before" || exit 1
 scripts/config --file "$P/kbuild/.config" --set-str LOCALVERSION "-s2rcf" || exit 1
 make LLVM=1 O=../kbuild LOCALVERSION= olddefconfig > "$D/kconfig.log" 2>&1 || { echo "olddefconfig failed"; exit 1; }
