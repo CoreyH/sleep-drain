@@ -5426,6 +5426,51 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The first night in deep sleep: 17 hours on a lid close, about 100 to 125 mW, woke on the lid (2026-11-30 to 12-01)
+
+**What ran.** The PR's kernel (`7.3.0-s2rpr`, 305ef36c, notes on), the same ordinary boot as the twelve sleeps
+below, unmodified aura as the second stage, on battery, nothing attached. Corey: "its the end of the day so
+let's just do a overnight sleep test yeah?" Flags in `/etc/sleep-drain/` that night: `radios-off` (the hook
+switched the radios off before the sleep) and `off-after` (not armed: "no-alarm-rtc", the hook doesn't know
+this kernel's PMU clock). `wake=on pcie=on`.
+
+**What was planned and what happened instead.** The plan was a loop of 59-minute sleeps by the alarm through
+the direct helper until 07:30, lid open (`results/pr3534-20261130/night-20261130/overnight.sh`). Corey was
+never told to leave the lid open: the loop was started without a word to them. They closed the lid 77 s into
+its first sleep. So the night was the real thing:
+- 16:44:16 the loop's first sleep (alarm 3540 s). 16:45:33 "Lid closed": the Mac **woke on the lid closing**
+  ("wake source: SMC.OutboxNotEmpty", resumes 14 -> 15), and logind suspended it at once, **through
+  systemd for the first time on this kernel** (user.slice frozen, both sleep hooks run, "PM: suspend entry
+  (deep)" at 16:45:35).
+- 09:52:53 "Lid opened": **woke on the lid** (the same wake source, resumes 15 -> 16), 61,639 s later
+  (17 h 7 min). The same known lines as every wake; Wi-Fi reconnected, Bluetooth powered; the notes read
+  `a5 7e 03 10 80` (back in Linux, attempt 16, nothing incomplete). One boot, sixteen wakes.
+- The loop, frozen in its three-minute wait all night, was stopped at 09:53 before its next sleep.
+
+**The drain** (`sleep-drain.log.lines`): the gauge's energy 32.946 Wh before and 30.826 Wh at the wake,
+2.12 Wh in 17.12 h: **124 mW** (`avg_mw=124`, `valid=yes`); by its charge, 186 mAh at about 11.5 V, the same.
+A reading by hand about a minute after the wake (`manual-reading.txt`: not a tool's sample, and its time is
+known only to the minute) gave 31.304 Wh and 2746 mAh, which makes it 96 mW: the gauge moves in steps and
+settles after a wake, so the night's figure is **about 100 to 125 mW**, 4% of the battery in 17 hours; the
+archived sample is the hook's, 124 mW. olivergreg's is 90 to 110 mW. The last s2idle night with the same hook (2026-11-26, 7.2.11, 25
+minutes) was 1942 mW by the coulomb counter. That counter (`cc`) went from -3030797 to -3032285 across the
+deep sleep, which at the logged voltage is about 0.3 mW (`avg_mw_cc=0`) where the gauge's energy and charge
+both say over a hundred: on this run it underreports by far. Why isn't shown (a guess: it isn't advanced
+while the SoC is down). So **`avg_mw_cc` isn't to be used for deep sleeps until that is understood;
+`avg_mw`, the gauge's energy, is the figure, on long sleeps only**.
+
+**Also found.**
+- **This kernel's PMU clock takes an alarm at most 3600 s ahead** (`APPLE_PMU_RTC_MAX_DELAY` in
+  `rtc-apple-pmu.c`, "the suspend-to-idle limit"): `rtcwake -s 3600` is refused, which the helper reports as
+  "couldn't arm rtc1" (`night-first-try.log`). The helper's own limit of 3600 is one too many; 3540 works.
+- The gauge read right after a short wake still shows the value from before the sleep, and drops ten seconds
+  later: a short sleep's before and after say nothing.
+- After the wake: `omarchy-sleep-lock.service` and `omarchy-wifi-resume-fix.service` failed (the second's
+  program isn't installed), and Touch ID refuses as it has since the kernel update. None is the sleep's.
+
+**The count for the PR at 305ef36c on this Mac: 20 wakes in 21 sleeps**, by the alarm, by the lid closing
+and by the lid opening, first-of-boot and repeated, 15 s to 17 hours.
+
 ### Twelve deep sleeps in a row in one ordinary boot; the PR's author answers, and has a test branch (2026-11-30, late afternoon)
 
 **How these were run.** Corey, after the afternoon's rounds: "can we get it so you can run the tests directly?

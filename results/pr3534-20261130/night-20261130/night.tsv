@@ -1,0 +1,2 @@
+start	end	asked_s	slept_s	energy_before_uWh	energy_after_uWh	charge_before_uAh	charge_after_uAh	result
+2026-11-30T16:44:16+01:00	2026-11-30T16:45:33+01:00	3540	77	33071400	33276600	2901000	2919000	rc=0 go 3540: WOKE after 77 s: boot object resumes 14 -> 15; wake source: SMC.OutboxNotEmpty

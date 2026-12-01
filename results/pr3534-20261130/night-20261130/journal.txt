@@ -1,0 +1,36 @@
+Nov 30 16:44:16 pkexec[350117]: corey: Executing command [USER=root] [TTY=unknown] [CWD=/home/corey/src/sleep-drain] [COMMAND=/usr/local/lib/sleep-drain/sleep-test go 3540]
+Nov 30 16:44:16 unknown: sleep-test 350117-1796053456: writing mem, alarm 3540 s on rtc1
+Nov 30 16:44:16 kernel: PM: suspend entry (deep)
+Nov 30 16:45:33 systemd-logind[952]: Lid closed.
+Nov 30 16:45:33 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Nov 30 16:45:33 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Nov 30 16:45:33 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Nov 30 16:45:33 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Nov 30 16:45:33 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 14 -> 15
+Nov 30 16:45:33 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Nov 30 16:45:33 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Nov 30 16:45:33 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Nov 30 16:45:33 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+Nov 30 16:45:33 kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+Nov 30 16:45:33 kernel: PM: suspend exit
+Nov 30 16:45:33 systemd-logind[952]: Suspending...
+Nov 30 16:45:34 systemd-sleep[350592]: Successfully froze unit 'user.slice'.
+Nov 30 16:45:34 systemd-sleep[350607]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Nov 30 16:45:35 systemd-sleep[350592]: Performing sleep operation 'suspend'...
+Nov 30 16:45:35 kernel: PM: suspend entry (deep)
+Dec 01 09:52:53 systemd-logind[952]: Lid opened.
+Dec 01 09:52:53 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 01 09:52:53 systemd-sleep[350592]: System returned from sleep operation 'suspend'.
+Dec 01 09:52:53 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 01 09:52:53 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 01 09:52:53 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 01 09:52:53 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 15 -> 16
+Dec 01 09:52:53 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 01 09:52:53 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 01 09:52:53 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+Dec 01 09:52:53 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 01 09:52:53 kernel: Bluetooth: hci0: power lost in the sleep, rebinding the driver
+Dec 01 09:52:53 kernel: PM: suspend exit
+Dec 01 09:52:53 systemd-sleep[351236]: cat: '/sys/class/rfkill/rfkill*/type': No such file or directory
+Dec 01 09:52:53 systemd-sleep[351238]: cat: '/sys/class/rfkill/rfkill*/type': No such file or directory
+Dec 01 09:52:54 systemd-sleep[350592]: Successfully thawed unit 'user.slice'.

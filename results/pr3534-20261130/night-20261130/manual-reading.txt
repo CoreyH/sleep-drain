@@ -1,0 +1,8 @@
+A reading by hand after the wake of 2026-12-01 09:52:53, from /sys/class/power_supply/macsmc-battery, in the
+session's shell between 09:53:24 and about 09:55 (the command's own time wasn't recorded):
+
+energy_now  31304400 uWh
+charge_now  2746000 uAh
+capacity    53
+
+The hook's post sample at 09:52:53 (sleep-drain.log.lines) read 30825600 uWh and 2704000 uAh.
