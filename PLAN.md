@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-11-30. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-01. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -59,7 +59,24 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-11-30, late afternoon: sixteen wakes in seventeen; Claude runs the sleeps itself** (RESEARCH.md,
+**2026-12-01, morning: the first night in deep sleep worked** (RESEARCH.md, "The first night in deep sleep").
+Lid closed at 16:45, opened at 09:52: 17 hours, woke on the lid, about 100 to 125 mW (s2idle: about 1.9 W),
+4% of the battery. 20 wakes in 21 sleeps of the PR's kernel now. **The Mac as left:** still that boot of
+`7.3.0-s2rpr`, the aura bundle live, `aurora-test-s2rpr` selected for the next boot; `s2rcf` (olivergreg's test
+branch, notes on) installed beside it, not yet booted. Next, in order:
+- **The reply on aurora-silicon/linux#3534** with the night and the count, with Corey's OK
+  (`~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`).
+- **Their test branch:** `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rcf`, a restart (Corey, for the
+  disk's password), a series with the helper, `sleep-test notes` after each (do they reach 0x7c).
+- **Making it the daily setup, if Corey wants to keep sleeping this way:** it holds only while the test kernel
+  and the bundle are selected by hand; the lasting way is the PR merged and Omarchy's packages carrying it
+  with aura. Until then: `sleep-test arm s2rpr` before each restart, or a GRUB default (ask Corey first).
+- **The helper's limit** to 3540 s, and **the report's column** for deep sleeps (`avg_mw`, not `avg_mw_cc`).
+- **The nights' power-off hook** has nothing to arm on this kernel, and with 100 mW asleep it may not be
+  needed; decide with Corey. The `radios-off` flag was on for the night: one night without it.
+- **The measurement** with the USB-C meter, if a second figure is wanted.
+
+**2026-11-30, late afternoon, continued above: sixteen wakes in seventeen; Claude runs the sleeps itself** (RESEARCH.md,
 "Twelve deep sleeps in a row"). The PR's kernel booted as an ordinary system woke twelve times out of twelve
 in one boot (15 s to 300 s alarms), run through `direct/sleep-test` without a password or a restart between
 them. On aurora-silicon/linux#3534 our three comments are now one (7275637589; 7278478717 and 7280987977 are
