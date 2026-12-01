@@ -5444,11 +5444,11 @@ its modules, `apple_sep` bound, Wi-Fi connected. Corey was using the Mac, and st
   incomplete, the notes `a5 7e 03 04 80` after the fourth. A wake overwrites the entry's last note (0x7b,
   0x7d, 0x7e follow), so **0x7c itself is never read after a wake; a wake shows the entry passed it.** No
   sleep of this branch has failed here, so the note hasn't been needed yet.
-- **A key or the trackpad wakes it**, and this branch's SMC driver names the reason. Two of those events came
-  2 and 3 s after the write, so close behind the entry. That is near olivergreg's one known failure (an event
-  at the last stage of the entry hangs the Mac), and here it woke each time. Three events aren't a test of
-  that window: its width isn't known, and nothing shows these fell inside it.
-- The one alarm sleep took 67 s by the system clock where the PR's took 62 for the same alarm. One sample.
+- **A key or the trackpad wakes it**, and this branch's SMC driver names the reason. The 11, 2 and 3 s are the
+  helper's time for the whole write of `mem`, entry and resume together: they don't say when the key came
+  within it. So these say nothing about olivergreg's one known failure (an event at the last stage of the
+  entry hangs the Mac), for or against.
+- The one alarm sleep took 67 s by the same measure where the PR's took 62 for the same alarm. One sample.
 - Not run yet: a series by the alarm with nobody at the keyboard, a long sleep, a lid close.
 
 ### The first night in deep sleep: 17 hours on a lid close, about 100 to 125 mW, woke on the lid (2026-11-30 to 12-01)
