@@ -17,6 +17,8 @@ eleven sleeps of the test branch with the alarm armed, 20 s to 59 minutes, all c
 and two by a key (`series.tsv`; `series.sh` ran them).
 Its `lid/` is a 72-minute lid close that woke, `lid-charger/` the charger plugged in under a closed lid (a
 clean wake, then the kernel's own re-entry refused by the SMC's prepare), `s2idle/` one s2idle sleep that woke.
+`guard-path/` copies 12-01's lid close as `sleep-guard` made it (the suspend 32 s after the lid, the panel off
+first; `s2rcf-20261201/lid-hang/journal-guard.txt` has that day's lines) with the charger: no hang.
 
 Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
 7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second

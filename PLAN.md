@@ -59,6 +59,19 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-02, evening: 12-01's lid close was `sleep-guard`'s; a copy of it didn't hang; the guard has a bug**
+(RESEARCH.md, the same section, parts 2c and 4). `7.3.0-s2rcf`: 24 wakes in 25. Seven dark wakes for the charger under a
+closed lid (six in the lid-and-charger runs, plugged and pulled, a minute in and at the close; the seventh in
+the copy below): the re-entry refused every time, no hang. The
+hang of 12-01 began 33 s after the lid closed (the guard's grace at 14%, its power-off refused), the panel
+already off; `guard-path.sh` copies that, and one run with the charger didn't hang. First in order now:
+- **Fix `sleep-guard`'s power-off:** `systemctl poweroff --check-inhibitors=yes` as root refuses while Corey
+  is logged in ("User corey is logged in on tty1"), so the guard suspends at low battery instead. A code
+  change with its test, a PR. Until then a low battery sleeps; on a deep-sleep kernel that costs little, on
+  the regular kernel's s2idle it is the hard power loss the guard exists to prevent.
+- **The hang itself: not reproduced, and out of cheap tries.** What 12-01 had that no run since did: the
+  battery at 14%. If it comes again, the notes and the caps lock LED first. Otherwise olivergreg's answer.
+
 **2026-12-02, late afternoon: a lid close wakes; a charger under a closed lid wakes it and the re-entry is refused**
 (RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18 at that point (19 in 20 after the repeats below). A 72-minute lid close woke
 on the lid. Lid closed, charger in a minute later: a clean deep wake ("USB-C_plug"), a dark wake whose

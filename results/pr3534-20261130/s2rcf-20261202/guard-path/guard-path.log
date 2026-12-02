@@ -1,0 +1,4 @@
+2026-12-02T16:41:36+01:00 inhibitor held (pid 51101), kernel 7.3.0-s2rcf, battery Discharging 94%, waiting up to 10 min for the lid
+2026-12-02T16:43:36+01:00 lid closed; ac online: 0
+2026-12-02T16:44:08+01:00 32 s on: releasing the inhibitor and suspending; ac online: 0
+2026-12-02T16:45:31+01:00 after the suspend call: awake
