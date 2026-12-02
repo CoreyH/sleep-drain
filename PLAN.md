@@ -60,7 +60,7 @@ this section where they differ.
   2026-11-16).
 
 **2026-12-02, late afternoon: a lid close wakes; a charger under a closed lid wakes it and the re-entry is refused**
-(RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18. A 72-minute lid close woke
+(RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18 at that point (19 in 20 after the repeats below). A 72-minute lid close woke
 on the lid. Lid closed, charger in a minute later: a clean deep wake ("USB-C_plug"), a dark wake whose
 re-entry the SMC's prepare refused (-16), systemd's fall-back to s2idle over at once, the Mac awake under the
 closed lid. No hang. s2idle by itself wakes (61 s, the alarm). Corey doesn't remember 12-01's charger.
