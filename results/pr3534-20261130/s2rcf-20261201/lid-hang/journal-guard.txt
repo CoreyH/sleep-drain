@@ -1,0 +1,17 @@
+Dec 01 12:58:37 sleep-guard[999]: battery at 14% on battery (threshold 15%): lid close will power off
+Dec 01 12:59:40 systemd-logind[954]: Lid closed.
+Dec 01 12:59:42 sleep-guard[999]: lid closed at 14% on battery: powering off in 30s unless it opens or AC returns
+Dec 01 12:59:46 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 01 13:00:13 systemctl[100063]: User corey is logged in on tty1.
+Dec 01 13:00:13 systemctl[100063]: Please retry operation after closing inhibitors and logging out other users.
+Dec 01 13:00:13 sleep-guard[999]: poweroff refused by an inhibitor: suspending instead
+Dec 01 13:00:13 systemctl[100063]: 'systemd-inhibit' can be used to list active inhibitors.
+Dec 01 13:00:13 systemctl[100063]: Alternatively, ignore inhibitors and users with 'systemctl poweroff -i'.
+Dec 01 13:00:13 sleep-guard[999]: lid close suspends normally again
+Dec 01 13:00:13 systemd-logind[954]: suspend requested from client PID 100064 ('systemctl') (unit sleep-guard.service)...
+Dec 01 13:00:13 systemd-logind[954]: The system will suspend now!
+Dec 01 13:00:13 systemd[1]: Reached target Sleep.
+Dec 01 13:00:13 systemd[1]: Starting System Suspend...
+Dec 01 13:00:13 systemd-sleep[100171]: Successfully froze unit 'user.slice'.
+Dec 01 13:00:13 systemd-sleep[100179]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 01 13:00:14 systemd-sleep[100171]: Performing sleep operation 'suspend'...
