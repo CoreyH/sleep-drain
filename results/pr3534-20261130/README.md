@@ -13,7 +13,8 @@ in one ordinary (not safe) boot of the same kernel, all woke: `direct-series.log
 `s2rcf-20261201/` is the author's test branch (`7.3.0-s2rcf`), first boot, and in `lid-hang/` the one sleep of it
 that didn't come back (a lid close; the notes read after, the hook's line, the journal's last lines).
 `night-20261201/` is a second night on the PR's kernel (21.5 hours, woke on the lid). `s2rcf-20261202/` is
-eleven alarm sleeps of the test branch, 20 s to 59 minutes, all woke (`series.tsv`; `series.sh` ran them).
+eleven sleeps of the test branch with the alarm armed, 20 s to 59 minutes, all came back, nine by the alarm
+and two by a key (`series.tsv`; `series.sh` ran them).
 
 Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
 7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second

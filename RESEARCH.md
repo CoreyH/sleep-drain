@@ -5426,7 +5426,7 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
-### The test branch hangs on its first lid close; a second night on the PR; eleven alarm sleeps of the branch all wake (2026-12-01 to 12-02)
+### The test branch hangs on its first lid close; a second night on the PR; eleven timed sleeps of the branch all come back, nine by the alarm and two by a key (2026-12-01 to 12-02)
 
 Three things, in the order they happened. Files: `results/pr3534-20261130/s2rcf-20261201/lid-hang/`,
 `night-20261201/`, `s2rcf-20261202/`.
@@ -5444,10 +5444,10 @@ light up", held the power key. The next boot started 13:14:26 (the PR's kernel, 
   where the resume stopped. The journal has nothing after 13:00:14, not even the kernel's "suspend entry".
 - **The charger may have gone in around the close: to ask Corey.** The battery read 14% (8.85 Wh) in the
   `pre` line at 13:00:14 with `ac=0`, "Charging" at 44% at 13:17:52, and 29.66 Wh at 13:24:10: 20.8 Wh in 24
-  minutes at most. If it only went in when Corey found the Mac dead (13:12 or so), that is about 90 W into the
+  minutes at most. If it only went in when Corey found the Mac dead (13:12 or so), that is about 100 W into the
   battery for 12 minutes, more than a 96 W charger can put there (which charger it was isn't recorded). So it was probably plugged in soon after the lid closed,
-  while the Mac was going down or asleep. That is a reading of gauge figures, not an observation, and the
-  gauge is coarse (below). It matters because olivergreg's one known failure is a charger event at the end of
+  while the Mac was going down or asleep. That is a reading of two gauge figures with a forced restart between them, not an observation, and the
+  gauge is coarse (below): provisional until Corey says. It matters because olivergreg's one known failure is a charger event at the end of
   the entry (a hang), and a charger event during deep sleep is a wake nobody has tried here.
 - What else differed from every sleep of this branch that woke: through systemd (the user slice frozen, the
   `radios-off` hook), the lid shut, the battery at 14%, three hours of use before it. The PR's kernel has
@@ -5477,7 +5477,7 @@ boot, on battery (48%), lid open, the helper's `go` from a loop (`series.sh`; no
 | 3540, 3540 s | 3542, 3542 s | the alarm |
 | 3540 s | 1320 s | Corey, a key 22 minutes in: the same |
 
-- **Eleven of eleven woke**, "resumes 0 -> 1" to "10 -> 11", nothing incomplete, notes `a5 7e 03 0b 80` at the
+- **Eleven of eleven woke, nine by the alarm and two by a key**, "resumes 0 -> 1" to "10 -> 11", nothing incomplete, notes `a5 7e 03 0b 80` at the
   end. With 12-01's four: **15 wakes in 16 sleeps of this branch, the one failure its only lid close.**
 - **An hour asleep doesn't bring the hang**, nor does a key 22 minutes into a sleep. So the hang isn't a
   matter of time alone, up to an hour. Untested still: a lid close on this branch, and a charger event.
@@ -5485,7 +5485,7 @@ boot, on battery (48%), lid open, the helper's `go` from a loop (`series.sh`; no
   `MBSE 0x10030`, `MBSW 00 10 ...`, "trackpadkeyboard". The PR's kernel prints the record without names: the
   lid's opening on 12-02 was `MBSE 0x10030`, `MBSW 00 01 ...`.
 - **No power figure from this series: the gauge is too coarse.** Its `energy_now` moved by 0.2 to 0.4 Wh
-  between readings 15 s apart (down in eight of the eleven pairs, up in two), and one reading right after a wake was 2 Wh above the next
+  between readings 15 s apart (down in nine of the eleven pairs, up in two), and one reading right after a wake was 2 Wh above the next
   (`series.tsv`, 11:17). From the first long sleep's start to the end of the series (2 h 21 min, some two
   minutes of it awake) it fell 0.26 Wh, about 110 mW; with readings that far apart in error that says "of
   the order of 100 mW" and no more.

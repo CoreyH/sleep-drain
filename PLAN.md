@@ -59,10 +59,10 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-02, early afternoon: the test branch hung once, on its only lid close; by the alarm it wakes every time**
+**2026-12-02, early afternoon: the test branch hung once, on its only lid close; eleven timed sleeps all came back**
 (RESEARCH.md, "The test branch hangs on its first lid close"). `7.3.0-s2rcf`: 15 wakes in 16 sleeps; the one
 failure is the lid close of 12-01 13:00 (notes `a5 7e 03 05 80`: the wake came back as far as the kernel, then
-nothing; power key). Eleven alarm sleeps on 12-02, 20 s to 59 minutes, all woke. `7.3.0-s2rpr`: a second night,
+nothing; power key). Eleven sleeps with the alarm armed on 12-02, 20 s to 59 minutes, all came back: nine by the alarm, two by a key. `7.3.0-s2rpr`: a second night,
 21.5 hours on a lid close, woke on the lid, about 55 mW by the gauge (the first night: 100 to 125; not
 explained); 21 wakes in 22. **The Mac as left:** running `7.3.0-s2rcf`, awake, on battery, the aura bundle
 live, `aurora-test-s2rcf` selected for the next boot (so that a forced restart lands on an experimental
