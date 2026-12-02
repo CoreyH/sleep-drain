@@ -5462,6 +5462,15 @@ to 15:32:30). No hang: Corey found it "fine". The log (`lid-charger/journal.txt`
   fall-back to s2idle. 12-01's record shows none of those three: its 0x7e only puts the Mac in the resume
   path. Once, today, the chain ended awake. Nothing shows where it would hang.
 
+**2b. The same run twice more: the same refusal each time, three of three** (`lid-charger/journal-repeats.txt`).
+Lid closed 15:50:06, charger in at 15:51:18 (Corey opened the lid at once: "did it wrong"); lid closed
+15:55:00, charger in at 15:56:08, lid opened 15:58:21, "no issues". Both: "USB-C_plug", the dark wake,
+`apple_smc_prepare returns -16`, the s2idle entry over in the same second. In the 15:51 run the lid's opening
+is logged in that same second, so only the 15:56 run (and the first, 15:27) shows the Mac left awake under a
+closed lid. Notes
+`a5 7e 03 0f 80` after the last. **19 wakes in 20 sleeps of this branch.** No hang in the three; the charger
+plugged in right at the lid's closing (olivergreg's known case) isn't tried.
+
 **3. s2idle on this kernel does wake** (15:41, lid open, on the charger; `s2idle/s2idle-test.sh`, as root:
 the alarm armed for 60 s, `freeze` written directly). The write returned 0 after 61 s, "PM: suspend entry
 (s2idle)" to "PM: suspend exit". The kernel printed no wake reason; the time is the alarm's. So "the

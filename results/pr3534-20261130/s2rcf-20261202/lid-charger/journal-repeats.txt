@@ -1,0 +1,52 @@
+Dec 02 15:50:06 systemd-logind[952]: Lid closed.
+Dec 02 15:50:06 systemd-logind[952]: Suspending...
+Dec 02 15:50:07 systemd-sleep[25610]: Successfully froze unit 'user.slice'.
+Dec 02 15:50:07 systemd-sleep[25614]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 02 15:50:08 kernel: PM: suspend entry (deep)
+Dec 02 15:50:08 systemd-sleep[25610]: Performing sleep operation 'suspend'...
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 13 -> 14
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 15:51:18 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+Dec 02 15:51:18 kernel: apple-sleep 28e080000.sleep-controller: woken for a port with the lid closed: dark wake
+Dec 02 15:51:18 systemd-sleep[25610]: Failed to put system to sleep. System resumed again: Device or resource busy
+Dec 02 15:51:18 systemd-logind[952]: Lid opened.
+Dec 02 15:51:18 kernel: apple-drm soc:display-subsystem: dark wake: outputs stay off
+Dec 02 15:51:18 kernel: PM: dark wake: suspending again (deep)
+Dec 02 15:51:18 kernel: macsmc 290400000.smc: PM: device_prepare(): apple_smc_prepare returns -16
+Dec 02 15:51:18 kernel: macsmc 290400000.smc: PM: not prepared for power transition: code -16
+Dec 02 15:51:18 kernel: PM: Some devices failed to suspend, or early wake event detected
+Dec 02 15:51:18 kernel: PM: suspend exit
+Dec 02 15:51:18 kernel: apple-drm soc:display-subsystem: dark wake over without a resume: outputs back now
+Dec 02 15:51:18 kernel: PM: suspend entry (s2idle)
+Dec 02 15:51:18 kernel: PM: suspend exit
+Dec 02 15:51:19 systemd-sleep[25610]: Successfully thawed unit 'user.slice'.
+Dec 02 15:51:19 systemd-logind[952]: Operation 'suspend' finished.
+Dec 02 15:55:00 systemd-logind[952]: Lid closed.
+Dec 02 15:55:00 systemd-logind[952]: Suspending...
+Dec 02 15:55:00 systemd-sleep[29004]: Successfully froze unit 'user.slice'.
+Dec 02 15:55:00 systemd-sleep[29026]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 02 15:55:01 systemd-sleep[29004]: Performing sleep operation 'suspend'...
+Dec 02 15:55:01 kernel: PM: suspend entry (deep)
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 14 -> 15
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 15:56:08 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+Dec 02 15:56:08 kernel: apple-sleep 28e080000.sleep-controller: woken for a port with the lid closed: dark wake
+Dec 02 15:56:08 systemd-sleep[29004]: Failed to put system to sleep. System resumed again: Device or resource busy
+Dec 02 15:56:08 kernel: apple-drm soc:display-subsystem: dark wake: outputs stay off
+Dec 02 15:56:08 kernel: PM: dark wake: suspending again (deep)
+Dec 02 15:56:08 kernel: macsmc 290400000.smc: PM: device_prepare(): apple_smc_prepare returns -16
+Dec 02 15:56:08 kernel: macsmc 290400000.smc: PM: not prepared for power transition: code -16
+Dec 02 15:56:08 kernel: PM: Some devices failed to suspend, or early wake event detected
+Dec 02 15:56:08 kernel: PM: suspend exit
+Dec 02 15:56:08 kernel: apple-drm soc:display-subsystem: dark wake over without a resume: outputs back now
+Dec 02 15:56:08 kernel: PM: suspend entry (s2idle)
+Dec 02 15:56:08 kernel: PM: suspend exit
+Dec 02 15:56:08 systemd-sleep[29004]: Successfully thawed unit 'user.slice'.
+Dec 02 15:56:08 systemd-logind[952]: Operation 'suspend' finished.
+Dec 02 15:58:21 systemd-logind[952]: Lid opened.

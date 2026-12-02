@@ -60,7 +60,7 @@ this section where they differ.
   2026-11-16).
 
 **2026-12-02, late afternoon: a lid close wakes; a charger under a closed lid wakes it and the re-entry is refused**
-(RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18. A 72-minute lid close woke
+(RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18 at that point (19 in 20 after the repeats below). A 72-minute lid close woke
 on the lid. Lid closed, charger in a minute later: a clean deep wake ("USB-C_plug"), a dark wake whose
 re-entry the SMC's prepare refused (-16), systemd's fall-back to s2idle over at once, the Mac awake under the
 closed lid. No hang. s2idle by itself wakes (61 s, the alarm). Corey doesn't remember 12-01's charger.
@@ -70,8 +70,9 @@ This block's order replaces the one below where they differ:
   in `~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`): both nights, the series, the hang with
   its notes, the refused re-entry with its log lines. Watch for olivergreg's answer; a further post needs
   Corey's OK again.
-- **More tries at the hang, if Corey has the patience:** the same lid-and-charger run again, and the charger
-  plugged in just as the lid closes (olivergreg's known case). Each is a minute of Corey's time.
+- **The lid-and-charger run was repeated twice: the same refusal, three of three, no hang** (19 wakes in 20
+  on the branch). Still open, a minute of Corey's time: the charger plugged in just as the lid closes
+  (olivergreg's known case); and the same run on the PR's kernel, which has the dark wake too.
 - The rest as below (the helper's timed sleep through systemd, the meter).
 
 **2026-12-02, early afternoon: the test branch hung once, on its only lid close; eleven timed sleeps all came back**
