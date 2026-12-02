@@ -1,0 +1,12 @@
+start	end	asked_s	slept_s	energy_before_uWh	energy_after_uWh	energy_15s_after_uWh	notes	result
+2026-12-02T11:02:32+01:00	2026-12-02T11:03:38+01:00	60	66	27907200	28044000	28374600	a5 7e 03 01 80	rc=0 go 60: WOKE after 66 s: boot object resumes 0 -> 1; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:04:03+01:00	2026-12-02T11:04:26+01:00	20	22	28237800	28237800	27952800	a5 7e 03 02 80	rc=0 go 20: WOKE after 22 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:04:51+01:00	2026-12-02T11:05:23+01:00	30	32	28215000	28215000	27907200	a5 7e 03 03 80	rc=0 go 30: WOKE after 32 s: boot object resumes 2 -> 3; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:05:48+01:00	2026-12-02T11:06:50+01:00	60	62	28078200	28203600	27838800	a5 7e 03 04 80	rc=0 go 60: WOKE after 62 s: boot object resumes 3 -> 4; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:07:15+01:00	2026-12-02T11:12:16+01:00	300	301	28089600	28192200	27793200	a5 7e 03 05 80	rc=0 go 300: WOKE after 301 s: boot object resumes 4 -> 5; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:12:41+01:00	2026-12-02T11:17:44+01:00	300	303	28078200	29742600	27736200	a5 7e 03 06 80	rc=0 go 300: WOKE after 303 s: boot object resumes 5 -> 6; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:18:09+01:00	2026-12-02T11:33:13+01:00	900	904	27952800	27679200	28044000	a5 7e 03 07 80	rc=0 go 900: WOKE after 904 s: boot object resumes 6 -> 7; wake source: NUB.SPMISw3IRQ
+2026-12-02T11:33:38+01:00	2026-12-02T11:33:40+01:00	900	2	27793200	27793200	27519600	a5 7e 03 08 80	rc=0 go 900: WOKE after 2 s: boot object resumes 7 -> 8; wake source: SMC.OutboxNotEmpty
+2026-12-02T11:37:18+01:00	2026-12-02T12:36:20+01:00	3540	3542	27120600	27291600	27052200	a5 7e 03 09 80	rc=0 go 3540: WOKE after 3542 s: boot object resumes 8 -> 9; wake source: NUB.SPMISw3IRQ
+2026-12-02T12:36:45+01:00	2026-12-02T13:35:47+01:00	3540	3542	27371400	27303000	26938200	a5 7e 03 0a 80	rc=0 go 3540: WOKE after 3542 s: boot object resumes 9 -> 10; wake source: NUB.SPMISw3IRQ
+2026-12-02T13:36:12+01:00	2026-12-02T13:58:12+01:00	3540	1320	27223200	27200400	26858400	a5 7e 03 0b 80	rc=0 go 3540: WOKE after 1320 s: boot object resumes 10 -> 11; wake source: SMC.OutboxNotEmpty

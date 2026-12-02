@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-01. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-02. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,27 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-02, early afternoon: the test branch hung once, on its only lid close; eleven timed sleeps all came back**
+(RESEARCH.md, "The test branch hangs on its first lid close"). `7.3.0-s2rcf`: 15 wakes in 16 sleeps; the one
+failure is the lid close of 12-01 13:00 (notes `a5 7e 03 05 80`: the wake came back as far as the kernel, then
+nothing; power key). Eleven sleeps with the alarm armed on 12-02, 20 s to 59 minutes, all came back: nine by the alarm, two by a key. `7.3.0-s2rpr`: a second night,
+21.5 hours on a lid close, woke on the lid, about 55 mW by the gauge (the first night: 100 to 125; not
+explained); 21 wakes in 22. **The Mac as left:** running `7.3.0-s2rcf`, awake, on battery, the aura bundle
+live, `aurora-test-s2rcf` selected for the next boot (so that a forced restart lands on an experimental
+kernel, never the regular one under the bundle). Next, in order:
+- **Ask Corey when the charger went in on 12-01** (the battery rose 21 Wh between 13:00 and 13:24: probably
+  soon after the lid closed). If so, the lead is a charger event during the entry or the sleep.
+- **The lid close on the test branch, with Corey:** lid shut 20 minutes or more on battery, nothing plugged
+  or unplugged, then opened. Then, if that wakes, **the charger test:** a timed sleep (`go 300`) with the
+  charger plugged in a minute into it; and the same on the PR's kernel. A hang is the power key; the next
+  boot is selected.
+- **Then the one reply on aurora-silicon/linux#3534** (below): it now carries the hang with its notes, the
+  series and both nights. Draft to bring up to date, Corey's OK before it goes.
+- **A helper action for a timed sleep through systemd** (arm the alarm, nothing more) would let the lid's
+  path be tried without Corey; a change to `direct/sleep-test`, so a PR with the adversarial review.
+- **The gauge can't measure a sleep of hours** (readings 0.2 to 0.4 Wh apart within 15 s): the figure for
+  upstream needs the USB-C meter or several nights.
 
 **2026-12-01, morning: the first night in deep sleep worked** (RESEARCH.md, "The first night in deep sleep").
 Lid closed at 16:45, opened at 09:52: 17 hours, woke on the lid, about 100 to 125 mW (s2idle: about 1.9 W),

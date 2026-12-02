@@ -1,0 +1,33 @@
+--- sleep 1 (60 s) rc=0
+go 60: starting (sleep-test 5586-1796205752)
+go 60: WOKE after 66 s: boot object resumes 0 -> 1; wake source: NUB.SPMISw3IRQ
+--- sleep 2 (20 s) rc=0
+go 20: starting (sleep-test 5971-1796205844)
+go 20: WOKE after 22 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+--- sleep 3 (30 s) rc=0
+go 30: starting (sleep-test 6341-1796205891)
+go 30: WOKE after 32 s: boot object resumes 2 -> 3; wake source: NUB.SPMISw3IRQ
+--- sleep 4 (60 s) rc=0
+go 60: starting (sleep-test 6691-1796205948)
+go 60: WOKE after 62 s: boot object resumes 3 -> 4; wake source: NUB.SPMISw3IRQ
+--- sleep 5 (300 s) rc=0
+go 300: starting (sleep-test 7057-1796206035)
+go 300: WOKE after 301 s: boot object resumes 4 -> 5; wake source: NUB.SPMISw3IRQ
+--- sleep 6 (300 s) rc=0
+go 300: starting (sleep-test 7422-1796206361)
+go 300: WOKE after 303 s: boot object resumes 5 -> 6; wake source: NUB.SPMISw3IRQ
+--- sleep 7 (900 s) rc=0
+go 900: starting (sleep-test 7782-1796206689)
+go 900: WOKE after 904 s: boot object resumes 6 -> 7; wake source: NUB.SPMISw3IRQ
+--- sleep 8 (900 s) rc=0
+go 900: starting (sleep-test 8153-1796207618)
+go 900: WOKE after 2 s: boot object resumes 7 -> 8; wake source: SMC.OutboxNotEmpty
+--- sleep 1 (3540 s) rc=0
+go 3540: starting (sleep-test 9242-1796207838)
+go 3540: WOKE after 3542 s: boot object resumes 8 -> 9; wake source: NUB.SPMISw3IRQ
+--- sleep 2 (3540 s) rc=0
+go 3540: starting (sleep-test 9608-1796211405)
+go 3540: WOKE after 3542 s: boot object resumes 9 -> 10; wake source: NUB.SPMISw3IRQ
+--- sleep 3 (3540 s) rc=0
+go 3540: starting (sleep-test 9975-1796214972)
+go 3540: WOKE after 1320 s: boot object resumes 10 -> 11; wake source: SMC.OutboxNotEmpty

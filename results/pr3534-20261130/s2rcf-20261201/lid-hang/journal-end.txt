@@ -1,0 +1,6 @@
+Dec 01 12:59:40 systemd-logind[954]: Lid closed.
+Dec 01 13:00:13 systemd[1]: Reached target Sleep.
+Dec 01 13:00:13 systemd[1]: Starting System Suspend...
+Dec 01 13:00:13 systemd-sleep[100171]: Successfully froze unit 'user.slice'.
+Dec 01 13:00:13 systemd-sleep[100179]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 01 13:00:14 systemd-sleep[100171]: Performing sleep operation 'suspend'...
