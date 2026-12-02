@@ -60,8 +60,9 @@ this section where they differ.
   2026-11-16).
 
 **2026-12-02, evening: 12-01's lid close was `sleep-guard`'s; a copy of it didn't hang; the guard has a bug**
-(RESEARCH.md, the same section, parts 2c and 4). `7.3.0-s2rcf`: 24 wakes in 25. Seven charger events under a
-closed lid (plugged and pulled, a minute in and at the close): the refused re-entry every time, no hang. The
+(RESEARCH.md, the same section, parts 2c and 4). `7.3.0-s2rcf`: 24 wakes in 25. Seven dark wakes for the charger under a
+closed lid (six in the lid-and-charger runs, plugged and pulled, a minute in and at the close; the seventh in
+the copy below): the re-entry refused every time, no hang. The
 hang of 12-01 began 33 s after the lid closed (the guard's grace at 14%, its power-off refused), the panel
 already off; `guard-path.sh` copies that, and one run with the charger didn't hang. First in order now:
 - **Fix `sleep-guard`'s power-off:** `systemctl poweroff --check-inhibitors=yes` as root refuses while Corey

@@ -22,5 +22,7 @@ say "32 s on: releasing the inhibitor and suspending; ac online: $(cat /sys/clas
 kill $inh 2>/dev/null; wait $inh 2>/dev/null
 sync
 systemctl suspend
+rc=$?  # recorded since the run of 16:43 (Pullfrog on #149): a refused request shows
 sleep 20
-say "after the suspend call: awake"
+say "after the suspend call (status $rc): awake"
+exit "$rc"

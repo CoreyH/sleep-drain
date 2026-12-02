@@ -5471,8 +5471,8 @@ closed lid. Notes
 `a5 7e 03 0f 80` after the last. **19 wakes in 20 sleeps of this branch.** No hang in the three; the charger
 plugged in right at the lid's closing (olivergreg's known case) isn't tried.
 
-**2c. Seven charger events under a closed lid by the end of the afternoon, the same refusal every time, no hang**
-(`lid-charger/journal-1610-1639.txt`). After the three above:
+**2c. Three more charger-triggered dark wakes, six by 16:39, the same refusal every time, no hang**
+(`lid-charger/journal-1610-1639.txt`; the seventh is the replay in part 4). After the three above:
 - 16:10:32 asleep, the charger plugged in "right around the same time": woke after 2 s, `MBSE 0x10730, MBSW
   ... 04 ...: USB-C_plug`, the refusal, awake under the lid until 16:16:14.
 - 16:37:33 asleep, woke after 5 s, "USB-C_plug", the refusal.
@@ -5481,7 +5481,7 @@ plugged in right at the lid's closing (olivergreg's known case) isn't tried.
 - 16:38:38 lid closed on the charger: logind leaves that alone (`HandleLidSwitchExternalPower=ignore`). At
   16:39:12 Corey pulled the charger and opened the lid together: logind's "Suspending..." and "Lid opened" in
   the same second, the deep sleep entered all the same, and a key woke it 3 s later ("trackpadkeyboard").
-  Corey: "makes it come up slow but no failures".
+  Corey: "makes it come up slow but no failures". Not a dark wake and not in the count of refusals.
 - **23 wakes in 24 sleeps of this branch.**
 
 **3. s2idle on this kernel does wake** (15:41, lid open, on the charger; `s2idle/s2idle-test.sh`, as root:
@@ -5505,7 +5505,7 @@ was at 14%, under the guard's daytime threshold of 15%:
 - **A copy of it didn't hang** (`guard-path/`: `guard-path.sh`, as the user, holds the same inhibitor, waits
   32 s after the lid closes, releases it and asks for the suspend). 16:43:35 lid closed, 16:43:41
   `dcp_poweroff() done`, 16:44:09 asleep, the charger in at 16:45:14: "USB-C_plug", the dark wake, the
-  refusal, awake under the lid. One run. **24 wakes in 25.**
+  refusal (the seventh of the day), awake under the lid. One run. **24 wakes in 25.**
 - **What is left of 12-01 that no run of 12-02 had:** the battery at 14% (a charger then charges at its
   fastest), three hours of use before it, the guard's own refused power-off a second before the suspend, and
   whatever woke it, which is still not known to have been the charger.
