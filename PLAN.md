@@ -70,8 +70,9 @@ This block's order replaces the one below where they differ:
   in `~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`): both nights, the series, the hang with
   its notes, the refused re-entry with its log lines. Watch for olivergreg's answer; a further post needs
   Corey's OK again.
-- **More tries at the hang, if Corey has the patience:** the same lid-and-charger run again, and the charger
-  plugged in just as the lid closes (olivergreg's known case). Each is a minute of Corey's time.
+- **The lid-and-charger run was repeated twice: the same refusal, three of three, no hang** (19 wakes in 20
+  on the branch). Still open, a minute of Corey's time: the charger plugged in just as the lid closes
+  (olivergreg's known case); and the same run on the PR's kernel, which has the dark wake too.
 - The rest as below (the helper's timed sleep through systemd, the meter).
 
 **2026-12-02, early afternoon: the test branch hung once, on its only lid close; eleven timed sleeps all came back**
