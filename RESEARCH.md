@@ -5426,6 +5426,50 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The test branch: a lid close wakes; a charger plugged in under a closed lid wakes it, and the sleep that should follow is refused (2026-12-02, afternoon)
+
+The same boot of `7.3.0-s2rcf` as the eleven timed sleeps below, three more runs with Corey at the Mac.
+Files: `results/pr3534-20261130/s2rcf-20261202/{lid,lid-charger,s2idle}/`. Asked about 12-01, Corey doesn't
+remember when the charger went in: that stays open.
+
+**1. A lid close alone wakes** (14:12:30 to 15:24:58, on battery at 43%, through systemd, `radios-off`).
+72 minutes (4347 s), "back from sleep, boot object resumes 11 -> 12", `wake record: MBSE 0x10030, MBSW 00 01
+...: lid`, notes `a5 7e 03 0c 80`. So the hang of 12-01 isn't the lid close as such. **16 wakes in 17
+sleeps of this branch** with it, 17 in 18 with the next.
+
+**2. Lid closed on battery, the charger plugged in a minute later, lid opened after five more** (15:26:50
+to 15:32:30). No hang: Corey found it "fine". The log (`lid-charger/journal.txt`), all in the second 15:27:52:
+- the deep sleep ended cleanly: "resumes 12 -> 13", `wake source: SMC.OutboxNotEmpty`, `wake record: MBSE
+  0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug`;
+- `apple-sleep: woken for a port with the lid closed: dark wake`, `apple-drm: dark wake: outputs stay off`,
+  `PM: dark wake: suspending again (deep)`: the kernel goes back to sleep by itself, user space still frozen;
+- **that re-entry was refused**: `macsmc: PM: device_prepare(): apple_smc_prepare returns -16`, `PM: Some
+  devices failed to suspend`, `apple-drm: dark wake over without a resume: outputs back now`, `PM: suspend exit`;
+- systemd-sleep, whose write of `mem` had now failed, tried its next state: `PM: suspend entry (s2idle)`,
+  over in the same second, then "Failed to put system to sleep. System resumed again: Device or resource busy";
+- and the Mac stayed awake under the closed lid on the charger until Corey opened it (logind:
+  `HandleLidSwitchExternalPower=ignore`, omarchy-settings' drop-in).
+- **Read from the branch's source** (`drivers/mfd/macsmc.c`, `apple_smc_prepare_guard`; olivergreg's code, read
+  to explain the log): the SMC's prepare takes its command mutex with a trylock and returns -EBUSY at once
+  unless `smc->dark_wakes` is non-zero, in which case it waits up to 2 s ("the notification of the event that
+  woke it is still being handled then"). The dark wake here was set by the sleep driver
+  (`apple_sleep_port_wake`), and neither macsmc's own "dark wake N" line nor its "SMC was busy for N ms" line
+  was printed. If the -16 came from that guard (it can also come from the saved-state check inside it with the
+  mutex taken, and the prepare has later steps), the count was zero and nothing waited: a failed trylock and
+  a saved-state refusal aren't told apart by the log. **A reading, to put to the author, not a finding.**
+- **What this gives for 12-01's hang: a path, not a cause.** If the charger went in under the closed lid
+  that day, this chain could have run then too: a clean deep wake, a refused or half-made re-entry, a
+  fall-back to s2idle. 12-01's record shows none of those three: its 0x7e only puts the Mac in the resume
+  path. Once, today, the chain ended awake. Nothing shows where it would hang.
+
+**3. s2idle on this kernel does wake** (15:41, lid open, on the charger; `s2idle/s2idle-test.sh`, as root:
+the alarm armed for 60 s, `freeze` written directly). The write returned 0 after 61 s, "PM: suspend entry
+(s2idle)" to "PM: suspend exit". The kernel printed no wake reason; the time is the alarm's. So "the
+fall-back's s2idle never wakes" isn't it, at least with the lid open and no dark wake before it.
+
+Also seen: from the ninth sleep of this boot on, each wake prints `T6000: 1 dcs power words put back to their
+first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff`. Not looked into.
+
 ### The test branch hangs on its first lid close; a second night on the PR; eleven timed sleeps of the branch all come back, nine by the alarm and two by a key (2026-12-01 to 12-02)
 
 Three things, in the order they happened. Files: `results/pr3534-20261130/s2rcf-20261201/lid-hang/`,

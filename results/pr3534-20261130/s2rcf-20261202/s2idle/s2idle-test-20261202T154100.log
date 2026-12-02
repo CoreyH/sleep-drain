@@ -1,0 +1,6 @@
+2026-12-02T15:41:00+01:00 kernel 7.3.0-s2rcf, battery Charging 62%, alarm 60 s on rtc1
+rtcwake: wakeup using rtc1 at Wed Dec  2 14:42:01 2026
+2026-12-02T15:42:01+01:00 the write of freeze returned 0 after 61 s
+[ 2333.139411] s2idle-test 21787: writing freeze
+[ 2333.152304] PM: suspend entry (s2idle)
+[ 2333.881254] PM: suspend exit

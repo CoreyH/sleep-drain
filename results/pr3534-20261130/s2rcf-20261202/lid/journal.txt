@@ -1,0 +1,15 @@
+Dec 02 14:12:30 systemd-logind[952]: Lid closed.
+Dec 02 14:12:31 systemd-sleep[15550]: Successfully froze unit 'user.slice'.
+Dec 02 14:12:31 systemd-sleep[15558]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 02 14:12:32 systemd-sleep[15550]: Performing sleep operation 'suspend'...
+Dec 02 14:12:32 kernel: PM: suspend entry (deep)
+Dec 02 15:24:58 systemd-logind[952]: Lid opened.
+Dec 02 15:24:58 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 15:24:58 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 15:24:58 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 15:24:58 systemd-sleep[15550]: System returned from sleep operation 'suspend'.
+Dec 02 15:24:58 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 11 -> 12
+Dec 02 15:24:58 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 15:24:58 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 01 00 00 00 00 00 00: lid
+Dec 02 15:24:58 kernel: PM: suspend exit
+Dec 02 15:24:58 systemd-sleep[15550]: Successfully thawed unit 'user.slice'.
