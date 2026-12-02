@@ -1,0 +1,6 @@
+2026-12-02T11:02:32+01:00 series starts: kernel 7.3.0-s2rcf, sleeps: 60 20 30 60 300 300 900 900, battery: 27907200 2448000 48 Discharging
+2026-12-02T11:33:55+01:00 sleep 8: EARLY wake after 2 s of 900: go 900: WOKE after 2 s: boot object resumes 7 -> 8; wake source: SMC.OutboxNotEmpty
+2026-12-02T11:34:05+01:00 series ends: 8 sleeps, battery: 27496800 2412000 47 Discharging
+2026-12-02T11:37:18+01:00 series starts: kernel 7.3.0-s2rcf, sleeps: 3540 3540 3540, battery: 27120600 2379000 47 Discharging
+2026-12-02T13:58:27+01:00 sleep 3: EARLY wake after 1320 s of 3540: go 3540: WOKE after 1320 s: boot object resumes 10 -> 11; wake source: SMC.OutboxNotEmpty
+2026-12-02T13:58:37+01:00 series ends: 3 sleeps, battery: 26915400 2361000 46 Discharging

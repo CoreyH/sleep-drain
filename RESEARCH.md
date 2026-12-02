@@ -5426,6 +5426,70 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The test branch hangs on its first lid close; a second night on the PR; eleven alarm sleeps of the branch all wake (2026-12-01 to 12-02)
+
+Three things, in the order they happened. Files: `results/pr3534-20261130/s2rcf-20261201/lid-hang/`,
+`night-20261201/`, `s2rcf-20261202/`.
+
+**1. The hang (12-01, 13:00, `7.3.0-s2rcf`).** The boot of the section below: four direct sleeps by 10:07,
+then Corey used the Mac for three hours (51% to 14%). 12:59:40 lid closed; 13:00:13 systemd's sleep, both
+hooks ran (`pre` line: capacity 14, `ac=0`, `radios=off`); the journal's last line is 13:00:14, "Performing
+sleep operation 'suspend'". Corey, back some minutes later: lid opened, "no screen, nothing, caps lock didn't
+light up", held the power key. The next boot started 13:14:26 (the PR's kernel, as selected).
+- **The notes after: `a5 7e 03 05 80`.** Attempt 5 of that boot (the four before it were the direct sleeps),
+  last note 0x7e, the wake path's last, written back in Linux. So by the notes the Mac went down and the wake
+  came back as far as the kernel's resume, and nothing after that reached the screen or the disk. It is a
+  different failure from the PR's one reset (11-30 12:49: last note 0x7a, the entry).
+- **Not known:** what woke it and when (the lid's opening, or something earlier with the lid still shut), and
+  where the resume stopped. The journal has nothing after 13:00:14, not even the kernel's "suspend entry".
+- **The charger may have gone in around the close: to ask Corey.** The battery read 14% (8.85 Wh) in the
+  `pre` line at 13:00:14 with `ac=0`, "Charging" at 44% at 13:17:52, and 29.66 Wh at 13:24:10: 20.8 Wh in 24
+  minutes at most. If it only went in when Corey found the Mac dead (13:12 or so), that is about 90 W into the
+  battery for 12 minutes, more than a 96 W charger can put there (which charger it was isn't recorded). So it was probably plugged in soon after the lid closed,
+  while the Mac was going down or asleep. That is a reading of gauge figures, not an observation, and the
+  gauge is coarse (below). It matters because olivergreg's one known failure is a charger event at the end of
+  the entry (a hang), and a charger event during deep sleep is a wake nobody has tried here.
+- What else differed from every sleep of this branch that woke: through systemd (the user slice frozen, the
+  `radios-off` hook), the lid shut, the battery at 14%, three hours of use before it. The PR's kernel has
+  woken from a lid close through systemd twice (both nights).
+
+**2. A second night on the PR's kernel (12-01 13:24 to 12-02 10:57, `7.3.0-s2rpr`).** First sleep of the boot
+that followed the hang. Lid closed on battery at 50%, opened 21 h 33 min later (77,611 s by the hook), woke on
+the lid: "back from sleep, boot object resumes 0 -> 1", `wake source: SMC.OutboxNotEmpty`, `wake record: MBSE
+0x10030, MBSW 00 01 00 00 00 00 00 00`. `valid=yes`, flags `radios-off` (and `off-after`, which had nothing
+to arm). 50% to 49%.
+- **About 55 mW by the gauge**: 1.163 Wh by the hook's two lines (`avg_mw=54`), 1.220 Wh by a reading a minute
+  later (56.5 mW). The first night gave 100 to 125 mW. **Why they differ isn't known.** This night started ten
+  minutes after a fast charge from 14% to 50%, which may have left the gauge's energy figure off; one reading
+  after a wake today was 2 Wh out (below). Two nights, two figures: a figure for upstream needs the meter.
+- **The PR's kernel now: 21 wakes in 22 sleeps.**
+
+**3. The test branch by the alarm, nobody at the keyboard (12-02, 11:02 to 13:58, `7.3.0-s2rcf`).** A fresh
+boot, on battery (48%), lid open, the helper's `go` from a loop (`series.sh`; no systemd hook runs).
+
+| Asked | Slept (the helper's time for the write) | Ended by |
+| --- | --- | --- |
+| 60 s (first of the boot) | 66 s | the alarm (`NUB.SPMISw3IRQ`) |
+| 20, 30, 60 s | 22, 32, 62 s | the alarm |
+| 300, 300 s | 301, 303 s | the alarm |
+| 900 s | 904 s | the alarm |
+| 900 s | 2 s | Corey typing: `SMC.OutboxNotEmpty`, "trackpadkeyboard" |
+| 3540, 3540 s | 3542, 3542 s | the alarm |
+| 3540 s | 1320 s | Corey, a key 22 minutes in: the same |
+
+- **Eleven of eleven woke**, "resumes 0 -> 1" to "10 -> 11", nothing incomplete, notes `a5 7e 03 0b 80` at the
+  end. With 12-01's four: **15 wakes in 16 sleeps of this branch, the one failure its only lid close.**
+- **An hour asleep doesn't bring the hang**, nor does a key 22 minutes into a sleep. So the hang isn't a
+  matter of time alone, up to an hour. Untested still: a lid close on this branch, and a charger event.
+- The branch's wake record: an alarm wake reads `MBSE 0x10630` with `MBSW` all zero and no name; a key reads
+  `MBSE 0x10030`, `MBSW 00 10 ...`, "trackpadkeyboard". The PR's kernel prints the record without names: the
+  lid's opening on 12-02 was `MBSE 0x10030`, `MBSW 00 01 ...`.
+- **No power figure from this series: the gauge is too coarse.** Its `energy_now` moved by 0.2 to 0.4 Wh
+  between readings 15 s apart (down in eight of the eleven pairs, up in two), and one reading right after a wake was 2 Wh above the next
+  (`series.tsv`, 11:17). From the first long sleep's start to the end of the series (2 h 21 min, some two
+  minutes of it awake) it fell 0.26 Wh, about 110 mW; with readings that far apart in error that says "of
+  the order of 100 mW" and no more.
+
 ### The author's test branch, first boot: four sleeps, four wakes, three of them by the keyboard seconds in (2026-12-01)
 
 `7.3.0-s2rcf`: `olivergreg/linux` `test/t6000-s2r-commit-fixes` at c02b26ef with the local notes-on patch

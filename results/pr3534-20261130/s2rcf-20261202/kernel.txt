@@ -1,0 +1,93 @@
+Dec 02 11:01:04 kernel: Linux version 7.3.0-s2rcf (clang version 23.1.5, LLD 23.1.5) #5 SMP PREEMPT_DYNAMIC Mon Nov 30 15:55:34 CET 2026
+Dec 02 11:01:04 kernel: apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+Dec 02 11:02:32 unknown: sleep-test 5586-1796205752: writing mem, alarm 60 s on rtc1
+Dec 02 11:02:32 kernel: PM: suspend entry (deep)
+Dec 02 11:03:34 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:03:34 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:03:34 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 02 11:03:34 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:03:34 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:03:38 kernel: PM: suspend exit
+Dec 02 11:04:04 unknown: sleep-test 5971-1796205844: writing mem, alarm 20 s on rtc1
+Dec 02 11:04:04 kernel: PM: suspend entry (deep)
+Dec 02 11:04:26 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:04:26 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:04:26 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 1 -> 2
+Dec 02 11:04:26 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:04:26 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:04:26 kernel: PM: suspend exit
+Dec 02 11:04:51 unknown: sleep-test 6341-1796205891: writing mem, alarm 30 s on rtc1
+Dec 02 11:04:51 kernel: PM: suspend entry (deep)
+Dec 02 11:05:23 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:05:23 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:05:23 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 2 -> 3
+Dec 02 11:05:23 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:05:23 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:05:23 kernel: PM: suspend exit
+Dec 02 11:05:48 unknown: sleep-test 6691-1796205948: writing mem, alarm 60 s on rtc1
+Dec 02 11:05:48 kernel: PM: suspend entry (deep)
+Dec 02 11:06:50 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:06:50 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:06:50 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 3 -> 4
+Dec 02 11:06:50 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:06:50 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:06:50 kernel: PM: suspend exit
+Dec 02 11:07:15 unknown: sleep-test 7057-1796206035: writing mem, alarm 300 s on rtc1
+Dec 02 11:07:15 kernel: PM: suspend entry (deep)
+Dec 02 11:12:16 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:12:16 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:12:16 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 4 -> 5
+Dec 02 11:12:16 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:12:16 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:12:16 kernel: PM: suspend exit
+Dec 02 11:12:41 unknown: sleep-test 7422-1796206361: writing mem, alarm 300 s on rtc1
+Dec 02 11:12:41 kernel: PM: suspend entry (deep)
+Dec 02 11:17:44 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:17:44 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:17:44 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 5 -> 6
+Dec 02 11:17:44 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:17:44 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:17:44 kernel: PM: suspend exit
+Dec 02 11:18:09 unknown: sleep-test 7782-1796206689: writing mem, alarm 900 s on rtc1
+Dec 02 11:18:09 kernel: PM: suspend entry (deep)
+Dec 02 11:33:11 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:33:11 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:33:11 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 6 -> 7
+Dec 02 11:33:11 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 11:33:11 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 11:33:13 kernel: PM: suspend exit
+Dec 02 11:33:38 unknown: sleep-test 8153-1796207618: writing mem, alarm 900 s on rtc1
+Dec 02 11:33:38 kernel: PM: suspend entry (deep)
+Dec 02 11:33:40 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 11:33:40 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 11:33:40 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 7 -> 8
+Dec 02 11:33:40 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 11:33:40 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 10 00 00 00 00 00 00: trackpadkeyboard
+Dec 02 11:33:40 kernel: PM: suspend exit
+Dec 02 11:37:18 unknown: sleep-test 9242-1796207838: writing mem, alarm 3540 s on rtc1
+Dec 02 11:37:18 kernel: PM: suspend entry (deep)
+Dec 02 12:36:20 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 12:36:20 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 12:36:20 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 12:36:20 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 8 -> 9
+Dec 02 12:36:20 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 12:36:20 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 12:36:20 kernel: PM: suspend exit
+Dec 02 12:36:45 unknown: sleep-test 9608-1796211405: writing mem, alarm 3540 s on rtc1
+Dec 02 12:36:45 kernel: PM: suspend entry (deep)
+Dec 02 13:35:47 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 13:35:47 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 13:35:47 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 13:35:47 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 9 -> 10
+Dec 02 13:35:47 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 02 13:35:47 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 02 13:35:47 kernel: PM: suspend exit
+Dec 02 13:36:12 unknown: sleep-test 9975-1796214972: writing mem, alarm 3540 s on rtc1
+Dec 02 13:36:12 kernel: PM: suspend entry (deep)
+Dec 02 13:58:12 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 13:58:12 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 13:58:12 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 02 13:58:12 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 10 -> 11
+Dec 02 13:58:12 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 13:58:12 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 10 00 00 00 00 00 00: trackpadkeyboard
+Dec 02 13:58:12 kernel: PM: suspend exit

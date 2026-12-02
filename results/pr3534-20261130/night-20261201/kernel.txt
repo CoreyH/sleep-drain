@@ -1,0 +1,7 @@
+Dec 01 13:24:10 kernel: PM: suspend entry (deep)
+Dec 02 10:57:40 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 02 10:57:40 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 02 10:57:40 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 02 10:57:40 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 02 10:57:40 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 01 00 00 00 00 00 00
+Dec 02 10:57:40 kernel: PM: suspend exit
