@@ -26,7 +26,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   Power. They run as root and restore everything, including the network, before
   exiting.
 - `sleep-guard`: powers off instead of suspending when the lid closes on
-  battery below a threshold. `upower-critical.conf`, a UPower drop-in, does
+  battery below a threshold, unless something blocks a shutdown. It stands
+  down on a kernel whose suspend is deep sleep (`mem_sleep` reads `[deep]`). `upower-critical.conf`, a UPower drop-in, does
   the same for UPower's critical-battery action at 2%, which by default
   suspends here.
 - `sleep-drain-off-after`: a second systemd-sleep hook (installed beside

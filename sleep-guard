@@ -15,6 +15,16 @@
 # stayed closed for SLEEP_GUARD_GRACE seconds. Docked (external display) lid
 # closes are left alone.
 #
+# The power-off asks logind what blocks a shutdown (BlockInhibited) and, with
+# nothing blocking, goes past systemctl's own check. That check
+# (--check-inhibitors=yes) also refuses, to root, while anybody else is logged
+# in, which the desktop session always is: from 2026-11-19 at the latest to
+# 2026-12-01 every power-off here was refused and became a suspend.
+#
+# On a kernel whose suspend is deep sleep (/sys/power/mem_sleep reads "[deep]":
+# about 0.1 W here) a low battery lasts days asleep, so the guard stands down
+# there and the lid suspends as usual.
+#
 # During the day (SLEEP_GUARD_DAY_START to SLEEP_GUARD_DAY_END, in hours) a lid
 # close is likely short, so the threshold is low. Outside those hours it is
 # likely the night, which takes ~55% to survive.
@@ -25,8 +35,9 @@ NIGHT_THRESHOLD=${SLEEP_GUARD_NIGHT_THRESHOLD:-55}
 DAY_START=${SLEEP_GUARD_DAY_START:-7}
 DAY_END=${SLEEP_GUARD_DAY_END:-17}
 GRACE=${SLEEP_GUARD_GRACE:-30}
-BAT=/sys/class/power_supply/macsmc-battery
-AC=/sys/class/power_supply/macsmc-ac
+BAT=${SLEEP_GUARD_BAT:-/sys/class/power_supply/macsmc-battery}  # the two paths are the tests' to change
+AC=${SLEEP_GUARD_AC:-/sys/class/power_supply/macsmc-ac}
+MEM_SLEEP=${SLEEP_GUARD_MEM_SLEEP:-/sys/power/mem_sleep}
 inhibit_pid=
 
 logind() {
@@ -43,8 +54,12 @@ threshold() {
   fi
 }
 
+deep_sleep() {
+  grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
+}
+
 at_risk() {
-  [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
+  ! deep_sleep && [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
 }
 
 should_power_off() {
@@ -82,10 +97,19 @@ while :; do
     done
 
     if [ "$waited" -ge "$GRACE" ] && should_power_off; then
-      if systemctl poweroff --check-inhibitors=yes; then
-        sleep infinity
-      fi
-      echo "poweroff refused by an inhibitor: suspending instead"
+      blocked=$(logind BlockInhibited)
+      case $blocked in
+        *shutdown*)
+          echo "a shutdown inhibitor is held ($blocked): suspending instead"
+          ;;
+        *)
+          echo "powering off"
+          if systemctl poweroff --check-inhibitors=no; then
+            sleep infinity
+          fi
+          echo "the power-off failed: suspending instead"
+          ;;
+      esac
       release
       systemctl suspend
       sleep 60
