@@ -59,6 +59,20 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-02, late afternoon: a lid close wakes; a charger under a closed lid wakes it and the re-entry is refused**
+(RESEARCH.md, "The test branch: a lid close wakes"). `7.3.0-s2rcf`: 17 wakes in 18. A 72-minute lid close woke
+on the lid. Lid closed, charger in a minute later: a clean deep wake ("USB-C_plug"), a dark wake whose
+re-entry the SMC's prepare refused (-16), systemd's fall-back to s2idle over at once, the Mac awake under the
+closed lid. No hang. s2idle by itself wakes (61 s, the alarm). Corey doesn't remember 12-01's charger.
+**The Mac as left:** running `7.3.0-s2rcf`, on the charger, `aurora-test-s2rcf` selected for the next boot.
+This block's order replaces the one below where they differ:
+- **The one reply on aurora-silicon/linux#3534, now:** the draft
+  (`~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`) carries both nights, the series, the hang
+  with its notes, and the refused re-entry with its log lines. Corey's OK before it goes.
+- **More tries at the hang, if Corey has the patience:** the same lid-and-charger run again, and the charger
+  plugged in just as the lid closes (olivergreg's known case). Each is a minute of Corey's time.
+- The rest as below (the helper's timed sleep through systemd, the meter).
+
 **2026-12-02, early afternoon: the test branch hung once, on its only lid close; eleven timed sleeps all came back**
 (RESEARCH.md, "The test branch hangs on its first lid close"). `7.3.0-s2rcf`: 15 wakes in 16 sleeps; the one
 failure is the lid close of 12-01 13:00 (notes `a5 7e 03 05 80`: the wake came back as far as the kernel, then
