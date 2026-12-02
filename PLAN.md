@@ -65,9 +65,10 @@ closed lid (six in the lid-and-charger runs, plugged and pulled, a minute in and
 the copy below): the re-entry refused every time, no hang. The
 hang of 12-01 began 33 s after the lid closed (the guard's grace at 14%, its power-off refused), the panel
 already off; `guard-path.sh` copies that, and one run with the charger didn't hang. First in order now:
-- **`sleep-guard`'s power-off is fixed in the repo (#150), not yet installed:** it asks logind what blocks
-  a shutdown and powers off past systemctl's session check, and it stands down on a deep-sleep kernel
-  (`mem_sleep` with `[deep]` selected). **Live only after `pkexec bash /home/corey/src/sleep-drain/install.sh`**
+- **`sleep-guard`'s power-off is fixed in the repo (#150), not yet installed:** it asks logind itself for the
+  power-off (`PowerOffWithFlags`, inhibitors enforced by logind; systemctl's session check isn't in the
+  way), and it stands down where the next suspend is deep sleep (`mem_sleep` with `[deep]` selected and no
+  `MemorySleepMode=` in sleep.conf selecting another mode first). **Live only after `pkexec bash /home/corey/src/sleep-drain/install.sh`**
   (Corey's password; on the experimental kernels `install.sh` hasn't been run yet: read what it builds
   against the running kernel before running it there, or run it after a boot of the regular one). Until then
   a low battery suspends, as it has since 2026-11-19 at the latest.

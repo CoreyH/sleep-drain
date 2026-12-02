@@ -10,10 +10,11 @@ used to sit in CLAUDE.md, entry for entry):
 - `tests/e1_hook_check_test.py` runs `e1-hook/check` the same way against a fake kernel that plays both runs,
   and `tests/e1_hook_verdict_test.py` runs `e1-hook/verdict` on made-up captures, one fault per case.
 - `tests/sleep_guard_test.py` runs `sleep-guard` against a fake battery and logind with stub `systemctl`,
-  `systemd-inhibit`, `sleep` and `date`: the power-off asked for past systemctl's own check (never with
-  `--check-inhibitors=yes`, which refuses while a user is logged in), a held shutdown inhibitor or a failed
-  power-off ending in a suspend, the grace, the thresholds by hour, the charger, the dock, the lid opening
-  in the grace, and the guard standing down when `mem_sleep` has `[deep]` selected.
+  `systemd-inhibit`, `sleep` and `date`: stub `systemd-analyze` too. The power-off asked of logind itself (`PowerOffWithFlags`, flag 1, so logind
+  enforces the inhibitors; never through systemctl, whose check refuses while a user is logged in), a
+  refusal or a failed call ending in a suspend, the grace, the thresholds by hour, the charger, the dock,
+  the lid opening in the grace, and the guard standing down when `mem_sleep` has `[deep]` selected and
+  sleep.conf's `MemorySleepMode=` doesn't select another mode first.
 - `tests/sleep_drain_valid_test.py` runs `sleep-drain-log`'s resume summary (drain and validity) on recorded
   snapshots.
 - `tests/peek_decoders_test.py` checks `pmgr-map` and `smc-keys` on synthetic input (and that no dump in
