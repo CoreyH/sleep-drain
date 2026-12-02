@@ -23,3 +23,4 @@ rc=$?
 t1=$(date +%s)
 echo "$(date -Is) the write of freeze returned $rc after $((t1 - t0)) s"
 dmesg | sed -n "/s2idle-test $$: writing freeze/,\$p" | grep -E 'PM: |wake|apple-sleep|macsmc.*(record|prepare)|s2idle' | tail -20
+exit "$rc"  # added after the run of 15:41 (Pullfrog on #147): the write's status, not the pipeline's

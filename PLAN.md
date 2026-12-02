@@ -66,9 +66,10 @@ re-entry the SMC's prepare refused (-16), systemd's fall-back to s2idle over at 
 closed lid. No hang. s2idle by itself wakes (61 s, the alarm). Corey doesn't remember 12-01's charger.
 **The Mac as left:** running `7.3.0-s2rcf`, on the charger, `aurora-test-s2rcf` selected for the next boot.
 This block's order replaces the one below where they differ:
-- **The one reply on aurora-silicon/linux#3534, now:** the draft
-  (`~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`) carries both nights, the series, the hang
-  with its notes, and the refused re-entry with its log lines. Corey's OK before it goes.
+- **The one reply on aurora-silicon/linux#3534 is posted** (Corey: "post it"; comment 7349103977, the text
+  in `~/.local/share/sleep-drain/drafts-20261130/3534-reply-cf.md`): both nights, the series, the hang with
+  its notes, the refused re-entry with its log lines. Watch for olivergreg's answer; a further post needs
+  Corey's OK again.
 - **More tries at the hang, if Corey has the patience:** the same lid-and-charger run again, and the charger
   plugged in just as the lid closes (olivergreg's known case). Each is a minute of Corey's time.
 - The rest as below (the helper's timed sleep through systemd, the meter).

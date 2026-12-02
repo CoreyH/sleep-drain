@@ -5454,10 +5454,13 @@ to 15:32:30). No hang: Corey found it "fine". The log (`lid-charger/journal.txt`
   unless `smc->dark_wakes` is non-zero, in which case it waits up to 2 s ("the notification of the event that
   woke it is still being handled then"). The dark wake here was set by the sleep driver
   (`apple_sleep_port_wake`), and neither macsmc's own "dark wake N" line nor its "SMC was busy for N ms" line
-  was printed: so the count was zero and nothing waited. **A reading, to put to the author, not a finding.**
+  was printed. If the -16 came from that guard (it can also come from the saved-state check inside it with the
+  mutex taken, and the prepare has later steps), the count was zero and nothing waited: a failed trylock and
+  a saved-state refusal aren't told apart by the log. **A reading, to put to the author, not a finding.**
 - **What this gives for 12-01's hang: a path, not a cause.** If the charger went in under the closed lid
-  that day, this chain ran then too: a clean deep wake (the notes' 0x7e), a refused or half-made re-entry, a
-  fall-back to s2idle. Once, today, it ended awake. Nothing shows where it would hang.
+  that day, this chain could have run then too: a clean deep wake, a refused or half-made re-entry, a
+  fall-back to s2idle. 12-01's record shows none of those three: its 0x7e only puts the Mac in the resume
+  path. Once, today, the chain ended awake. Nothing shows where it would hang.
 
 **3. s2idle on this kernel does wake** (15:41, lid open, on the charger; `s2idle/s2idle-test.sh`, as root:
 the alarm armed for 60 s, `freeze` written directly). The write returned 0 after 61 s, "PM: suspend entry
