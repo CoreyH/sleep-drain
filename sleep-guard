@@ -58,18 +58,20 @@ threshold() {
 }
 
 # systemd-sleep writes the first mode of MemorySleepMode= that the kernel offers
-# into mem_sleep before it suspends; unset, the kernel's selection stands.
+# into mem_sleep before it suspends; unset, the kernel's selection stands. With
+# modes set and none of them offered it gives the suspend up: not a deep sleep.
 deep_sleep() {
   local modes m
   grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null || return 1
   modes=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | sed -n 's/^MemorySleepMode=//p' | tail -n 1)
+  [ -n "${modes// /}" ] || return 0
   for m in $modes; do
     if tr -d '[]' < "$MEM_SLEEP" | grep -qw -- "$m"; then
       [ "$m" = deep ]
       return
     fi
   done
-  return 0
+  return 1
 }
 
 at_risk() {

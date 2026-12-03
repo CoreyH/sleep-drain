@@ -157,7 +157,7 @@ r = run(mem_sleep="[s2idle] deep")
 check("deep offered but s2idle selected: the guard works", r["calls"] == [OFF], repr(r))
 for conf, deep in (("MemorySleepMode=s2idle", False), ("MemorySleepMode=s2idle deep", False),
                    ("MemorySleepMode=deep s2idle", True), ("MemorySleepMode=deep", True),
-                   ("MemorySleepMode=standby", True), ("MemorySleepMode=standby s2idle", False),
+                   ("MemorySleepMode=standby", False), ("MemorySleepMode=standby s2idle", False),
                    ("MemorySleepMode=s2idle\nMemorySleepMode=deep", True), ("MemorySleepMode=s2idle\nMemorySleepMode=", True)):
     r = run(mem_sleep="s2idle [deep]", sleep_conf="[Sleep]\n" + conf)
     shown = conf.replace("\n", "; ")
@@ -165,7 +165,7 @@ for conf, deep in (("MemorySleepMode=s2idle", False), ("MemorySleepMode=s2idle d
         check(f"[deep] selected and sleep.conf has {shown}: the next suspend is deep, the guard stands down",
               r["calls"] == [] and r["inhibit"] == [], repr(r))
     else:
-        check(f"[deep] selected but sleep.conf has {shown}: systemd will select s2idle, the guard works",
+        check(f"[deep] selected but sleep.conf has {shown}: the next suspend isn't deep, the guard works",
               r["calls"] == [OFF], repr(r))
 
 print(f"{'FAILED' if fails else 'passed'}: {fails} failures")
