@@ -1,0 +1,2 @@
+Dec 03 13:12:24.753733 systemd-journald[587]: File /var/log/journal/<id>/system.journal corr
+Dec 03 13:12:24.991558 systemd-journald[587]: File /var/log/journal/<id>/user-1001.journal c

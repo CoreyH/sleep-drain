@@ -5426,6 +5426,60 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A charger plugged in under a closed lid: the PR's kernel dies, 2 in 2; the test branch at 15% battery wakes and stays awake (2026-12-03, midday)
+
+Five runs with Corey at the Mac, `radios-off` and `off-after` set ("not-armed why=no-alarm-rtc" on both
+test kernels). Files: `results/pr3534-20261130/charger-20261203/`.
+
+**1. The test branch at a low battery: no hang, the eighth refusal in eight.** `7.3.0-s2rcf`, the boot of
+12-02. The battery was run down from 80% to 15% in 62 minutes (`drain.sh`: eight busy cores, about 31 W;
+`capacity` read 15; the gauge's energy, 11.3 Wh at the entry, is nearer 19% of 60.2 Wh). Then 12-01's lid close again with
+`guard-path.sh` (the installed guard stands down on deep sleep): lid closed 12:30:33, panel off 12:30:39, the
+suspend 33 s after the lid, entry 12:31:07, the charger plugged in about 90 s after the close. 12:32:05:
+"resumes 22 -> 23", `MBSW 00 00 00 00 00 04 00 00: USB-C_plug`, the dark wake, `apple_smc_prepare returns
+-16`, the fallback to `freeze` over at once, systemd-sleep's "Device or resource busy". The Mac then sat
+awake under the closed lid for 13 minutes, charging from 15% to 40%, until Corey opened it at 12:45:25. Notes
+`a5 7e 03 17 80`. **26 wakes in 27 sleeps of this branch.** The hang of 12-01 has now been copied in
+everything known about it (the guard's delay, the panel off first, the charger under the lid, the battery
+within a point or two) and didn't come.
+
+**2. The PR's kernel, a plain lid close, the charger about a minute in: the Mac reset.** `7.3.0-s2rpr`
+(305ef36c), first sleep of its boot, on battery at 45%. Lid closed 12:48:58, `PM: suspend entry (deep)`
+12:48:59, the journal's last line. Corey counted about 60 s, plugged the charger in (not logged), and opened
+the lid about a minute later to the disk's password prompt: a new boot, the regular kernel (the selection is
+for one boot), up by 12:50:47. So the reset came 80 to 100 s after the entry, near the plug by Corey's
+count; nothing ties the two more closely. Notes after: `a5 7e 03 01 80`, attempt 1 at 0x7e: the wake path
+was back in Linux, and no second entry wrote a note. journald found its files "uncleanly shut down".
+
+**3 and 4. The same kernel, lid open, a timed sleep (`sleep-test go 120`): a charger plugged in wakes it.**
+A second boot of `7.3.0-s2rpr`. Run 3 woke by its alarm after 121 s (`NUB.SPMISw3IRQ`): the charger
+wasn't plugged in, my instructions were unclear. Run 4, the charger plugged in during the sleep: woke after
+53 s, "resumes 1 -> 2", `wake source: SMC.OutboxNotEmpty`, `MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00:
+USB-C_plug`, no dark wake line (the lid was open), notes `a5 7e 03 02 80`.
+
+**5. That boot's third sleep, the plain lid close again, the charger about a minute in: dead.** On battery
+at 70%. Lid closed 13:10:09, the hook's `pre` line 13:10:10; the journal ends there, before systemd-sleep's
+"Performing sleep operation" reached the disk. Corey: "crashed that time... had to power off and restart".
+The regular kernel was up by 13:12:00: by Corey's count of 60 s that leaves well under a minute between
+the plug and the power key. Notes
+after: `a5 7e 03 03 80`: attempt 3 at 0x7e, as in run 2.
+
+What this shows and doesn't:
+- **On the PR at 305ef36c a charger plugged in under a closed lid was fatal 2 times in 2** (one reset by
+  itself, one dead until the power key), and the same plug with the lid open woke it. **23 wakes in 26
+  sleeps of the PR's kernel here.**
+- Both builds carry the same dark-wake code in `drivers/soc/apple/sleep.c` (`apple_sleep_port_wake`: "woken
+  for a port with the lid closed: dark wake") and `kernel/power/suspend.c`, and both have
+  `apple_smc_prepare_guard`. Between them `macsmc.c` differs in the T6000's wake reason table and in taking
+  the dark wake reasons from the device tree; `sleep.c` in nothing that T6000 uses, as far as I read it. I
+  can't point to the line that makes one refuse the re-entry and the other die. Whether the PR's kernel got
+  as far as asking for the re-entry isn't recorded: nothing after the entry reached its journal.
+- The notes after both deaths (`a5 7e`, nothing incomplete, the journal ending at the entry) are what the
+  hang of 12-01 left on the test branch, where the charger probably went in under the closed lid too. That
+  makes this failure the likeliest reading of 12-01, one in nine there; it isn't shown.
+- Not tried: the charger pulled under a closed lid on the PR's kernel; a second plug on the PR with a
+  longer wait before the lid is opened (run 5's lid was opened quickly; a reset may have been on its way).
+
 ### A first night on the test branch: 17.5 hours on a lid close, woke on the lid (2026-12-02 to 12-03)
 
 `7.3.0-s2rcf`, the boot of 12-02 with its twenty deep sleeps behind it. Lid closed on battery at 94% at

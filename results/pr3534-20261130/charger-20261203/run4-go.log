@@ -1,0 +1,4 @@
+2026-12-03T13:08:16+01:00 run 4: charger out, s2rpr, lid open, go 120 in 10 s
+go 120: starting (sleep-test 5861-1796299706)
+go 120: WOKE after 53 s: boot object resumes 1 -> 2; wake source: SMC.OutboxNotEmpty
+exit 0 2026-12-03T13:09:19+01:00

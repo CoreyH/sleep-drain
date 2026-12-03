@@ -20,6 +20,13 @@ Its `lid/` is a 72-minute lid close that woke, `lid-charger/` the charger plugge
 clean wake, then the kernel's own re-entry refused by the SMC's prepare), `s2idle/` one s2idle sleep that woke.
 `guard-path/` copies 12-01's lid close as `sleep-guard` made it (the suspend 32 s after the lid, the panel off
 first; `s2rcf-20261201/lid-hang/journal-guard.txt` has that day's lines) with the charger: no hang.
+`charger-20261203/` is 12-03's midday: the battery run down to 15% (`drain.sh`, `drain.log`) and 12-01's lid
+close copied again on the test branch with the charger (run 1: woke, re-entry refused, awake under the lid);
+then the PR's kernel: a plain lid close with the charger plugged in a minute later, twice (run 2 reset by
+itself, run 5 dead until the power key; `run2-notes-after.txt`, `run5-notes-after.txt`, the journals end at
+the entry), and between them two timed sleeps with the lid open (`run3-go.log` by the alarm, `run4-go.log`
+by the charger). `boots.txt` and `sleep-drain.log.lines` (the hook's lines; `pre` without `post` for runs 2
+and 5) place them.
 
 Six first-of-boot deep sleeps with the PR's kernel (305ef36c, `7.3.0-s2rpr`, built from `linux-aurora`
 7.3.0.aurora1's configuration), aura built unchanged from `aurora-nightly-20261128` (26c1a85) as the second

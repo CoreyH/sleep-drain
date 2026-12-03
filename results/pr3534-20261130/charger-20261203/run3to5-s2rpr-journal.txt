@@ -1,0 +1,37 @@
+Dec 03 13:04:39.583779 kernel: Linux version 7.3.0-s2rpr (user@host) (clang version 23.1.5, LLD 23.1.5) #4 SMP PREEMPT_DYNAMIC Mon Nov 30 12:37:36 CET 2026
+Dec 03 13:05:14.003602 kernel: PM: suspend entry (deep)
+Dec 03 13:07:15.840022 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 03 13:07:15.841486 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 03 13:07:15.843198 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 03 13:07:15.843353 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 03 13:07:15.843695 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 03 13:07:15.843821 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 03 13:07:15.843896 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 03 13:07:15.857797 kernel: PM: suspend exit
+Dec 03 13:07:29.531367 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 13:07:29.686949 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x200000
+Dec 03 13:07:29.805663 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:0
+Dec 03 13:07:30.035964 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8080
+Dec 03 13:07:30.381038 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x20
+Dec 03 13:08:15.712136 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 13:08:26.709017 kernel: PM: suspend entry (deep)
+Dec 03 13:09:19.088897 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 03 13:09:19.092069 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 03 13:09:19.092879 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 03 13:09:19.093042 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 03 13:09:19.093406 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 1 -> 2
+Dec 03 13:09:19.093496 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 03 13:09:19.093580 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 13:09:19.093703 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x200000
+Dec 03 13:09:19.093787 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:0
+Dec 03 13:09:19.093861 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8080
+Dec 03 13:09:19.093932 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+Dec 03 13:09:19.100459 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x20
+Dec 03 13:09:19.105808 kernel: PM: suspend exit
+Dec 03 13:10:04.699486 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 13:10:09.006397 systemd-logind[1074]: Lid closed.
+Dec 03 13:10:09.059569 systemd-logind[1074]: Suspending...
+Dec 03 13:10:09.693628 systemd[1]: Reached target Sleep.
+Dec 03 13:10:09.696074 systemd[1]: Starting System Suspend...
+Dec 03 13:10:09.711214 systemd-sleep[6760]: Successfully froze unit 'user.slice'.
+Dec 03 13:10:09.718438 systemd-sleep[6776]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
