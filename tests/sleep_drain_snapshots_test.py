@@ -52,7 +52,8 @@ OTHERS = [f"safe-saved-20261130T14{n:02d}00" for n in range(20)] + [f"wd2-bite-2
     + [f"recfg-peek-20261110T13{n:02d}00-r{n}" for n in range(20)] + ["reading-20261118T090000", "2026-notes"]
 FILES = ["direct-series.log", "safe-journal-20261130T145956.txt", "20261203T000000"]  # the last: a file, not a snapshot
 
-with tempfile.TemporaryDirectory(prefix="snaps-test-") as tmp:
+# A root with a space in it: neither tool may split the paths it lists.
+with tempfile.TemporaryDirectory(prefix="snaps test ") as tmp:
     for n in OTHERS:
         os.makedirs(os.path.join(tmp, n))
     for n in FILES:
