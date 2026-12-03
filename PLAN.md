@@ -61,12 +61,13 @@ this section where they differ.
 
 **2026-12-03, morning: a first night on the test branch worked** (RESEARCH.md, "A first night on the test
 branch"). 17.5 hours on a lid close, woke on the lid, 94% to 93%; 25 wakes in 26 on `7.3.0-s2rcf`.
-`sleep-guard`'s fix is merged (#150), not installed. Corey needs the Mac: **sleep tests are paused until they
+`sleep-guard`'s fix is merged (#150) and installed (12-03 11:13, `install.sh` on `7.3.0-s2rcf`: only
+`sleep-guard` differed; the module builds were skipped there, the regular kernel's copies kept). Corey needs the Mac: **sleep tests are paused until they
 say.** **The Mac as left:** running `7.3.0-s2rcf` (that same boot), on battery, the aura bundle live,
 `aurora-test-s2rcf` selected for the next boot. Next:
 - **olivergreg's answer** on aurora-silicon/linux#3534 (none by 12-03 morning). A further post needs Corey's OK.
-- **`install.sh` for the guard's fix**, with Corey (their password), after reading what it builds against an
-  experimental kernel.
+- **The guard's power-off itself hasn't run since the fix:** the first lid close below the threshold on the
+  regular kernel (s2idle) is its test; `journalctl -u sleep-guard` then says "powering off".
 - The rest as below.
 
 **2026-12-02, evening: 12-01's lid close was `sleep-guard`'s; a copy of it didn't hang; the guard has a bug**
@@ -75,7 +76,7 @@ closed lid (six in the lid-and-charger runs, plugged and pulled, a minute in and
 the copy below): the re-entry refused every time, no hang. The
 hang of 12-01 began 33 s after the lid closed (the guard's grace at 14%, its power-off refused), the panel
 already off; `guard-path.sh` copies that, and one run with the charger didn't hang. First in order now:
-- **`sleep-guard`'s power-off is fixed in the repo (#150), not yet installed:** it asks logind itself for the
+- **`sleep-guard`'s power-off is fixed (#150; installed 12-03, see above):** it asks logind itself for the
   power-off (`PowerOffWithFlags`, inhibitors enforced by logind; systemctl's session check isn't in the
   way), and it stands down where the next suspend is deep sleep (`mem_sleep` with `[deep]` selected and no
   `MemorySleepMode=` in sleep.conf selecting another mode first). **Live only after `pkexec bash /home/corey/src/sleep-drain/install.sh`**
