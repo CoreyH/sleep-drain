@@ -5449,7 +5449,8 @@ within a point or two) and didn't come.
 the lid about a minute later to the disk's password prompt: a new boot, the regular kernel (the selection is
 for one boot). That boot's `uptime -s` read 12:50:47, the kernel's start by the clock; its journal begins at
 12:51:29 (`boots.txt`), once the password was typed. So the reset came before 12:50:47, under 108 s after
-the entry, and after the plug if Corey's count holds; when between isn't recorded. Notes after: `a5 7e 03 01 80`, attempt 1 at 0x7e: the wake path
+the entry. Whether before or after the plug isn't recorded: the note at 0x7e says a wake ran, and the plug
+is the only wake event known in that window, which is an inference. Notes after: `a5 7e 03 01 80`, attempt 1 at 0x7e: the wake path
 was back in Linux, and no second entry wrote a note. journald found its files "uncleanly shut down".
 
 **3 and 4. The same kernel, lid open, a timed sleep (`sleep-test go 120`): a charger plugged in wakes it.**
@@ -5466,8 +5467,10 @@ leaves under a minute between the plug and the power key. Notes
 after: `a5 7e 03 03 80`: attempt 3 at 0x7e, as in run 2.
 
 What this shows and doesn't:
-- **On the PR at 305ef36c a charger plugged in under a closed lid was fatal 2 times in 2** (one reset by
-  itself, one dead until the power key), and the same plug with the lid open woke it. **23 wakes in 26
+- **On the PR at 305ef36c a lid close with a charger plugged in about a minute later was fatal 2 times in
+  2** (one reset by itself, one dead until the power key), and the same plug with the lid open woke it.
+  That the plug's wake is what killed it rests on the notes (a wake ran both times) and on the lid closes
+  without a charger that came back; neither death has a log line after the entry. **23 wakes in 26
   sleeps of the PR's kernel here.**
 - Both builds carry the same dark-wake code in `drivers/soc/apple/sleep.c` (`apple_sleep_port_wake`: "woken
   for a port with the lid closed: dark wake") and `kernel/power/suspend.c`, and both have
