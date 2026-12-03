@@ -94,13 +94,24 @@ static int writes, busy, cut = -1;
 /* As the sleep driver's writer: all of a record or, the lock busy, none; a panic's byte goes anyway. @cut: a reset after that many bytes. */
 static bool pmu_write(const u8 *rec, unsigned int n, bool atomic)
 {
+	int done = 0;
+
 	if (busy && !atomic)
 		return false;
+	/* A whole record: the check byte zeroed first, as the sleep driver's writer does it. */
+	if (n == 6) {
+		if (cut >= 0 && done >= cut)
+			return true;
+		pmu[5] = 0;
+		writes++;
+		done++;
+	}
 	for (unsigned int i = 0; i < n && i < 6; i++) {
-		if (cut >= 0 && (int)i >= cut)
+		if (cut >= 0 && done >= cut)
 			return true;
 		pmu[i] = rec[i];
 		writes++;
+		done++;
 	}
 	return true;
 }
@@ -200,12 +211,12 @@ def main():
         check(rc == 0 and "phase 0x22: the suspend, suspend phase, of the sleep after the dark wake" in out
               and "device: 290400000.smc\n" in out and "crumb 1 of that boot" in out and "STARTED" in out and "dry run" not in out,
               "a device's crumb from the kernel's writer names the device and the phase, and says what \"last\" means", out)
-        check(n == 6, "a crumb is one record of six PMU bytes", n)
+        check(n == 7, "a crumb is seven PMU writes: the check byte zeroed, then the record's six bytes", n)
 
         six, n = written("d", "0x22", "290400000.smc", "d", "0x22", "0-0f")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("device: 0-0f\n" in out and "crumb 2 of" in out, "the second crumb replaces the first", out)
-        check(n == 12, "every crumb is the whole record again", n)
+        check(n == 14, "every crumb is the whole record again", n)
 
         six, _ = written("f", "300", "d", "0x11", "macsmc-power")
         rc, out, _ = tool("decode", "--names", names, *row(six))
@@ -244,17 +255,28 @@ def main():
         # --- a busy SPMI controller, a reset inside a record, a panic --------------------------------
         six, n = written("d", "0x13", "soc", "b", "s", "0x20", "1", "0", "d", "0x21", "rfkill", "u", "d", "0x21", "0-0f")
         rc, out, _ = tool("decode", "--names", names, *row(six))
-        check(n == 12 and "prepare phase" in out and "device: 0-0f\n" in out and "crumb 4 of" in out,
+        check(n == 14 and "prepare phase" in out and "device: 0-0f\n" in out and "crumb 4 of" in out,
               "records the busy controller refused leave nothing, and the next one has its own phase and a count that skipped them", out)
         six, n = written("d", "0x13", "soc", "b", "d", "0x22", "rfkill")
         rc, out, _ = tool("decode", "--names", names, *row(six))
-        check(n == 6 and "resume phase" in out and "device: soc\n" in out and "crumb 1 of" in out,
+        check(n == 7 and "resume phase" in out and "device: soc\n" in out and "crumb 1 of" in out,
               "with the controller busy to the end, the last whole record stands", out)
-        for cut in range(1, 6):
+        for cut in range(1, 7):
             six, _ = written("d", "0x13", "soc", "c", str(cut), "d", "0x22", "290400000.smc")
             rc, out, _ = tool("decode", "--names", names, *row(six))
+            check(rc == 0 and out.startswith("not a whole record") and "cut a record short" in out and "device:" not in out,
+                  f"a reset after {cut} of a record's seven writes: said to be cut short, no device named", out)
+        # Pullfrog on #159: phase 0x22 at count 2, then 0x23 at count 3: both changed bytes flip bit 0, which an XOR
+        # over the bytes alone doesn't see. The zeroed check byte does.
+        for cut in range(1, 7):
+            six, _ = written("d", "0x22", "soc", "d", "0x22", "290400000.smc", "c", str(cut), "d", "0x23", "rfkill")
+            rc, out, _ = tool("decode", "--names", names, *row(six))
             check(rc == 0 and out.startswith("not a whole record") and "device:" not in out,
-                  f"a reset {cut} bytes into a record: said to be cut short, no device named", out)
+                  f"0x22 at count 2 to 0x23 at count 3, a reset after {cut} writes: not read as the old device in the new phase", out)
+        six, _ = written("d", "0x22", "soc", "d", "0x22", "290400000.smc", "c", "0", "d", "0x23", "rfkill")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check("suspend phase" in out and "device: 290400000.smc" in out and "crumb 2 of" in out,
+              "a reset before a record's first write leaves the one before it whole", out)
         six, _ = written("d", "0x22", "290400000.smc", "p")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check(six[0] == 0xA2 and "PANICKED" in out and "suspend phase" in out and "device: 290400000.smc" in out,
@@ -272,7 +294,7 @@ def main():
         # --- the dry run, and an oops made a panic while a trace runs ---------------------------------
         six, n = written("q", "y")
         rc, out, _ = tool("decode", *row(six))
-        check(six[0] == 0x6A and n == 6 and "dry run had started" in out and "bit 6" in out, "the dry run's first record is 0x2a with bit 6", (six, out))
+        check(six[0] == 0x6A and n == 7 and "dry run had started" in out and "bit 6" in out, "the dry run's first record is 0x2a with bit 6", (six, out))
         six, _ = written("q", "y", "d", "0x22", "290400000.smc")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check(six[0] == 0x62 and "in the dry run" in out and "phase 0x22: the suspend, suspend phase\n" in out and "device: 290400000.smc" in out,
@@ -304,12 +326,13 @@ def main():
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("none of the 5 names" in out, "a crc no listed name has is said, not guessed", out)
         rc, out, _ = tool("decode", *row([0xB1, 0xC1, 0xDF, 0xE1, 0, 0]))
-        check(rc == 0 and out.startswith("not a whole record") and "panicked while a record" in out,
+        check(rc == 0 and out.startswith("not a whole record") and "panicked while a record" in out and "cut a record short" in out,
               "the loader's own crumb values aren't read as the kernel's, and bit 7 in a record that doesn't check is said", out)
         rc, out, _ = tool("decode", *row([0x22, 0x01, 0x00, 0x34, 0x12, 0xEE]))
-        check(rc == 0 and out.startswith("not a whole record"), "a record of the first layout (ee at 0x600e) isn't read as this one's", out)
+        check(rc == 0 and out.startswith("not a whole record") and "aren't a record of the kernel's" in out,
+              "a record of the first layout (ee at 0x600e) isn't read as this one's", out)
         junk = [0x15, 1, 0, 2, 3]
-        rc, out, _ = tool("decode", *row(junk + [0x5A ^ 0x15 ^ 1 ^ 0 ^ 2 ^ 3]))
+        rc, out, _ = tool("decode", *row(junk + [0x80 | (0x5A ^ 0x15 ^ 1 ^ 0 ^ 2 ^ 3)]))
         check(rc == 0 and "not one the kernel writes" in out, "a phase the kernel doesn't write, with a passing check byte, is said", out)
         six, _ = written("d", "0x22", "290400000.smc")
 
@@ -329,8 +352,9 @@ def main():
         # --- the patch and the reader agree on where the bytes are -----------------------------------
         text = open(PATCH).read()
         check("#define PMU_DARK_BASE\t\t0x6009" in text and "#define PMU_DARK_BYTES\t\t6" in text
-              and "writel(((u32)(PMU_DARK_BASE + i) << 16) | SPMI_CMD_WRITE |" in text and "writel(rec[i], s->spmi + SPMI_CMD);" in text,
-              "the patch writes a record's bytes in order from 0x6009, the row's bytes 9..14 as the reader takes them")
+              and "ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);" in text and "ok &= apple_sleep_dark_put(s, i, rec[i]);" in text
+              and text.index("ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);") < text.index("ok &= apple_sleep_dark_put(s, i, rec[i]);"),
+              "the patch zeroes the check byte, then writes a record's bytes in order from 0x6009, the row's bytes 9..14 as the reader takes them")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

@@ -17,7 +17,8 @@ Nothing here touches hardware. The layout is kernel/power/suspend.c's in the pat
           the kernel panicked after the record was written
   0x600a  0x600b  the count of crumbs so far in that boot, low byte first
   0x600c  0x600d  a device's callback: crc16 of its name, low byte first; a step: two values
-  0x600e  a check byte over the other five: a record cut short by a reset doesn't pass it
+  0x600e  a check byte over the other five, never 0; zeroed before a record is replaced and
+          written last, so a record cut short by a reset reads 0 there
 
 The bytes outlast a restart and are only replaced by the next traced sleep: a record can be an
 earlier one's. Save the row in the test boot right before a run (after the dry run it ends in a
@@ -71,8 +72,9 @@ def parse_row(args: list[str]) -> list[int]:
 
 
 def check_byte(rec: list[int]) -> int:
-    """pm_dark_check() of the patch: over the phase without its panic bit, the count and the two values."""
-    return 0x5A ^ (rec[0] & 0x7F) ^ rec[1] ^ rec[2] ^ rec[3] ^ rec[4]
+    """pm_dark_check() of the patch: over the phase, the count and the two values; bit 7 always set (so never 0,
+    and the phase's panic bit doesn't change it)."""
+    return 0x80 | (0x5A ^ rec[0] ^ rec[1] ^ rec[2] ^ rec[3] ^ rec[4])
 
 
 def decode(row: list[int], names: list[str] | None) -> list[str]:
@@ -83,10 +85,13 @@ def decode(row: list[int], names: list[str] | None) -> list[str]:
     if not any(rec):
         return ["no crumbs: 0x6009..0x600e read 0 (no dark wake since they were last cleared, or a kernel without them)"]
     if rec[5] != check_byte(rec):
-        out = [f"not a whole record: the check byte reads {rec[5]:02x}, the other five give {check_byte(rec):02x}.",
-               "Either a reset cut a record short as it was written (then the bytes are a mix of that callback's and "
-               "the one before it), or something else wrote here (the loader's own crumbs, if it has them, are b1, "
-               "c0-c3, d0-df, e1, ee at 0x6009..0x600c).",
+        if rec[5] == 0:
+            why = ("A reset cut a record short as it was written (the writer zeroes the check byte first and writes "
+                   "it last): the other bytes are a mix of that callback's and the one before it.")
+        else:
+            why = ("These aren't a record of the kernel's: something else wrote here (the loader's own crumbs, if it "
+                   "has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c).")
+        out = [f"not a whole record: the check byte reads {rec[5]:02x}, the other five give {check_byte(rec):02x}.", why,
                "the bytes: " + " ".join(f"{x:02x}" for x in rec)]
         if rec[0] & 0x80:
             out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "

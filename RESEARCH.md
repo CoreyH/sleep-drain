@@ -5472,8 +5472,8 @@ The test branch's source and the notes-on patch as in s2rcf, plus:
 - **Crumbs, local debug only:** from the moment a wake is dark until the sleep after it is over, the PM core
   writes a crumb before every device callback (`dpm_run_callback()`, `->prepare()`, `->complete()`) and at
   the steps between: one record of six PMU scratch bytes, 0x6009 to 0x600e (the phase; the count of crumbs;
-  crc16 of the device's name; a check byte, so that a record cut short by a reset isn't read as a whole
-  one). A panic notifier sets bit 7 of the phase byte. `kernel/power/suspend.c` in the patch has the table.
+  crc16 of the device's name; a check byte that is never 0, zeroed before a record is replaced and written
+  last, so that a record cut short by a reset isn't read as a whole one). A panic notifier sets bit 7 of the phase byte. `kernel/power/suspend.c` in the patch has the table.
   While they are written the devices are handled one at a time (`pm_dark_sync`, a kernel parameter, default
   on), so the last crumb names the last callback that was *started*: what the PM core does between two
   callbacks is charged to the one before, a bus's legacy suspend gets no crumb, and in the noirq resume of a
@@ -5502,7 +5502,8 @@ The test branch's source and the notes-on patch as in s2rcf, plus:
   `tests/dark_crumbs_test.py` compiles the patch's own crumb writer and decodes what it leaves.
   `direct/install-direct.sh` installs the s2rdw package only if it is the one `package.sha256` names.
 - **Reviewed twice before it ran** (#159): Pullfrog (a record written byte by byte could mix two
-  callbacks; a panic mark that outlived its run; step 0x28 said more than it knew) and one adversarial
+  callbacks; a panic mark that outlived its run; step 0x28 said more than it knew; then, of the first fix, a
+  plain XOR that a phase change at an odd count gets past) and one adversarial
   pass (the reply vector above; a package on disk older than the patch; the caveats on what "last" means;
   no dry run). All of it is in the build that runs.
 - **One-at-a-time changes the timing** of exactly the stretch under test, and so do the crumbs' SPMI
