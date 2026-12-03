@@ -1,0 +1,10 @@
+2026-12-03T13:52:50+01:00 kernel 7.3.0-4-1-ARCH: rtcwake -d rtc1 -m no -s 60, then systemctl suspend (s2idle), lid open, on battery
+rtcwake: wakeup using rtc1 at Thu Dec  3 12:53:54 2026
+2026-12-03T13:54:07+01:00 back; 74 s after the suspend call
+Dec 03 13:52:54.351398 systemd-sleep[9880]: Successfully froze unit 'user.slice'.
+Dec 03 13:52:54.359343 systemd-sleep[9884]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 03 13:52:55.190346 systemd-sleep[9880]: Performing sleep operation 'suspend'...
+Dec 03 13:52:55.190917 kernel: PM: suspend entry (s2idle)
+Dec 03 13:53:54.472313 systemd-sleep[9880]: System returned from sleep operation 'suspend'.
+Dec 03 13:53:54.498944 kernel: PM: suspend exit
+Dec 03 13:53:55.104293 systemd-sleep[9880]: Successfully thawed unit 'user.slice'.
