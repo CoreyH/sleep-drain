@@ -19,7 +19,9 @@ used to sit in CLAUDE.md, entry for entry):
   is taken out of `results/dw-20261203/kernel-dark-wake.patch`, compiled in user space with six bytes in the
   PMU's place, and what it leaves is decoded (every phase, the steps, a count over 255, a controller that is
   busy, a reset at each byte of a record, the panic bit, the dry run's bit, an oops made a panic for as long
-  as a trace runs, the loader's own values, the pasted `notes` line, refused input).
+  as a trace runs, the loader's own values, the pasted `notes` line, refused input; the levels, with the
+  patch's own two switch functions compiled in: nothing at 0, no late, noirq or early crumb below 3, one at
+  a time from 2; the detail records before a panic and the reader's list of panic messages).
 - `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
   against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
   is the one diffed.

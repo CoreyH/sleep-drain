@@ -55,6 +55,22 @@ def kernel_writer():
     return m.group(0)
 
 
+def kernel_switches():
+    """include/linux/suspend.h's two inline functions in the patch: what is traced at which level."""
+    text = open(PATCH).read()
+    m = re.search(r"^diff --git i/include/linux/suspend\.h .*?(?=^diff --git |\Z)", text, re.S | re.M)
+    if not m:
+        sys.exit("the patch has no include/linux/suspend.h part")
+    added = "\n".join(line[1:] for line in m.group(0).splitlines() if line.startswith("+") and not line.startswith("+++"))
+    out = []
+    for name in ("pm_dark_tracing", "pm_dark_one_at_a_time"):
+        f = re.search(r"^static inline bool %s\(void\)\n\{\n.*?^\}\n" % name, added + "\n", re.S | re.M)
+        if not f:
+            sys.exit(f"can't find {name}() in the patch")
+        out.append(f.group(0))
+    return "".join(out)
+
+
 HARNESS = r"""
 #include <stdbool.h>
 #include <stddef.h>
@@ -74,10 +90,16 @@ static int panic_on_oops;
 #define mutex_lock(m) ((void)(m))
 #define mutex_unlock(m) ((void)(m))
 #define core_param(a, b, c, d)
-/* The wake's dark flag (pm_dark_wake()), on until "q"; pm_dark_trace is the patch's own. */
-bool pm_dark_trace;
+#define EXPORT_SYMBOL_GPL(x)
+#define min_t(t, a, b) ((t)(a) < (t)(b) ? (t)(a) : (t)(b))
+#define PM_SUSPEND_ON 0
+static int pm_suspend_target_state;
+/* The wake's dark flag (pm_dark_wake()), on until "q"; pm_dark_trace and pm_dark_level are the patch's own. */
+extern bool pm_dark_trace;
+extern int pm_dark_level;
 static int tracing = 1;
-static bool pm_dark_tracing(void) { return tracing || pm_dark_trace; }
+static bool pm_dark_wake(void) { return tracing; }
+%s
 /* lib/crc16.c's: CRC-16/ARC, bit by bit */
 static u16 crc16(u16 crc, const void *p, size_t len)
 {
@@ -126,8 +148,11 @@ int main(int argc, char **argv)
 	/* each argument: "d PHASE NAME" a device's crumb, "s PHASE A B" a step, "f N" N filler crumbs, "q" the trace off,
 	 * "b" the SPMI lock busy from here, "u" free again, "c N" a reset N bytes into every record from here, "p" a panic,
 	 * "n N" the PMU doesn't take write N of every record from here (-1: it does again),
-	 * "y" the dry run's trace begins as enter_state() begins it, "e" a trace ends, "o" print panic_on_oops */
+	 * "y" the dry run's trace begins as enter_state() begins it, "e" a trace ends, "o" print panic_on_oops,
+	 * "l N" the level (3 until then), "D PHASE P0 P1 P2 P3" a detail record, "S" a sleep is under way,
+	 * "P MESSAGE" a panic with that message, "a" print whether the devices are handled one at a time */
 	pm_dark_crumb_fn = pmu_write;
+	pm_dark_level = 3;
 	for (int i = 1; i < argc; i++) {
 		char kind = argv[i][0];
 		if (kind == 'd') {
@@ -160,6 +185,20 @@ int main(int argc, char **argv)
 			dark_trace_end(0);
 		} else if (kind == 'o') {
 			printf("oops=%%d ", panic_on_oops);
+		} else if (kind == 'l') {
+			pm_dark_level = strtol(argv[i + 1], NULL, 0);
+			i += 1;
+		} else if (kind == 'D') {
+			pm_dark_detail(strtoul(argv[i + 1], NULL, 0), strtoul(argv[i + 2], NULL, 0), strtoul(argv[i + 3], NULL, 0),
+				       strtoul(argv[i + 4], NULL, 0), strtoul(argv[i + 5], NULL, 0));
+			i += 5;
+		} else if (kind == 'S') {
+			pm_suspend_target_state = 3;
+		} else if (kind == 'P') {
+			dark_panic(NULL, 0, argv[i + 1]);
+			i += 1;
+		} else if (kind == 'a') {
+			printf("oops=one%%d ", pm_dark_one_at_a_time());
 		}
 	}
 	printf("%%02x %%02x %%02x %%02x %%02x %%02x %%d\n", pmu[0], pmu[1], pmu[2], pmu[3], pmu[4], pmu[5], writes);
@@ -200,7 +239,7 @@ def main():
             sys.exit("no C compiler: the kernel's crumb writer can't be compiled")
         src = os.path.join(tmp, "writer.c")
         with open(src, "w") as f:
-            f.write(HARNESS % kernel_writer())
+            f.write(HARNESS % (kernel_switches(), kernel_writer()))
         exe = os.path.join(tmp, "writer")
         p = subprocess.run([cc, "-std=gnu11", "-Wall", "-Werror", "-Wno-unused", "-o", exe, src], capture_output=True, text=True)
         check(p.returncode == 0, "the patch's crumb writer compiles in user space", p.stderr)
@@ -319,7 +358,7 @@ def main():
         check(six[0] == 0x6A and n == 7 and "dry run had started" in out and "bit 6" in out, "the dry run's first record is 0x2a with bit 6", (six, out))
         six, _ = written("q", "y", "d", "0x22", "290400000.smc")
         rc, out, _ = tool("decode", "--names", names, *row(six))
-        check(six[0] == 0x62 and "in the dry run" in out and "phase 0x22: the suspend, suspend phase\n" in out and "device: 290400000.smc" in out,
+        check(six[0] == 0x62 and "in a dry run" in out and "phase 0x22: the suspend, suspend phase\n" in out and "device: 290400000.smc" in out,
               "a device's crumb in the dry run has bit 6 and reads as the dry run's", (six, out))
         six, _ = written("q", "y", "d", "0x11", "soc")
         rc, out, _ = tool("decode", "--names", names, *row(six))
@@ -327,7 +366,7 @@ def main():
               "a noirq resume crumb of the dry run has no async caveat (it was one at a time from the start)", out)
         six, _ = written("q", "y", "d", "0x22", "soc", "p")
         rc, out, _ = tool("decode", "--names", names, *row(six))
-        check(six[0] == 0xE2 and "PANICKED" in out and "in the dry run" in out and "device: soc" in out, "a panic in the dry run keeps both bits", (six, out))
+        check(six[0] == 0xE2 and "PANICKED" in out and "in a dry run" in out and "device: soc" in out, "a panic in the dry run keeps both bits", (six, out))
         six, _ = written("q", "y", "d", "0x13", "soc", "s", "0x2f", "0", "0", "e", "d", "0x11", "rfkill")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check(six[0] == 0x6F and "a traced sleep was over, result 0; its wake was a full one" in out,
@@ -337,6 +376,66 @@ def main():
               oops("o", "d", "0x22", "soc", "o", "e", "o"))
         check(oops("b", "d", "0x22", "soc", "o", "e", "o") == ["oops=1", "oops=0"], "also when the record itself wasn't written",
               oops("b", "d", "0x22", "soc", "o", "e", "o"))
+
+        # --- the levels: nothing at 0, no crumb in late, noirq and early below 3, one at a time from 2 ---
+        six, n = written("l", "0", "y", "d", "0x21", "soc", "d", "0x22", "soc", "d", "0x24", "soc", "s", "0x28", "0", "0", "p")
+        check(six == [0] * 6 and n == 0, "level 0: a trace asked for, a dark wake, a panic outside a sleep: nothing is written", (six, n))
+        check(oops("l", "0", "o", "d", "0x22", "soc", "o", "a") == ["oops=0", "oops=0", "oops=one0"],
+              "level 0: an oops stays what it was, and the devices keep their usual order", oops("l", "0", "o", "d", "0x22", "soc", "o", "a"))
+        for level, one in ((1, 0), (2, 1)):
+            six, n = written("l", str(level), "d", "0x22", "290400000.smc", "d", "0x23", "soc", "d", "0x24", "soc", "d", "0x11", "soc", "d", "0x12", "soc")
+            rc, out, _ = tool("decode", "--names", names, *row(six))
+            check(n == 7 and "suspend phase" in out and "device: 290400000.smc" in out and "crumb 1 of" in out,
+                  f"level {level}: no crumb in the late, noirq and early phases, and none counted", (n, out))
+            six, n = written("l", str(level), "d", "0x21", "soc", "d", "0x22", "soc", "d", "0x13", "soc", "d", "0x14", "rfkill", "s", "0x28", "0", "0")
+            check(n == 35, f"level {level}: prepare, suspend, resume, complete and the steps are written", n)
+            check(oops("l", str(level), "a", "q", "a") == [f"oops=one{one}", "oops=one0"],
+                  f"level {level}: the devices are {'handled one at a time while a trace runs' if one else 'in their usual order'}", oops("l", str(level), "a", "q", "a"))
+        check(oops("a", "q", "a") == ["oops=one1", "oops=one0"], "level 3: one at a time while a trace runs, not after it", oops("a", "q", "a"))
+        check("Below level 3" in tool("decode", "--names", names, *row(written("d", "0x22", "soc")[0]))[1],
+              "a device's crumb says what the lower levels leave out")
+
+        # --- the detail records: at any level, without the lock, and the panic's bit after them ------
+        six, n = written("l", "0", "q", "b", "D", "0x31", "110", "0xff", "4", "0xff", "P", "SEP SLEEP failed after send: ret -110 reply_valid 0 result 0xff state 0xff")
+        rc, out, _ = tool("decode", *row(six))
+        check(six[0] == 0xB1 and n == 8 and "PANICKED" in out and "sleep request FAILED" in out and "-110 (ETIMEDOUT)" in out
+              and "no answer was read" in out and "the wait for the answer ran out" in out and "actual 0xf, target 0xf" in out,
+              "0x31 at level 0 with the controller's lock busy: written, the panic adds its bit, and it reads as the enclave's failure", (six, n, out))
+        six, _ = written("D", "0x31", "121", "3", "1", "0x0f")
+        rc, out, _ = tool("decode", *row(six))
+        check("-121 (EREMOTEIO)" in out and "result reads 0x03" in out and "the enclave answered" in out and "no answer" not in out
+              and "no panic mark" in out, "0x31 with an answer that reports an error, and no panic bit said as such", out)
+        six, _ = written("D", "0x32", "110", "0", "2", "0xf4", "P", "x")
+        rc, out, _ = tool("decode", *row(six))
+        check(six[0] == 0xB2 and "did NOT power-gate" in out and "DEV_DISABLE" in out and "actual 0xf, target 0x4" in out, "0x32 reads as the gate that didn't close", out)
+        msg = "Apple committed sleep returned without physical wake: -16"
+        six, n = written("l", "0", "q", "S", "P", msg)
+        rc, out, _ = tool("decode", *row(six))
+        check(six[0] == 0xBE and n == 7 and repr(msg) in out and "57 characters" in out,
+              "a panic in a sleep with nothing traced leaves its message's crc, length and first character, and the reader finds the message", (six, out))
+        again, _ = written("l", "0", "q", "S", "P", msg, "S", "P", msg)
+        check(again == six and "has no count" in out and "0x8308" in out,
+              "the same panic twice leaves the same bytes, and the reader says a detail record can't tell a kept one from a repeat", (again, out))
+        six, n = written("l", "0", "q", "P", msg)
+        check(six == [0] * 6 and n == 0, "a panic outside a sleep, nothing traced, writes nothing", (six, n))
+        six, _ = written("l", "0", "q", "S", "P", "something nobody listed")
+        rc, out, _ = tool("decode", *row(six))
+        check("none of the messages known here fits" in out and "23 characters" in out, "a message that isn't in the reader's list is said, not guessed", out)
+        six, _ = written("l", "0", "q", "S", "P", "x" * 300)
+        rc, out, _ = tool("decode", *row(six))
+        check("255 characters or more" in out, "a long message's length is capped", out)
+        six, _ = written("d", "0x22", "290400000.smc", "S", "P", msg)
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(six[0] == 0xA2 and "device: 290400000.smc" in out, "a panic while a trace runs keeps the crumb, and only adds its bit", (six, out))
+        rc, out, _ = tool("decode", *row([0x35, 1, 2, 3, 4, 0x80 | (0x5A ^ 0x35 ^ 1 ^ 2 ^ 3 ^ 4)]))
+        check("detail 0x35: not one the kernel writes" in out and "01 02 03 04" in out, "a detail phase the kernel doesn't write shows its four values", out)
+        text = open(PATCH).read()
+        check(text.count("pm_dark_detail(0x31, -ret, c->reply_result,") == 1 and text.count("pm_dark_detail(0x32, -c->gate_ret, 0,") == 1
+              and text.index("pm_dark_detail(0x31,") < text.index('panic("SEP SLEEP failed after send') and
+              text.index("pm_dark_detail(0x32,") < text.index('panic("SEP SLEEP did not gate after send'),
+              "the patch writes 0x31 and 0x32 before the enclave's two panics, with the values the reader takes them for")
+        check("+int pm_dark_level;\n" in text and "+static bool pm_dark_dry_run;\n" in text,
+              "the patch leaves the level at 0 and the dry run off until they are asked for")
 
         # --- the decoder alone ---------------------------------------------------------------------
         rc, out, _ = tool("decode", *row([0] * 6))

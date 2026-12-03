@@ -6,6 +6,11 @@ RESEARCH.md, "Why the test branch stays awake under the lid", says what it is fo
   c02b26ef. The notes-on patch as in s2rcf; in `drivers/mfd/macsmc.c` the fix (a dark wake counted on a board
   without a sleep policy); in `kernel/power/suspend.c`, `drivers/base/power/main.c`, `include/linux/suspend.h`
   and `drivers/soc/apple/sleep.c` the crumbs, local debug only and marked so.
+  **Second build, 12-03 evening** (RESEARCH.md, "The trace's dry run ended in a panic"): the first build's
+  full trace ended its dry run in a panic at the enclave's sleep request, so nothing is traced until
+  `pm_dark_level` asks for it (`sleep-test trace LEVEL`), the dry run is asked for too, and
+  `drivers/soc/apple/pm_shim.c` writes a detail record before each of the enclave's two panics. The first
+  build's patch is this file at f1b4026.
 - `build.sh`: how it was built (it refuses a tree that isn't c02b26ef with exactly that patch). The source
   and build tree are the PR's, reused, outside the repo; the Rust toolchain is pinned to the one the tree was
   configured with.
