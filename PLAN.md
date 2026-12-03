@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-02. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-03. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,16 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-03, morning: a first night on the test branch worked** (RESEARCH.md, "A first night on the test
+branch"). 17.5 hours on a lid close, woke on the lid, 94% to 93%; 25 wakes in 26 on `7.3.0-s2rcf`.
+`sleep-guard`'s fix is merged (#150), not installed. Corey needs the Mac: **sleep tests are paused until they
+say.** **The Mac as left:** running `7.3.0-s2rcf` (that same boot), on battery, the aura bundle live,
+`aurora-test-s2rcf` selected for the next boot. Next:
+- **olivergreg's answer** on aurora-silicon/linux#3534 (none by 12-03 morning). A further post needs Corey's OK.
+- **`install.sh` for the guard's fix**, with Corey (their password), after reading what it builds against an
+  experimental kernel.
+- The rest as below.
 
 **2026-12-02, evening: 12-01's lid close was `sleep-guard`'s; a copy of it didn't hang; the guard has a bug**
 (RESEARCH.md, the same section, parts 2c and 4). `7.3.0-s2rcf`: 24 wakes in 25. Seven dark wakes for the charger under a
