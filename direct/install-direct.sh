@@ -26,8 +26,11 @@ s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
 esac
 (($# <= 1)) || { echo "install-direct: one NAME at most" >&2; exit 2; }
 # One bundle for all: the t600x device trees of the kernels are the same files (checked when s2rcf and s2rdw were
-# built: each build.sh compares them with the PR's).
-BUNDLE=$L/pr3534-20261130/boot.bin.aura
+# built: each build.sh compares them with the PR's). Since 2026-12-03 it is the bundle of 11-30 built again on the
+# updated system (`ref-loader build`): the same aura binary (the first 4063232 bytes of boot.bin.aura, 26c1a85
+# unmodified) and the same six device trees, byte for byte up to where U-Boot starts, then the U-Boot installed now
+# (uboot-aurora 2026.07.aurora12). ref-loader refuses a bundle that doesn't end with the installed U-Boot.
+BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203
 T=/usr/local/bin/test-kernel
 RL=/usr/local/bin/ref-loader
 LOGDIR=/var/log/sleep-drain

@@ -65,10 +65,16 @@ ourselves". The refusal's cause is read out of the source (the SMC driver counts
 with a sleep policy, so on the J314s the re-entry's guard never waits); what kills the machine when the
 re-entry goes ahead is the open half, and `7.3.0-s2rdw` is built to find it: the fix, plus crumbs in the
 PMU's scratch through a dark wake and the sleep after it. Next, in order:
-- **Set-up, Corey's password once:** `pkexec bash ~/.local/share/sleep-drain/dw-20261203/setup-dw.sh`
-  (`install.sh` from main; the out-of-date stock backup moved out of `/boot`, a copy kept, only with the live
-  `boot.bin` shown to be the packages' own; `direct/install-direct.sh s2rdw`: the helper, the kernel, the
-  aura bundle of 11-30, s2rdw selected). Then a restart (Corey: the disk's password).
+- **Set-up (12-03 16:04-16:07, two prompts, stopped twice, each time with nothing selected and the stock
+  loader live):** `install.sh` from main ran; the out-of-date stock backup is out of `/boot` (a copy in
+  `/var/lib/sleep-drain/ref-loader/old-stock-c7af57a0.bin`); `/boot` had 57 MiB free and s2rdw needs about 106,
+  so **`s2rpr` was removed** (its package is kept; `s2rcf` stays); s2rdw is installed. Then `ref-loader`
+  refused the 11-30 bundle: it ends with the U-Boot of before the update. **The bundle is built again**
+  (`boot.bin.aura-20261203`: the same aura binary and device trees, byte for byte up to U-Boot; then
+  `uboot-aurora 2026.07.aurora12`), and `direct/install-direct.sh` names it. Left to do, Corey's password
+  once: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rdw` (the kernel again, the
+  bundle, s2rdw selected). Then a restart (Corey: the disk's password). The 11-30 aura with the new U-Boot
+  hasn't started this Mac yet: if it doesn't, the way back is from macOS (`ref-loader recovery-notes`).
 - **In that boot, before the run:** `sleep-test status`; `direct/dark-crumbs names` saved outside `/tmp`;
   `sleep-test go 30`: it selects deep, and as the boot's first deep sleep it is **the dry run**, traced from
   start to wake. Then `sleep-test notes`: the 0x6000 row decodes to a 0x2f record with bit 6 ("a traced sleep
