@@ -34,10 +34,10 @@ as_root() { if ((EUID == 0)); then "$@"; else sudo "$@"; fi; }
 
 # The alarm RTC, as the hook finds it.
 rtc_find() {
-  local r
+  local r m
   while IFS= read -r r; do
-    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_macsmc_alarm &&
-      -e $r/wakealarm ]]; then
+    m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
+    if [[ ($m == rtc_macsmc_alarm || $m == rtc_apple_pmu) && -e $r/wakealarm ]]; then
       echo "$r"
       return 0
     fi

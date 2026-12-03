@@ -8,10 +8,13 @@
 #
 # On only while /etc/sleep-drain/off-after exists (sleep-drain-nights writes
 # it). Its content is the number of minutes, 1 to 720; anything else means 25.
-# It needs the alarm RTC, rtc_macsmc_alarm, which sleep-drain-alarm.service
-# loads at boot until linux-aurora #351 merges. Without it nothing is armed and
-# the sleep goes on as before. It does nothing in a safe boot, where the
-# one-way experiments run.
+# It needs the alarm RTC: the kernel's own (rtc_apple_pmu, with the alarm's
+# interrupt in the device tree: linux-aurora 7.3.0.aurora4 has it on this Mac),
+# or rtc_macsmc_alarm, which sleep-drain-alarm.service loads at boot on a kernel
+# without. Without one nothing is armed and the sleep goes on as before. It
+# does nothing in a safe boot, where the one-way experiments run, and nothing
+# where the sleep that follows is deep sleep (a test kernel): that sleep costs
+# about a tenth of a watt, and the power-off would only lose the session.
 #
 # Every time here is in the alarm RTC's own seconds (its since_epoch), not the
 # system clock's. The alarm is compared with the RTC's time, and the two clocks
@@ -68,6 +71,7 @@ STATE=${OFF_AFTER_STATE:-/run/sleep-drain-off-after}
 SAFE=${OFF_AFTER_SAFE:-/run/sleep-drain-safe/active}
 AC=${OFF_AFTER_AC:-/sys/class/power_supply/macsmc-ac/online}
 RTC_GLOB=${OFF_AFTER_RTC_GLOB:-/sys/class/rtc/rtc*}
+MEM_SLEEP=${OFF_AFTER_MEM_SLEEP:-/sys/power/mem_sleep}
 LOG=${OFF_AFTER_LOG:-/var/log/sleep-drain-off-after.log}
 SELF=${OFF_AFTER_SELF:-$(readlink -f "$0")}
 # Commands, as words: the lid's state (prints true or false), the power-off,
@@ -121,12 +125,45 @@ lid() {
   esac
 }
 
-# The alarm RTC: the one rtc_macsmc_alarm drives, if it has a wakealarm.
+# Whether the suspend that follows is deep sleep. sleep-guard's function, word
+# for word (tests/off_after_test.py compares the two): its comments say how
+# systemd's MemorySleepMode= and the kernel's mem_sleep are read.
+deep_sleep() {
+  local offered line m
+  local -a modes
+  offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
+  # The last assignment in a [Sleep] section, as systemd reads them: blanks allowed before the key
+  # and around the "=", a byte order mark dropped at the start of each file (cat-config prints
+  # "# /path" before each file's text).
+  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | LC_ALL=C awk '
+    /^# \// { first = 1; next }
+    first { sub(/^\xef\xbb\xbf/, ""); first = 0 }
+    /^[[:blank:]]*\[/ { sec = $0; gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", sec); next }
+    sec == "[Sleep]" && /^[[:blank:]]*MemorySleepMode[[:blank:]]*=/ { sub(/^[^=]*=/, ""); v = $0; seen = 1 }
+    END { if (seen) print v }')
+  read -ra modes <<< "$line"
+  if [ "${#modes[@]}" -eq 0 ]; then
+    grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
+    return
+  fi
+  for m in "${modes[@]}"; do
+    case " $offered " in
+      *" $m "*)
+        [ "$m" = deep ]
+        return
+        ;;
+    esac
+  done
+  return 1
+}
+
+# The alarm RTC: the one the kernel's rtc_apple_pmu or our rtc_macsmc_alarm
+# drives, if it has a wakealarm.
 rtc_find() {
-  local r
+  local r m
   while IFS= read -r r; do
-    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_macsmc_alarm &&
-      -e $r/wakealarm ]]; then
+    m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
+    if [[ ($m == rtc_macsmc_alarm || $m == rtc_apple_pmu) && -e $r/wakealarm ]]; then
       echo "$r"
       return 0
     fi
@@ -197,6 +234,13 @@ pre() {
     minutes=$((10#$minutes))
   else
     minutes=$DEFAULT_MINUTES
+  fi
+
+  # Deep sleep is left alone, on the charger too.
+  if deep_sleep; then
+    clear
+    say "not-armed why=deep-sleep"
+    return 0
   fi
 
   # A sleep that isn't armed must not leave an older state for post to act on.

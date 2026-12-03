@@ -74,6 +74,16 @@ class World:
         self.decoy = os.path.join(tmp, "rtc/rtc0")
         self.rtc = os.path.join(tmp, "rtc/rtc1")
         self.extra_env = {}
+        # The sleep that follows is s2idle, and sleep.conf sets no MemorySleepMode (the stub prints
+        # what bin/sleep.conf holds, as systemd-analyze cat-config would).
+        self.mem_sleep = os.path.join(tmp, "mem_sleep")
+        write(self.mem_sleep, "[s2idle]\n")
+        self.sleep_conf = os.path.join(tmp, "bin/sleep.conf")
+        write(self.sleep_conf, "")
+        write(os.path.join(tmp, "bin/systemd-analyze"), f"""#!/bin/sh
+[ "$1 $2" = "cat-config systemd/sleep.conf" ] || exit 1
+cat {self.sleep_conf}
+""", 0o755)
         if minutes is not None:
             write(self.flag, minutes)
         os.makedirs(os.path.join(tmp, "run"), exist_ok=True)
@@ -110,7 +120,8 @@ exec bash "$@"
 
     def env(self):
         e = {
-            "PATH": "/usr/bin:/bin", "TZ": "UTC",
+            "PATH": os.path.join(self.tmp, "bin") + ":/usr/bin:/bin", "TZ": "UTC",
+            "OFF_AFTER_MEM_SLEEP": self.mem_sleep,
             "OFF_AFTER_FLAG": self.flag, "OFF_AFTER_STATE": self.state_path, "OFF_AFTER_SAFE": self.safe,
             "OFF_AFTER_AC": self.ac, "OFF_AFTER_RTC_GLOB": os.path.join(self.tmp, "rtc/rtc*"),
             "OFF_AFTER_LOG": self.log, "OFF_AFTER_LID": f"cat {self.lid}",
@@ -236,6 +247,58 @@ def test_not_armed():
     r = w.pre()
     check(w.state() is None and "not-armed why=no-alarm-rtc" in w.logged(),
           "an alarm driver without a wakealarm: nothing armed", w.dump(r))
+
+    # The kernel's own alarm driver (linux-aurora 7.3.0.aurora4 on) is the alarm RTC too.
+    w = world()
+    os.remove(os.path.join(w.rtc, "device/driver/module"))
+    os.makedirs(os.path.join(w.tmp, "module/rtc_apple_pmu"))
+    os.symlink(os.path.join(w.tmp, "module/rtc_apple_pmu"), os.path.join(w.rtc, "device/driver/module"))
+    r = w.pre()
+    check(w.wake() == str(T + 1500) and w.state() is not None and "not-armed" not in w.logged(),
+          "the kernel's rtc_apple_pmu with a wakealarm: armed as with ours", w.dump(r))
+    os.remove(os.path.join(w.rtc, "wakealarm"))
+    w2 = world()
+    os.remove(os.path.join(w2.rtc, "device/driver/module"))
+    os.symlink(os.path.join(w.tmp, "module/rtc_apple_pmu"), os.path.join(w2.rtc, "device/driver/module"))
+    os.remove(os.path.join(w2.rtc, "wakealarm"))
+    r = w2.pre()
+    check(w2.state() is None and "not-armed why=no-alarm-rtc" in w2.logged(),
+          "rtc_apple_pmu without a wakealarm (a tree without the alarm's interrupt): nothing armed", w2.dump(r))
+
+    # Deep sleep is left alone: a test kernel's sleep costs a tenth of a watt.
+    w = world()
+    write(w.mem_sleep, "s2idle [deep]\n")
+    r = w.pre()
+    check(r.returncode == 0 and w.wake() == "" and w.state() is None and "not-armed why=deep-sleep" in w.logged(),
+          "the sleep that follows is deep: nothing armed", w.dump(r))
+    w = world(ac="1")
+    write(w.mem_sleep, "s2idle [deep]\n")
+    r = w.pre()
+    check(w.wake() == "" and w.state() is None and "not-armed why=deep-sleep" in w.logged(),
+          "deep sleep on the charger with the lid closed: not armed either", w.dump(r))
+    w = world()
+    write(w.mem_sleep, "s2idle [deep]\n")
+    write(w.sleep_conf, "# /etc/systemd/sleep.conf\n[Sleep]\nMemorySleepMode=s2idle\n")
+    r = w.pre()
+    check(w.wake() == str(T + 1500) and w.state() is not None,
+          "deep selected in the kernel but sleep.conf asks for s2idle: armed", w.dump(r))
+    w = world()
+    write(w.mem_sleep, "[s2idle] deep\n")
+    write(w.sleep_conf, "# /etc/systemd/sleep.conf\n[Sleep]\nMemorySleepMode=deep s2idle\n")
+    r = w.pre()
+    check(w.wake() == "" and "not-armed why=deep-sleep" in w.logged(),
+          "s2idle selected in the kernel but sleep.conf asks for deep first: not armed", w.dump(r))
+    w = world()
+    w.pre()
+    armed = w.wake()
+    write(w.mem_sleep, "s2idle [deep]\n")
+    r = w.pre()
+    check(armed == str(T + 1500) and w.wake() == "0" and w.state() is None,
+          "an alarm of ours from an earlier sleep is cleared when the next sleep is deep", w.dump(r))
+    fn = re.compile(r"^deep_sleep\(\) \{\n.*?^\}\n", re.S | re.M)
+    ours, guards = fn.search(read(HOOK)), fn.search(read(os.path.join(ROOT, "sleep-guard")))
+    check(bool(ours and guards) and ours.group(0) == guards.group(0),
+          "deep_sleep is sleep-guard's function, word for word")
     w = world()
     os.remove(os.path.join(w.rtc, "since_epoch"))
     r = w.pre()
