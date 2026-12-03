@@ -413,6 +413,9 @@ def main():
         rc, out, _ = tool("decode", *row(six))
         check(six[0] == 0xBE and n == 7 and repr(msg) in out and "57 characters" in out,
               "a panic in a sleep with nothing traced leaves its message's crc, length and first character, and the reader finds the message", (six, out))
+        again, _ = written("l", "0", "q", "S", "P", msg, "S", "P", msg)
+        check(again == six and "has no count" in out and "0x8308" in out,
+              "the same panic twice leaves the same bytes, and the reader says a detail record can't tell a kept one from a repeat", (again, out))
         six, n = written("l", "0", "q", "P", msg)
         check(six == [0] * 6 and n == 0, "a panic outside a sleep, nothing traced, writes nothing", (six, n))
         six, _ = written("l", "0", "q", "S", "P", "something nobody listed")

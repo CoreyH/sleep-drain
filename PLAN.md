@@ -88,7 +88,8 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   With the bundle live a restart that fails before GRUB can't run `ref-loader recovery-notes`: the saved copy
   of those notes is to be at hand outside the Mac before it.
 - **In that boot, in this order** (each step that ends dark is a restart with the power key, then
-  `sleep-test notes` and `direct/dark-crumbs decode --names FILE` on its 0x6000 row):
+  `sleep-test notes` and `direct/dark-crumbs decode --names FILE` on its 0x6000 row; a detail record that the
+  row saved before already had is told from a repeat of the same panic by the 0x8308 row, not by its bytes):
   1. `sleep-test status` (its `trace:` line reads level 0, no dry run), `direct/dark-crumbs names` saved outside
      `/tmp`, `sleep-test notes` saved.
   2. `sleep-test go 30`, untraced. It has to wake as `s2rcf` does: the first sleep of this source with the SMC

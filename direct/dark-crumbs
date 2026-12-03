@@ -31,7 +31,11 @@ while a sleep is under way and nothing is traced.
 
 The bytes outlast a restart and are only replaced by the next record: a record can be an earlier
 one's. Save the row in the test boot right before a run (after a dry run it ends in a 0x2f
-record); the same row after the restart means the run left no crumb.
+record); the same row after the restart means the run left no crumb, with one exception: a
+detail record has no count, so the same panic twice leaves the same bytes. A detail record that
+was already in the saved row is either that one kept or the same panic again: the sleep driver's
+notes (the 0x8308 row, its step and its attempt number, which counts a boot's sleeps) tell them
+apart, not these bytes.
 """
 import os
 import sys
@@ -119,6 +123,11 @@ def power_word(low: int) -> str:
     return f"the enclave's power word ends in {low:#04x} (actual {low >> 4:#x}, target {low & 0xf:#x})"
 
 
+NO_COUNT = ("A detail record has no count: the same panic twice leaves the same bytes. If the row saved before the run "
+            "already had this record, it is either that one kept or the same panic again; the 0x8308 row (the notes' "
+            "step and attempt number) tells which.")
+
+
 def decode_detail(rec: list[int]) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
@@ -147,6 +156,7 @@ def decode_detail(rec: list[int]) -> list[str]:
     else:
         out.append(f"detail {phase:#04x}: not one the kernel writes, though the check byte passes; the four values: "
                    + " ".join(f"{x:02x}" for x in p))
+    out.append(NO_COUNT)
     return out
 
 
