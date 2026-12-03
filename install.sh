@@ -78,7 +78,8 @@ alarm_rtc_there() {
   local r m
   while IFS= read -r r; do
     m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
-    if [[ ($m == rtc_macsmc_alarm || $m == rtc_apple_pmu) && -e $r/wakealarm ]]; then
+    if [[ -e $r/wakealarm ]] &&
+      { [[ $m == rtc_macsmc_alarm ]] || [[ $m == rtc_apple_pmu && -e $r/device/of_node/interrupts ]]; }; then
       return 0
     fi
   done < <(compgen -G "${OFF_AFTER_RTC_GLOB:-/sys/class/rtc/rtc*}")

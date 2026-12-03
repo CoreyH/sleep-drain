@@ -14,7 +14,9 @@
 # without. Without one nothing is armed and the sleep goes on as before. It
 # does nothing in a safe boot, where the one-way experiments run, and nothing
 # where the sleep that follows is deep sleep (a test kernel): that sleep costs
-# about a tenth of a watt, and the power-off would only lose the session.
+# about a tenth of a watt, and the power-off would only lose the session. A
+# known limit of that: if the deep entry fails, systemd-sleep falls back to
+# s2idle in the same run, after this hook, and that sleep has no alarm.
 #
 # Every time here is in the alarm RTC's own seconds (its since_epoch), not the
 # system clock's. The alarm is compared with the RTC's time, and the two clocks
@@ -72,6 +74,7 @@ SAFE=${OFF_AFTER_SAFE:-/run/sleep-drain-safe/active}
 AC=${OFF_AFTER_AC:-/sys/class/power_supply/macsmc-ac/online}
 RTC_GLOB=${OFF_AFTER_RTC_GLOB:-/sys/class/rtc/rtc*}
 MEM_SLEEP=${OFF_AFTER_MEM_SLEEP:-/sys/power/mem_sleep}
+PMU_MAX_MINUTES=59
 LOG=${OFF_AFTER_LOG:-/var/log/sleep-drain-off-after.log}
 SELF=${OFF_AFTER_SELF:-$(readlink -f "$0")}
 # Commands, as words: the lid's state (prints true or false), the power-off,
@@ -125,45 +128,23 @@ lid() {
   esac
 }
 
-# Whether the suspend that follows is deep sleep. sleep-guard's function, word
-# for word (tests/off_after_test.py compares the two): its comments say how
-# systemd's MemorySleepMode= and the kernel's mem_sleep are read.
-deep_sleep() {
-  local offered line m
-  local -a modes
-  offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
-  # The last assignment in a [Sleep] section, as systemd reads them: blanks allowed before the key
-  # and around the "=", a byte order mark dropped at the start of each file (cat-config prints
-  # "# /path" before each file's text).
-  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | LC_ALL=C awk '
-    /^# \// { first = 1; next }
-    first { sub(/^\xef\xbb\xbf/, ""); first = 0 }
-    /^[[:blank:]]*\[/ { sec = $0; gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", sec); next }
-    sec == "[Sleep]" && /^[[:blank:]]*MemorySleepMode[[:blank:]]*=/ { sub(/^[^=]*=/, ""); v = $0; seen = 1 }
-    END { if (seen) print v }')
-  read -ra modes <<< "$line"
-  if [ "${#modes[@]}" -eq 0 ]; then
-    grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
-    return
-  fi
-  for m in "${modes[@]}"; do
-    case " $offered " in
-      *" $m "*)
-        [ "$m" = deep ]
-        return
-        ;;
-    esac
-  done
-  return 1
-}
+# Whether the suspend that is starting is deep sleep. By the time systemd-sleep
+# runs its hooks it has written MemorySleepMode= to mem_sleep, if sleep.conf
+# sets one (sleep.c: write_mode() before execute_directories()), so the
+# bracketed entry is the mode this sleep uses. (sleep-guard decides before the
+# suspend is asked for and has to read sleep.conf itself.) Unreadable: not deep.
+deep_sleep() { grep -q '\[deep\]' "$MEM_SLEEP" 2> /dev/null; }
 
 # The alarm RTC: the one the kernel's rtc_apple_pmu or our rtc_macsmc_alarm
-# drives, if it has a wakealarm.
+# drives, if it has a wakealarm. rtc_apple_pmu offers a wakealarm without its
+# interrupt too (the interrupt is optional to it), and only with "interrupts"
+# in its device-tree node can that alarm end a sleep.
 rtc_find() {
   local r m
   while IFS= read -r r; do
     m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
-    if [[ ($m == rtc_macsmc_alarm || $m == rtc_apple_pmu) && -e $r/wakealarm ]]; then
+    if [[ -e $r/wakealarm ]] &&
+      { [[ $m == rtc_macsmc_alarm ]] || [[ $m == rtc_apple_pmu && -e $r/device/of_node/interrupts ]]; }; then
       echo "$r"
       return 0
     fi
@@ -256,6 +237,14 @@ pre() {
     state_drop
     say "not-armed why=no-alarm-rtc"
     return 0
+  fi
+  # The kernel's driver takes an alarm at most 3600 s ahead on this PMU
+  # (rtc-apple-pmu.c, APPLE_PMU_RTC_MAX_DELAY) and refuses a later one: with
+  # it, 59 minutes at most.
+  if [[ $(basename "$(readlink -f "$RTC/device/driver/module" 2> /dev/null)") == rtc_apple_pmu ]] &&
+    ((minutes > PMU_MAX_MINUTES)); then
+    say "minutes-capped asked=$minutes minutes=$PMU_MAX_MINUTES why=rtc_apple_pmu-takes-3600s-at-most"
+    minutes=$PMU_MAX_MINUTES
   fi
   if ! now=$(clock); then
     clear

@@ -41,8 +41,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   timed test's alarm (`rtcwake -m no`) and that sleep alone, clears its alarm
   on every other way out, does nothing in a safe boot, and without the alarm
   RTC the sleep goes on as before, and it stands down where the sleep that
-  follows is deep sleep (`not-armed why=deep-sleep`, read as `sleep-guard`
-  reads it). Its times are the alarm RTC's, not the
+  follows is deep sleep (`not-armed why=deep-sleep`: `mem_sleep` reads
+  `[deep]` when the hook runs). Its times are the alarm RTC's, not the
   system clock's. It logs to `/var/log/sleep-drain-off-after.log`.
   `pkexec /usr/local/bin/sleep-drain-nights on [MINUTES]` and `off` switch
   it, and `sleep-drain-nights` shows it. `off` also calls off a power-off that
@@ -58,7 +58,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   7.3.0.aurora4 (2026-12-03) the kernel has the alarm itself (`rtc_apple_pmu`,
   with its interrupt in the device tree): `load` then loads nothing and says
   so, and the hook, `install.sh` and `sleep-drain-nights` take that RTC as the
-  alarm RTC.
+  alarm RTC (with `interrupts` in its node; 59 minutes at most, since that
+  driver refuses an alarm more than an hour ahead).
 - `test-kernel`: installs an aurora kernel package (such as an upstream PR's
   CI build) beside the regular linux-aurora, boots it once via grub-reboot,
   and removes it again, without touching anything pacman owns. With the
@@ -305,9 +306,11 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
 - A night is valid only if the laptop was awake on battery right before the
   sleep (`valid=yes` in the log). A sleep that starts on the charger, or charges
   while asleep (by the coulomb counter, not the gauge's energy), doesn't count.
-- Short timed sleeps: arm the alarm with `pkexec rtcwake -m no -s 900`, then
-  `systemctl suspend`, so the hook runs. Needs `rtc-alarm-test/load` on this
-  boot. Compare by `avg_mw_cc`.
+- Short timed sleeps: arm the alarm with `pkexec rtcwake -d rtc1 -m no -s 900`,
+  then `systemctl suspend`, so the hook runs. `rtc1` is the kernel's alarm RTC
+  since linux-aurora 7.3.0.aurora4 (at most 3600 s ahead; `sleep-drain-nights`
+  names the alarm RTC); an older kernel needs `rtc-alarm-test/load` on that
+  boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
 - The goal is an upstream fix (omacom/linux-aurora), framed as the right

@@ -38,7 +38,8 @@ tr '\0' '\n' < /proc/device-tree/compatible | grep -x 'apple,j314s' > /dev/null 
 kernel_alarm() {
   local r
   for r in /sys/class/rtc/rtc*; do
-    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_apple_pmu && -e $r/wakealarm ]]; then
+    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_apple_pmu && -e $r/wakealarm &&
+      -e $r/device/of_node/interrupts ]]; then
       echo "${r##*/}"
       return 0
     fi
@@ -53,7 +54,7 @@ if [[ -e $SPMI_DT/interrupt-controller ]] && ! loaded pmu_alarm_dt; then
     fi
     sleep 0.5
   done
-  die "this kernel's device tree describes the alarm, but no RTC of rtc_apple_pmu with a wakealarm came up in 30 s"
+  die "this kernel's device tree describes the alarm, but no RTC of rtc_apple_pmu with a wakealarm and an interrupt came up in 30 s"
 fi
 for ko in pmu-alarm-dt spmi-apple-wake rtc-macsmc-alarm; do
   [[ -f $DIR/$ko.ko ]] || die "no $ko.ko: run make -C $DIR first"

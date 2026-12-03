@@ -74,16 +74,9 @@ class World:
         self.decoy = os.path.join(tmp, "rtc/rtc0")
         self.rtc = os.path.join(tmp, "rtc/rtc1")
         self.extra_env = {}
-        # The sleep that follows is s2idle, and sleep.conf sets no MemorySleepMode (the stub prints
-        # what bin/sleep.conf holds, as systemd-analyze cat-config would).
+        # The sleep that is starting is s2idle: mem_sleep as systemd-sleep leaves it before the hooks.
         self.mem_sleep = os.path.join(tmp, "mem_sleep")
         write(self.mem_sleep, "[s2idle]\n")
-        self.sleep_conf = os.path.join(tmp, "bin/sleep.conf")
-        write(self.sleep_conf, "")
-        write(os.path.join(tmp, "bin/systemd-analyze"), f"""#!/bin/sh
-[ "$1 $2" = "cat-config systemd/sleep.conf" ] || exit 1
-cat {self.sleep_conf}
-""", 0o755)
         if minutes is not None:
             write(self.flag, minutes)
         os.makedirs(os.path.join(tmp, "run"), exist_ok=True)
@@ -118,9 +111,19 @@ exec bash "$@"
 """, 0o755)
         self.stubs = stubs
 
+    def kernel_rtc(self, interrupts=True):
+        """rtc1 is the kernel's own rtc_apple_pmu, with or without the alarm's interrupt in its node."""
+        link = os.path.join(self.rtc, "device/driver/module")
+        os.remove(link)
+        os.makedirs(os.path.join(self.tmp, "module/rtc_apple_pmu"), exist_ok=True)
+        os.symlink(os.path.join(self.tmp, "module/rtc_apple_pmu"), link)
+        if interrupts:
+            write(os.path.join(self.rtc, "device/of_node/interrupts"), "x")
+        return self
+
     def env(self):
         e = {
-            "PATH": os.path.join(self.tmp, "bin") + ":/usr/bin:/bin", "TZ": "UTC",
+            "PATH": "/usr/bin:/bin", "TZ": "UTC",
             "OFF_AFTER_MEM_SLEEP": self.mem_sleep,
             "OFF_AFTER_FLAG": self.flag, "OFF_AFTER_STATE": self.state_path, "OFF_AFTER_SAFE": self.safe,
             "OFF_AFTER_AC": self.ac, "OFF_AFTER_RTC_GLOB": os.path.join(self.tmp, "rtc/rtc*"),
@@ -249,21 +252,34 @@ def test_not_armed():
           "an alarm driver without a wakealarm: nothing armed", w.dump(r))
 
     # The kernel's own alarm driver (linux-aurora 7.3.0.aurora4 on) is the alarm RTC too.
-    w = world()
-    os.remove(os.path.join(w.rtc, "device/driver/module"))
-    os.makedirs(os.path.join(w.tmp, "module/rtc_apple_pmu"))
-    os.symlink(os.path.join(w.tmp, "module/rtc_apple_pmu"), os.path.join(w.rtc, "device/driver/module"))
+    w = world().kernel_rtc()
     r = w.pre()
-    check(w.wake() == str(T + 1500) and w.state() is not None and "not-armed" not in w.logged(),
-          "the kernel's rtc_apple_pmu with a wakealarm: armed as with ours", w.dump(r))
+    check(w.wake() == str(T + 1500) and w.state() is not None and "not-armed" not in w.logged()
+          and "minutes-capped" not in w.logged(),
+          "the kernel's rtc_apple_pmu with a wakealarm and its interrupt: armed as with ours", w.dump(r))
+    w = world().kernel_rtc()
     os.remove(os.path.join(w.rtc, "wakealarm"))
-    w2 = world()
-    os.remove(os.path.join(w2.rtc, "device/driver/module"))
-    os.symlink(os.path.join(w.tmp, "module/rtc_apple_pmu"), os.path.join(w2.rtc, "device/driver/module"))
-    os.remove(os.path.join(w2.rtc, "wakealarm"))
-    r = w2.pre()
-    check(w2.state() is None and "not-armed why=no-alarm-rtc" in w2.logged(),
-          "rtc_apple_pmu without a wakealarm (a tree without the alarm's interrupt): nothing armed", w2.dump(r))
+    r = w.pre()
+    check(w.wake() is None and w.state() is None and "not-armed why=no-alarm-rtc" in w.logged(),
+          "rtc_apple_pmu without a wakealarm: nothing armed", w.dump(r))
+    w = world().kernel_rtc(interrupts=False)
+    r = w.pre()
+    check(w.wake() == "" and w.state() is None and "not-armed why=no-alarm-rtc" in w.logged(),
+          "rtc_apple_pmu with a wakealarm but no interrupt in its node (it can't end a sleep): nothing armed", w.dump(r))
+    # That driver refuses an alarm more than 3600 s ahead: 59 minutes at most with it.
+    for text, minutes, capped in (("59\n", 59, False), ("60\n", 59, True), ("90\n", 59, True), ("720\n", 59, True)):
+        w = world(minutes=text).kernel_rtc()
+        r = w.pre()
+        check(w.wake() == str(T + minutes * 60) and (f"minutes-capped asked={text.strip()} minutes=59" in w.logged()) == capped,
+              f"rtc_apple_pmu, minutes {text.strip()}: armed for {minutes}" + (", and the log says it was capped" if capped else ""),
+              w.dump(r))
+    w = world(minutes="90\n")
+    r = w.pre()
+    check(w.wake() == str(T + 5400) and "minutes-capped" not in w.logged(), "our own driver, 90 minutes: not capped", w.dump(r))
+    w = world(minutes="90\n", ac="1", lid="false").kernel_rtc()
+    r = w.pre()
+    check("minutes-capped" not in w.logged() and "not-armed why=on-charger" in w.logged(),
+          "rtc_apple_pmu, 90 minutes, a sleep that isn't armed: no cap line", w.dump(r))
 
     # Deep sleep is left alone: a test kernel's sleep costs a tenth of a watt.
     w = world()
@@ -277,17 +293,14 @@ def test_not_armed():
     check(w.wake() == "" and w.state() is None and "not-armed why=deep-sleep" in w.logged(),
           "deep sleep on the charger with the lid closed: not armed either", w.dump(r))
     w = world()
-    write(w.mem_sleep, "s2idle [deep]\n")
-    write(w.sleep_conf, "# /etc/systemd/sleep.conf\n[Sleep]\nMemorySleepMode=s2idle\n")
+    write(w.mem_sleep, "[s2idle] deep\n")
     r = w.pre()
     check(w.wake() == str(T + 1500) and w.state() is not None,
-          "deep selected in the kernel but sleep.conf asks for s2idle: armed", w.dump(r))
+          "deep offered but s2idle selected (as systemd-sleep wrote it): armed", w.dump(r))
     w = world()
-    write(w.mem_sleep, "[s2idle] deep\n")
-    write(w.sleep_conf, "# /etc/systemd/sleep.conf\n[Sleep]\nMemorySleepMode=deep s2idle\n")
+    os.remove(w.mem_sleep)
     r = w.pre()
-    check(w.wake() == "" and "not-armed why=deep-sleep" in w.logged(),
-          "s2idle selected in the kernel but sleep.conf asks for deep first: not armed", w.dump(r))
+    check(w.wake() == str(T + 1500) and w.state() is not None, "mem_sleep unreadable: not taken for deep, armed", w.dump(r))
     w = world()
     w.pre()
     armed = w.wake()
@@ -295,10 +308,6 @@ def test_not_armed():
     r = w.pre()
     check(armed == str(T + 1500) and w.wake() == "0" and w.state() is None,
           "an alarm of ours from an earlier sleep is cleared when the next sleep is deep", w.dump(r))
-    fn = re.compile(r"^deep_sleep\(\) \{\n.*?^\}\n", re.S | re.M)
-    ours, guards = fn.search(read(HOOK)), fn.search(read(os.path.join(ROOT, "sleep-guard")))
-    check(bool(ours and guards) and ours.group(0) == guards.group(0),
-          "deep_sleep is sleep-guard's function, word for word")
     w = world()
     os.remove(os.path.join(w.rtc, "since_epoch"))
     r = w.pre()
@@ -357,6 +366,30 @@ def test_arm():
     w = world(now=8249)
     w.pre()
     check(w.wake() == str(8249 + 1500), "an RTC at 1970: the alarm is in the RTC's own seconds", w.dump())
+    w = world(minutes=None).kernel_rtc()
+    r = nights(w, "on", "30")
+    check(r.returncode == 0 and w.calls() == ["systemctl enable sleep-drain-alarm.service"]
+          and "rtc1 is the alarm RTC; no alarm is set" in r.stdout and "59 minutes" not in r.stdout,
+          "nights on 30 with the kernel's rtc_apple_pmu: it is the alarm RTC, the unit isn't started",
+          r.stdout + r.stderr + str(w.calls()))
+    w.pre()
+    w.reset_calls()
+    r = nights(w, "off")
+    check(r.returncode == 0 and w.wake() == "0" and w.state() is None,
+          "nights off with the kernel's RTC: our alarm on it is cleared", r.stdout + r.stderr + w.dump())
+    w = world(minutes=None).kernel_rtc()
+    r = nights(w, "on", "90")
+    check(r.returncode == 0 and read(w.flag) == "90\n" and "power-off after 90 minutes" in r.stdout
+          and "after 59 minutes with this kernel's alarm (rtc1, rtc_apple_pmu)" in r.stdout,
+          "nights on 90 with the kernel's RTC: says the hook will use 59", r.stdout + r.stderr)
+    w = world(minutes=None)
+    r = nights(w, "on", "90")
+    check("59 minutes" not in r.stdout, "nights on 90 with our own driver: no such note", r.stdout)
+    w = world(minutes=None).kernel_rtc(interrupts=False)
+    r = nights(w, "on", "30")
+    check("no alarm RTC" in r.stdout and "systemctl start sleep-drain-alarm.service" in w.calls(),
+          "nights on with rtc_apple_pmu and no interrupt: no alarm RTC, the unit is started", r.stdout + r.stderr + str(w.calls()))
+
     w = world()
     w.extra_env["OFF_AFTER_NOW"] = str(T + 5)
     w.pre()
@@ -872,8 +905,10 @@ def test_install_starts_unit():
         return
     script = "set -euo pipefail\n" + fns[0].group(0) + fns[1].group(0) + 'start_alarm_unit "$1"\necho "went on"\n'
 
-    def run(built="yes", enabled=True, alarm_rtc=True, start_fails=False):
+    def run(built="yes", enabled=True, alarm_rtc=True, start_fails=False, kernel=None):
         w = world()
+        if kernel is not None:
+            w.kernel_rtc(interrupts=kernel)
         stubs = nights_stubs(w)
         if not enabled:
             write(os.path.join(w.tmp, "unit-disabled"), "")
@@ -892,6 +927,12 @@ def test_install_starts_unit():
     w, r = run()
     check(r.returncode == 0 and w.calls() == [] and "went on" in r.stdout,
           "install.sh: the alarm RTC is there already: the unit isn't started again", r.stdout + r.stderr + str(w.calls()))
+    w, r = run(kernel=True)
+    check(r.returncode == 0 and w.calls() == [] and "went on" in r.stdout,
+          "install.sh: the kernel's rtc_apple_pmu is the alarm RTC: the unit isn't started", r.stdout + r.stderr + str(w.calls()))
+    w, r = run(kernel=False)
+    check(r.returncode == 0 and w.calls() == start,
+          "install.sh: rtc_apple_pmu without its interrupt isn't one: it starts the unit", r.stdout + r.stderr + str(w.calls()))
     w, r = run(enabled=False, alarm_rtc=False)
     check(r.returncode == 0 and w.calls() == [], "install.sh: the unit isn't enabled: not started",
           r.stdout + r.stderr + str(w.calls()))
