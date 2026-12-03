@@ -71,10 +71,12 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   so **`s2rpr` was removed** (its package is kept; `s2rcf` stays); s2rdw is installed. Then `ref-loader`
   refused the 11-30 bundle: it ends with the U-Boot of before the update. **The bundle is built again**
   (`boot.bin.aura-20261203`: the same aura binary and device trees, byte for byte up to U-Boot; then
-  `uboot-aurora 2026.07.aurora12`), and `direct/install-direct.sh` names it. Left to do, Corey's password
-  once: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rdw` (the kernel again, the
-  bundle, s2rdw selected). Then a restart (Corey: the disk's password). The 11-30 aura with the new U-Boot
-  hasn't started this Mac yet: if it doesn't, the way back is from macOS (`ref-loader recovery-notes`).
+  `uboot-aurora 2026.07.aurora12`), and `direct/install-direct.sh` names it (#160). **Done 16:10:**
+  `install-direct.sh s2rdw` ran to its end: the stock loader kept as `boot.bin.stock` (sha256 fea612dd...,
+  the aura package's), the bundle live (437954ea...), `s2rdw` selected for the next boot. **The Mac as left:**
+  the regular kernel still running, the bundle as second stage, the next boot `aurora-test-s2rdw`, then
+  GRUB's default again. The 11-30 aura with the new U-Boot hasn't started this Mac yet: if it doesn't, the
+  way back is from macOS (`ref-loader recovery-notes`). Next is the restart (Corey: the disk's password).
 - **In that boot, before the run:** `sleep-test status`; `direct/dark-crumbs names` saved outside `/tmp`;
   `sleep-test go 30`: it selects deep, and as the boot's first deep sleep it is **the dry run**, traced from
   start to wake. Then `sleep-test notes`: the 0x6000 row decodes to a 0x2f record with bit 6 ("a traced sleep
