@@ -379,12 +379,13 @@ def test_arm():
           "nights off with the kernel's RTC: our alarm on it is cleared", r.stdout + r.stderr + w.dump())
     w = world(minutes=None).kernel_rtc()
     r = nights(w, "on", "90")
-    check(r.returncode == 0 and read(w.flag) == "90\n" and "power-off after 90 minutes" in r.stdout
-          and "after 59 minutes with this kernel's alarm (rtc1, rtc_apple_pmu)" in r.stdout,
-          "nights on 90 with the kernel's RTC: says the hook will use 59", r.stdout + r.stderr)
+    check(r.returncode == 0 and read(w.flag) == "90\n" and "power-off after 90 minutes" not in r.stdout
+          and "power-off after 59 minutes (90 are set; this kernel's alarm, rtc1 of rtc_apple_pmu" in r.stdout,
+          "nights on 90 with the kernel's RTC: one line, the 59 the hook will use, 90 as what is set", r.stdout + r.stderr)
     w = world(minutes=None)
     r = nights(w, "on", "90")
-    check("59 minutes" not in r.stdout, "nights on 90 with our own driver: no such note", r.stdout)
+    check("power-off after 90 minutes" in r.stdout and "59 minutes" not in r.stdout,
+          "nights on 90 with our own driver: 90", r.stdout)
     w = world(minutes=None).kernel_rtc(interrupts=False)
     r = nights(w, "on", "30")
     check("no alarm RTC" in r.stdout and "systemctl start sleep-drain-alarm.service" in w.calls(),
