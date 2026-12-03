@@ -64,7 +64,8 @@ this section where they differ.
 `rc` repository; s2idle), the stock second stage, which is now the `aura` package's, nothing selected,
 `radios-off` and `off-after` at 25, #155 installed. Next:
 - **`sleep-drain-log` deletes its own snapshots** (its `prune` counts other tools' directories; RESEARCH.md,
-  the same section): fix first, or a night has no `sleep-drain-diff`.
+  the same section): fix first, or a night has no `sleep-drain-diff`. With it, `sleep-drain-diff` without
+  an argument must pick the latest snapshot, not the last directory by name (another tool's).
 - **A night on the new kernel is a new baseline** (the `WKTP` write, 2,400 commits): one valid night with
   `off-after` switched off, when Corey can spare the charge, before anything is compared.
 - **olivergreg's answer** on aurora-silicon/linux#3534 (two posts of ours unanswered, 12-02 and 12-03).
