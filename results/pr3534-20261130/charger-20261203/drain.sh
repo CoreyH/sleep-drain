@@ -1,8 +1,14 @@
 #!/bin/bash
 # drain.sh [PERCENT]   run the battery down to PERCENT (default 15) with all cores busy, as the user
 # 2026-12-03: to have the battery where it was at the hang of 12-01 (14%). Stops at the level, on the charger,
-# or when ~/drain-stop exists. Holds an idle inhibitor so the session doesn't lock or sleep meanwhile.
+# or when ~/drain-stop exists. Holds an idle inhibitor for its whole run, so the session doesn't lock or sleep
+# meanwhile: it starts itself again under systemd-inhibit. (On 12-03 the inhibitor was on the command line
+# instead: systemd-inhibit --what=idle --who=battery-drain --why="..." drain.sh 15.)
 set -u
+if [[ -z ${DRAIN_INHIBITED:-} ]]; then
+  DRAIN_INHIBITED=1 exec systemd-inhibit --what=idle --who=battery-drain \
+    --why="running the battery down for a sleep test" "$0" "$@"
+fi
 to=${1:-15}
 D=$(dirname "$(readlink -f "$0")")
 B=/sys/class/power_supply/macsmc-battery

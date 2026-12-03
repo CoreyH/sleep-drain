@@ -5447,8 +5447,9 @@ within a point or two) and didn't come.
 (305ef36c), first sleep of its boot, on battery at 45%. Lid closed 12:48:58, `PM: suspend entry (deep)`
 12:48:59, the journal's last line. Corey counted about 60 s, plugged the charger in (not logged), and opened
 the lid about a minute later to the disk's password prompt: a new boot, the regular kernel (the selection is
-for one boot), up by 12:50:47. So the reset came 80 to 100 s after the entry, near the plug by Corey's
-count; nothing ties the two more closely. Notes after: `a5 7e 03 01 80`, attempt 1 at 0x7e: the wake path
+for one boot). That boot's `uptime -s` read 12:50:47, the kernel's start by the clock; its journal begins at
+12:51:29 (`boots.txt`), once the password was typed. So the reset came before 12:50:47, under 108 s after
+the entry, and after the plug if Corey's count holds; when between isn't recorded. Notes after: `a5 7e 03 01 80`, attempt 1 at 0x7e: the wake path
 was back in Linux, and no second entry wrote a note. journald found its files "uncleanly shut down".
 
 **3 and 4. The same kernel, lid open, a timed sleep (`sleep-test go 120`): a charger plugged in wakes it.**
@@ -5460,8 +5461,8 @@ USB-C_plug`, no dark wake line (the lid was open), notes `a5 7e 03 02 80`.
 **5. That boot's third sleep, the plain lid close again, the charger about a minute in: dead.** On battery
 at 70%. Lid closed 13:10:09, the hook's `pre` line 13:10:10; the journal ends there, before systemd-sleep's
 "Performing sleep operation" reached the disk. Corey: "crashed that time... had to power off and restart".
-The regular kernel was up by 13:12:00: by Corey's count of 60 s that leaves well under a minute between
-the plug and the power key. Notes
+The next boot's `uptime -s` read 13:12:00 (its journal begins 13:12:23): by Corey's count of 60 s that
+leaves under a minute between the plug and the power key. Notes
 after: `a5 7e 03 03 80`: attempt 3 at 0x7e, as in run 2.
 
 What this shows and doesn't:
