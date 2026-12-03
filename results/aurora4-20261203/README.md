@@ -9,4 +9,5 @@ linux-aurora 7.3.0.aurora1 to 7.3.0.aurora4 (`7.3.0-4-1-ARCH`), `aura` in `m1n1-
   s2idle sleep through systemd, woke at the alarm's second. Lid open, on battery, `radios-off`.
 - `hook-test.log`, `off-after.log.lines`: `sleep-drain-off-after` after #155, set to one minute: armed, the
   alarm ended the sleep, the hook powered the Mac off (the idle case: lid open before and after).
+- `shutdown-journal.txt`: the last lines of that boot's journal, systemd on its way down.
 - `sleep-drain.log.lines`: the logging hook's lines for both sleeps.
