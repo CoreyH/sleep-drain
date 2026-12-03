@@ -1,6 +1,6 @@
 #!/bin/bash
 # As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME]): the sleep-test helper and its polkit rule
-# installed from this directory; the experimental kernel NAME (s2rpr, the default, or s2rcf: sleep-test's header says
+# installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf or s2rdw: sleep-test's header says
 # what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the second stage swapped for
 # the unmodified aura bundle, unless the live one already is that file. The kernel packages and the bundle are local
 # builds, outside the repo (below).
@@ -21,10 +21,12 @@ NAME=${1:-s2rpr}
 case $NAME in
 s2rpr) PKG=$L/pr3534-20261130/linux-s2rpr-7.3.0-s2rpr.pkg.tar.zst ;;
 s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
-*) echo "install-direct: NAME is s2rpr or s2rcf" >&2; exit 2 ;;
+s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
+*) echo "install-direct: NAME is s2rpr, s2rcf or s2rdw" >&2; exit 2 ;;
 esac
 (($# <= 1)) || { echo "install-direct: one NAME at most" >&2; exit 2; }
-# One bundle for both: the t600x device trees of the two kernels are the same files (checked when s2rcf was built).
+# One bundle for all: the t600x device trees of the kernels are the same files (checked when s2rcf and s2rdw were
+# built: each build.sh compares them with the PR's).
 BUNDLE=$L/pr3534-20261130/boot.bin.aura
 T=/usr/local/bin/test-kernel
 RL=/usr/local/bin/ref-loader

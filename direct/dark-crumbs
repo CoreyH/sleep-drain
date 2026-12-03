@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""dark-crumbs: read the crumbs the s2rdw kernel leaves in the PMU through a dark wake.
+
+A dark wake (the kernel woke for something user space needn't see, such as a charger plugged in
+under a closed lid, and sleeps again) keeps user space frozen: a reset or a hang in it, or in the
+sleep after it, leaves nothing in the journal. The s2rdw kernel (results/dw-20261203/) writes
+six PMU scratch bytes instead, 0x6009..0x600e, and `sleep-test notes` shows them in its 0x6000
+row after the restart.
+
+  dark-crumbs names [SYSFS] > FILE   every device name under /sys/devices, one a line: taken in a
+                                     boot of the kernel under test, before the run
+  dark-crumbs decode [--names FILE] BYTE...   the row's 16 bytes (0x6000..0x600f, hex), or the
+                                     whole "0x6000: ..." line of `sleep-test notes` as arguments
+
+Nothing here touches hardware. The layout is kernel/power/suspend.c's in the patch:
+  0x6009  phase
+  0x600a  0x600b  the count of crumbs so far in that boot, low byte first
+  0x600c  0x600d  a device's callback: crc16 of its name, low byte first; a step: two values
+  0x600e  0xee: the kernel panicked
+"""
+import os
+import sys
+
+DEVICE_PHASES = {
+    0x11: "the dark wake's resume, noirq phase",
+    0x12: "the dark wake's resume, early phase",
+    0x13: "the dark wake's resume, resume phase",
+    0x14: "the dark wake's resume, complete phase",
+    0x21: "the sleep after the dark wake, prepare phase",
+    0x22: "the sleep after the dark wake, suspend phase",
+    0x23: "the sleep after the dark wake, late phase",
+    0x24: "the sleep after the dark wake, noirq phase",
+}
+# After the first re-entry the trace stays on, so the resume phases are also the next wake's.
+RESUME_NOTE = "(or, once the count of re-entries isn't 0, the resume after that sleep)"
+
+
+def crc16(data: bytes) -> int:
+    """The kernel's crc16(): CRC-16/ARC, polynomial 0xa001 reflected, initial value 0."""
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+def device_names(sysfs: str) -> list[str]:
+    """dev_name() of every device: the directories under SYSFS/devices that have a uevent file."""
+    names = set()
+    for root, _dirs, files in os.walk(os.path.join(sysfs, "devices"), followlinks=False):
+        if "uevent" in files:
+            names.add(os.path.basename(root))
+    return sorted(names)
+
+
+def parse_row(args: list[str]) -> list[int]:
+    words = [a for a in args if a]
+    if words and words[0].rstrip(":").lower() == "0x6000":
+        words = words[1:]
+    row = []
+    for w in words:
+        if len(row) == 16:
+            break  # what follows the bytes in a pasted line is a comment
+        if len(w) != 2:
+            raise ValueError(f"not a byte: {w!r}")
+        row.append(int(w, 16))
+    if len(row) != 16:
+        raise ValueError(f"the row is 16 bytes (0x6000..0x600f), got {len(row)}")
+    return row
+
+
+def decode(row: list[int], names: list[str] | None) -> list[str]:
+    phase, seq = row[9], row[10] | row[11] << 8
+    a, b, flag = row[12], row[13], row[14]
+    out = []
+    if not any(row[9:15]):
+        return ["no crumbs: 0x6009..0x600e read 0 (no dark wake in that boot, or a kernel without them)"]
+    if flag == 0xEE:
+        out.append("0x600e = ee: the kernel PANICKED; the bytes before it say where it was")
+    elif flag:
+        out.append(f"0x600e = {flag:02x}: not a value the kernel writes")
+    if phase in DEVICE_PHASES:
+        crc = a | b << 8
+        out.append(f"phase {phase:#04x}: {DEVICE_PHASES[phase]}"
+                   + (f" {RESUME_NOTE}" if phase < 0x20 else ""))
+        out.append(f"crumb {seq} of that boot, written before the callback of the device whose name has crc16 {crc:#06x}")
+        if names is None:
+            out.append("no --names file: the device isn't named")
+        else:
+            hits = [n for n in names if crc16(n.encode()) == crc]
+            if hits:
+                out.append("device: " + ", ".join(hits) + (" (more than one name has that crc16)" if len(hits) > 1 else ""))
+            else:
+                out.append(f"device: none of the {len(names)} names in the file has that crc16")
+    elif phase == 0x20:
+        out.append(f"phase 0x20: \"dark wake: suspending again\" was reached, re-entry {a}; no device callback of the sleep after it had started (crumb {seq})")
+    elif phase == 0x28:
+        out.append(f"phase 0x28: every device was suspended for the sleep after the dark wake (crumb {seq}); what follows is the sleep driver's own, in its notes at 0x8308")
+    elif phase == 0x2E:
+        out.append(f"phase 0x2e: the devices' suspend failed with error -{a} in the sleep after the dark wake (crumb {seq})")
+    elif phase == 0x2F:
+        out.append(f"phase 0x2f: the sleep after the dark wake was over, result -{a}" if a else
+                   "phase 0x2f: the sleep after the dark wake was over, result 0")
+        out.append(f"that wake was {'dark again' if b else 'a full one'} (crumb {seq})")
+    else:
+        out.append(f"phase {phase:#04x}: not one of the kernel's (the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c)")
+    return out
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) >= 2 and argv[1] == "names" and len(argv) <= 3:
+        for name in device_names(argv[2] if len(argv) == 3 else "/sys"):
+            print(name)
+        return 0
+    if len(argv) >= 3 and argv[1] == "decode":
+        args, names = argv[2:], None
+        if args[0] == "--names":
+            if len(args) < 3:
+                print(__doc__, file=sys.stderr)
+                return 2
+            with open(args[1], encoding="utf-8", errors="surrogateescape") as f:
+                names = [line.rstrip("\n") for line in f if line.strip()]
+            args = args[2:]
+        try:
+            # A pasted line arrives as one argument or as many.
+            row = parse_row(" ".join(args).split())
+        except ValueError as e:
+            print(f"dark-crumbs: {e}", file=sys.stderr)
+            return 2
+        print("\n".join(decode(row, names)))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

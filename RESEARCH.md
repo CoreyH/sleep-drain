@@ -5426,6 +5426,64 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Why the test branch stays awake under the lid: its SMC driver never counts a dark wake on this board; a kernel with the fix and with crumbs (2026-12-03, evening)
+
+Corey, 12-03: "is there anything we should try to fix for the upstream PR? ... why not try to solve these
+things ourselves". Read in the test branch's source (olivergreg/linux `test/t6000-s2r-commit-fixes` at
+c02b26ef, credited; `drivers/mfd/macsmc.c`, `drivers/soc/apple/sleep.c`, `kernel/power/suspend.c`), not yet
+run:
+- **The refusal's cause.** A charger plugged in under a closed lid wakes the SoC through the SMC
+  (`MBSW ... USB-C_plug`). `apple_smc_sleep_wake()` passes that to `apple_sleep_port_wake()`, which sets the
+  dark-wake flag ("woken for a port with the lid closed: dark wake"), and `enter_state()` then suspends again
+  with user space frozen. The SMC's `.prepare` refuses a sleep while a command is in flight
+  (`apple_smc_prepare_guard()`: the mutex is only tried), except after a *counted* dark wake, when it waits up
+  to 2 s (`SMC_DARK_REENTRY_MS`), "the notification of the event that woke it is still being handled then".
+  The count (`smc->dark_wakes`) is only raised in `apple_smc_dark_wake()`, and that is only called for a board
+  with a sleep policy (the M5's). The J314s has none: the flag is set by the sleep driver, the count stays 0,
+  the guard doesn't wait, and the charger's own SMC traffic refuses the re-entry (-16) every time. That is
+  the eight in eight of this morning, and the same holds for the two other dark wakes this board has (the
+  lid closing during a sleep, the debug link's cut).
+- **The PR's kernel takes the same road.** `macsmc.c` differs between 305ef36c and c02b26ef in the wake
+  reason table (the PR falls back to the T8140's on this SoC) and in how the dark reasons are named; the
+  port bits (40 to 42) are the same in both tables and the lid is read from `MSLD`, so the plug under a
+  closed lid is a dark wake there too, with the same guard. What made 2 in 2 die there and 8 in 8 refuse
+  here isn't in that code. **Hypothesis, not shown:** the machine dies when the re-entry is *not* refused,
+  and 12-01's hang on the test branch was the one time in nine its guard passed.
+- **Where the deaths lie, by the notes.** `0x7e` is written in the platform's `.wake`, before any device
+  resumes; the next entry's `.prepare`, after every device's `.suspend`, would write the attempt byte plus
+  one and step `0x02`. All three records (`a5 7e 03 01 80`, `a5 7e 03 03 80`, 12-01's `a5 7e 03 05 80`) have
+  neither. So each death is in the dark wake's device resume or in the next sleep's device prepare and
+  suspend, and nothing is in the journal because user space is frozen through all of it.
+- **What else the test branch changed in the T6000 profile since the PR** (`sleep-t6000.h`, for the record;
+  any of it could be why the PR dies where the test branch doesn't, none shown): the SMC's sleep notice
+  before the other coprocessors stop (`smc_before_peers`); the AIC drained after it's masked; the sleep
+  refused while an interrupt is pending at the final check; the late clock muxes, the fabric's state and the
+  NUB clock generator saved and put back at the wake (19 mux words instead of 4); settle delays.
+
+**The kernel built for it: `7.3.0-s2rdw`** (`results/dw-20261203/`: `kernel-dark-wake.patch` against
+c02b26ef, `build.sh`; the package and build tree are local, in `~/.local/share/sleep-drain/dw-20261203/`).
+The test branch's source and the notes-on patch as in s2rcf, plus:
+- **The fix, `macsmc.c`:** a wake the sleep driver made dark is counted on a board without a sleep policy,
+  as `apple_smc_dark_wake()` counts it under one, so the re-entry's guard waits for the SMC. One line logs it
+  ("dark wake N without a sleep policy: its re-entry waits for the SMC").
+- **Crumbs, local debug only:** from the moment a wake is dark until the sleep after it is over, the PM core
+  writes a crumb before every device callback (`dpm_run_callback()`, `->prepare()`, `->complete()`) and at
+  the steps between: six PMU scratch bytes, 0x6009 to 0x600e (the phase; the count of crumbs; crc16 of the
+  device's name; `ee` at 0x600e from a panic notifier). `kernel/power/suspend.c` in the patch has the table.
+  While they are written the devices are handled one at a time (`pm_dark_sync`, a kernel parameter, default
+  on), so the last crumb names the callback that was running. The writes go through the sleep driver's raw
+  PMU write, with the SPMI controller's exchange lock tried for 5 ms at most.
+- **The bytes:** inside 0x6008-0x600e, OK'd on 2026-11-16 for a run record. The bundle in use
+  (`boot.bin.aura`, the unmodified aura of 11-30) writes none of them; the `a0` at 0x6008 in every `notes`
+  since is left from the crumbs bundle of 11-30. They outlast a restart and are overwritten by the next dark
+  wake.
+- **Reading them:** `direct/dark-crumbs names > FILE` in the test kernel's boot before the run, and after a
+  restart `direct/dark-crumbs decode --names FILE` with the 0x6000 row of `sleep-test notes`.
+  `tests/dark_crumbs_test.py` compiles the patch's own crumb writer and decodes what it leaves.
+- **One-at-a-time changes the timing** of exactly the stretch under test, and so do the crumbs' SPMI
+  writes (four a callback). If the death doesn't come with them, that is a result too (a race), and
+  `pm_dark_sync=0` (`/sys/module/kernel/parameters/pm_dark_sync`, as root) is the next run.
+
 ### After the update: 7.3.0.aurora4 with the alarm in the kernel itself; the power-off hook moved to it (2026-12-03, afternoon)
 
 Corey ran the update at 13:36 and restarted (`results/aurora4-20261203/`). Not as read beforehand in two
