@@ -1,0 +1,6 @@
+[2026-12-03T13:36:08+0100] [ALPM] removed m1n1-aurora (1.6.1.aurora3-1)
+[2026-12-03T13:36:17+0100] [ALPM] installed aura (1.0.0b17.r20261202-2)
+[2026-12-03T13:36:18+0100] [ALPM] upgraded linux-aurora (7.3.0.aurora1-1 -> 7.3.0.aurora4-1)
+[2026-12-03T13:36:19+0100] [ALPM] upgraded linux-aurora-headers (7.3.0.aurora1-1 -> 7.3.0.aurora4-1)
+[2026-12-03T13:36:42+0100] [ALPM] running '95-m1n1-install.hook'...
+[2026-12-03T13:36:42+0100] [ALPM-SCRIPTLET] m1n1 updated at /run/.system-efi/m1n1/boot.bin

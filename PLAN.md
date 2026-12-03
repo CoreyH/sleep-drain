@@ -59,6 +59,26 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-03, afternoon: the system update is in; the power-off hook runs on the kernel's own alarm**
+(RESEARCH.md, "After the update"). **The Mac as left:** `7.3.0-4-1-ARCH` (linux-aurora 7.3.0.aurora4, the
+`rc` repository; s2idle), the stock second stage, which is now the `aura` package's, nothing selected,
+`radios-off` and `off-after` at 25, #155 installed. Next:
+- **A night on the new kernel is a new baseline** (the `WKTP` write, 2,400 commits): one valid night with
+  `off-after` switched off, when Corey can spare the charge, before anything is compared.
+- **olivergreg's answer** on aurora-silicon/linux#3534 (two posts of ours unanswered, 12-02 and 12-03).
+- **Deep-sleep tests need the bundle back, and the stock is now aura itself.** In order:
+  `ref-loader verify-recipe`; remove the old backup and its record by hand as root
+  (`/boot/m1n1/boot.bin.stock`, `/var/lib/sleep-drain/ref-loader/stock.sha256`); then
+  `pkexec bash .../direct/install-direct.sh NAME`. Open before that: whether the bundle is still needed at
+  all (the stock aura may give `/chosen/aurora,s2r-mailbox` already; what a test kernel lacks under it is
+  its own device trees with the sleep node), and whether the test kernels boot through the packaged aura.
+- **Don't test the hook's alarm with Corey's session open:** an alarm of the hook's that ends a sleep powers
+  the Mac off with the lid open too (the idle case). A timed test arms its own alarm
+  (`pkexec rtcwake -d rtc1 -m no -s N`), which the hook leaves alone.
+- Small: `rtc-alarm-test/check`, `e1-hook/check`, `sleep-peek` on the kernel's alarm (`rtc1`); B2's patch
+  series against what the kernel now has; `sleep-drain-alarm.service` could go once no kernel here lacks
+  the alarm.
+
 **2026-12-03, midday: the PR's kernel dies when a charger is plugged in under a closed lid, 2 in 2**
 (RESEARCH.md, "A charger plugged in under a closed lid"). `7.3.0-s2rpr`: one reset, one dead until the power
 key, both with the notes at `a5 7e`; the same plug with the lid open wakes it. 23 wakes in 26 there. On
@@ -72,7 +92,7 @@ see below), nothing selected for the next boot, on the charger. Next:
   and no answer yet to either: a further one needs a new OK and a reason.
 - **Until a build fixes it, a charger and a closed lid don't go together on either test kernel:** the PR's
   can die, the test branch's stays awake under the lid.
-- **The system update (Omarchy 4.6.0rc3, linux-aurora 7.3.0.aurora6) is Corey's to run, read first**
+- **(Done 12-03 13:36, see the block above; it brought aurora4, not aurora6.) The system update (Omarchy 4.6.0rc3, linux-aurora 7.3.0.aurora6) is Corey's to run, read first**
   (RESEARCH.md, "The update to 7.3.0.aurora6, read before it runs"): no T6000 deep sleep in it. After it and
   the restart: `install.sh` (the alarm modules for the new kernel; Corey's password) and a one-minute lid
   close to see s2idle still works. This SMC has `WKTP` as one writable byte (the dump of 11-18, flags

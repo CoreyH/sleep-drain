@@ -35,7 +35,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   `sleep-drain-log`). With `/etc/sleep-drain/off-after` there (its content is
   the minutes, default 25), it arms the PMU's RTC alarm before a suspend on
   battery, or on the charger with the lid closed, and powers off when the
-  alarm ends the sleep on battery with the lid still closed. On the charger
+  alarm ends the sleep on battery with the lid still closed, **or with the
+  lid open before and after** (an idle suspend that nobody ended: a timed
+  test through the hook's own alarm ends in a power-off, lid open or not;
+  2026-12-03 lost a session that way). On the charger
   that sleep is ended and started again every N minutes, so that a charger
   pulled while the Mac sleeps is noticed. The session is lost: Corey OK'd that on 2026-11-16. It leaves a
   timed test's alarm (`rtcwake -m no`) and that sleep alone, clears its alarm

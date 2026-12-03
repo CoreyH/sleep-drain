@@ -5426,6 +5426,39 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### After the update: 7.3.0.aurora4 with the alarm in the kernel itself; the power-off hook moved to it (2026-12-03, afternoon)
+
+Corey ran the update at 13:36 and restarted (`results/aurora4-20261203/`). Not as read beforehand in two
+ways: the update moved the `omarchy` repository from `edge` to `rc`, so `linux-aurora` is **7.3.0.aurora4-1**
+(`7.3.0-4-1-ARCH`), not aurora6; and the package `aura` (1.0.0b17.r20261202-2) replaced `m1n1-aurora`, so the
+stock second stage `update-m1n1` builds is now aura (`ref-loader status`: the live `boot.bin` is exactly the
+recipe's, sha256 fea612dd...; `boot.bin.stock` is the old m1n1-aurora stock and out of date). Checked at
+`aurora-7.3.0-4` (31 files from `-6`): no `apple,t6000-sleep` there either, the `WKTP` write is in. No
+"Failed to write WKTP" line in the boot's log.
+- **This kernel has the PMU alarm itself.** Its device tree describes the interrupt, and `rtc_apple_pmu`
+  registers `rtc1` with a `wakealarm` (`rtc0` is `macsmc-rtc`, without). `rtcwake -d rtc1 -m no -s 60` and
+  `systemctl suspend`, lid open on battery: `PM: suspend entry (s2idle)` 13:52:55, back at 13:53:54, the
+  alarm's second (`alarm-test.log`). So s2idle works on it and the alarm wakes it.
+- **What that broke:** `rtc-alarm-test/load` stopped at "described already", `sleep-drain-alarm.service`
+  failed, and the hook, which knew `rtc_macsmc_alarm` alone, logged `not-armed why=no-alarm-rtc`. From the
+  restart until the fix was installed (about 14:25) no sleep on battery would have been cut short.
+- **The fix, #155** (fd962d9; Pullfrog and one adversarial pass): the hook, `install.sh` and
+  `sleep-drain-nights` take an RTC of `rtc_apple_pmu` with a `wakealarm` and `interrupts` in its node as the
+  alarm RTC; `load` exits 0 there without touching a driver; the hook arms 59 minutes at most with that
+  driver (it refuses an alarm more than 3600 s ahead) and nothing before a deep sleep (`mem_sleep` reads
+  `[deep]` when the hook runs: systemd-sleep has written `MemorySleepMode=` by then). Known limit, in the
+  hook's header: if a deep entry fails, systemd-sleep's fallback to s2idle in the same run has no alarm.
+- **The hook's own test, and a session lost to it.** `sleep-drain-nights on 1`, `systemctl suspend`, lid open
+  on battery: `pre armed ... minutes=1` at 14:26:49, `post power-off why=alarm-time mode=idle` at 14:27:49,
+  `finish power-off-asked` 14:27:54, a clean shutdown (`hook-test.log`, `off-after.log.lines`). The chain
+  works on the kernel's alarm from arming to power-off. I had told Corey a lid-open wake wouldn't power
+  off: wrong. The hook powers off an idle suspend the alarm ended (lid open before and after, within 20 s
+  of the alarm), and has since it was written; CLAUDE.md's entry left that case out and now says it. The
+  flag is back at 25.
+- Left over: `rtc-alarm-test/check`, `e1-hook/check` and `sleep-peek` still look for the alarm on
+  `macsmc-rtc`/`rtc0` and say "load didn't work" on this kernel; `patches/pmu-alarm-t600x/` (B2) is
+  overtaken for this Mac by the kernel's own alarm, which needs a look before anything is posted from it.
+
 ### The update to 7.3.0.aurora6, read before it runs; the charger result posted upstream (2026-12-03, afternoon)
 
 Corey: "omarchy is moving quickly to 4.6 so there are new kernels being released". The pending update, by
