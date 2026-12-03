@@ -34,6 +34,7 @@ exit 0
 """,
     "systemd-analyze": """#!/bin/bash
 [[ "$*" == "cat-config systemd/sleep.conf" ]] || exit 1
+echo "# /etc/systemd/sleep.conf"
 cat "$T/sleep.conf"
 """,
     # the inhibitor: a real process to kill, and a record that it was taken
@@ -183,9 +184,13 @@ for ms, conf, deep in (("[s2idle] deep", "MemorySleepMode=deep", True), ("[s2idl
                        ("[s2idle] deep", "[Other]\nMemorySleepMode=s2idle\n [Sleep] \nMemorySleepMode=deep", True),
                        ("s2idle [deep]", "# MemorySleepMode=s2idle\n;MemorySleepMode=s2idle", True),
                        # a byte order mark before the header, which systemd drops and cat-config passes on
-                       ("[s2idle] deep", "[Other]\n\ufeff[Sleep]\nMemorySleepMode=deep", True),
-                       ("s2idle [deep]", "[Other]\n\ufeff[Sleep]\nMemorySleepMode=s2idle", False)):
-    r = run(mem_sleep=ms, sleep_conf=conf if conf.startswith("[") else "[Sleep]\n" + conf)
+                       ("[s2idle] deep", "\ufeff[Sleep]\nMemorySleepMode=deep", True),
+                       ("s2idle [deep]", "\ufeff[Sleep]\nMemorySleepMode=s2idle", False),
+                       # one mark per file: a second one makes its line no assignment, here as for systemd
+                       ("[s2idle] deep", "\ufeff[Sleep]\n\ufeffMemorySleepMode=deep", False),
+                       # and a second file of the configuration has its own
+                       ("[s2idle] deep", "[Sleep]\nMemorySleepMode=s2idle\n\n# /etc/systemd/sleep.conf.d/x.conf\n\ufeff[Sleep]\nMemorySleepMode=deep", True)):
+    r = run(mem_sleep=ms, sleep_conf=conf if conf.startswith(("[", "\ufeff")) else "[Sleep]\n" + conf)
     shown = repr(conf)
     if deep:
         check(f"mem_sleep {ms!r}, sleep.conf {shown}: the next suspend is deep, the guard stands down",
