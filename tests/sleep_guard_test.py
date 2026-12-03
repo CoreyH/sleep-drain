@@ -167,6 +167,22 @@ for conf, deep in (("MemorySleepMode=s2idle", False), ("MemorySleepMode=s2idle d
     else:
         check(f"[deep] selected but sleep.conf has {shown}: the next suspend isn't deep, the guard works",
               r["calls"] == [OFF], repr(r))
+# The configured mode counts before the kernel's present selection, and blanks alone are no setting.
+for ms, conf, deep in (("[s2idle] deep", "MemorySleepMode=deep", True), ("[s2idle] deep", "MemorySleepMode=deep s2idle", True),
+                       ("[s2idle] deep", "MemorySleepMode=s2idle", False), ("[s2idle] deep", "MemorySleepMode=standby deep", True),
+                       ("[s2idle]", "MemorySleepMode=deep", False),
+                       ("s2idle [deep]", "MemorySleepMode=\t", True), ("s2idle [deep]", "MemorySleepMode= \t ", True),
+                       ("[s2idle] deep", "MemorySleepMode=\t", False),
+                       ("[s2idle] deep", "MemorySleepMode = deep", True), ("s2idle [deep]", "MemorySleepMode\t=\ts2idle", False),
+                       ("s2idle [deep]", "MemorySleepMode=\tdeep\t", True)):
+    r = run(mem_sleep=ms, sleep_conf="[Sleep]\n" + conf)
+    shown = repr(conf)
+    if deep:
+        check(f"mem_sleep {ms!r}, sleep.conf {shown}: the next suspend is deep, the guard stands down",
+              r["calls"] == [] and r["inhibit"] == [], repr(r))
+    else:
+        check(f"mem_sleep {ms!r}, sleep.conf {shown}: the next suspend isn't deep, the guard works",
+              r["calls"] == [OFF], repr(r))
 
 print(f"{'FAILED' if fails else 'passed'}: {fails} failures")
 sys.exit(1 if fails else 0)

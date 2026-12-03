@@ -25,8 +25,8 @@
 #
 # Where the next suspend is deep sleep (about 0.1 W here) a low battery lasts
 # days asleep, so the guard stands down and the lid suspends as usual. That is:
-# /sys/power/mem_sleep has "[deep]" selected, and systemd's sleep.conf has no
-# MemorySleepMode= that would select another mode first.
+# the first mode of sleep.conf's MemorySleepMode= that the kernel offers is
+# deep, or, with none set, /sys/power/mem_sleep has "[deep]" selected.
 #
 # During the day (SLEEP_GUARD_DAY_START to SLEEP_GUARD_DAY_END, in hours) a lid
 # close is likely short, so the threshold is low. Outside those hours it is
@@ -57,19 +57,29 @@ threshold() {
   fi
 }
 
-# systemd-sleep writes the first mode of MemorySleepMode= that the kernel offers
-# into mem_sleep before it suspends; unset, the kernel's selection stands. With
-# modes set and none of them offered it gives the suspend up: not a deep sleep.
+# The next suspend's mode. systemd-sleep writes the first mode of sleep.conf's
+# MemorySleepMode= that the kernel offers into mem_sleep before it suspends:
+# that one counts, whatever is selected now. With modes set and none of them
+# offered it gives the suspend up: not a deep sleep. Unset (or only blanks),
+# the kernel's selection stands, the bracketed one.
 deep_sleep() {
-  local modes m
-  grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null || return 1
-  modes=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | sed -n 's/^MemorySleepMode=//p' | tail -n 1)
-  [ -n "${modes// /}" ] || return 0
-  for m in $modes; do
-    if tr -d '[]' < "$MEM_SLEEP" | grep -qw -- "$m"; then
-      [ "$m" = deep ]
-      return
-    fi
+  local offered line m
+  local -a modes
+  offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
+  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null |
+    sed -n 's/^MemorySleepMode[[:blank:]]*=//p' | tail -n 1)
+  read -ra modes <<< "$line"
+  if [ "${#modes[@]}" -eq 0 ]; then
+    grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
+    return
+  fi
+  for m in "${modes[@]}"; do
+    case " $offered " in
+      *" $m "*)
+        [ "$m" = deep ]
+        return
+        ;;
+    esac
   done
   return 1
 }
