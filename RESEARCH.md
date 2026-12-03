@@ -5432,7 +5432,7 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
 16:55:48, opened at 10:25:08: 62,959 s by the hook, through systemd with both hooks (`radios-off`; `off-after`
 "not-armed why=no-alarm-rtc"), "back from sleep, boot object resumes 20 -> 21", `wake record: MBSE 0x10030,
 MBSW 00 01 ...: lid`, `valid=yes`. 94% to 93%. Files: `results/pr3534-20261130/night-20261202/`.
-- **By the gauge 2.70 Wh by the hook's two lines (`avg_mw=154`), 2.20 Wh by a reading 70 s later (126 mW).**
+- **By the gauge 2.70 Wh by the hook's two lines (`avg_mw=154`), 2.20 Wh by a reading 80 s later (126 mW).**
   Three nights now: 100 to 125 mW and about 55 mW on the PR's kernel, 125 to 155 mW on this branch. The
   gauge's readings differ by that much among themselves (12-02, below), so these don't rank the two builds.
 - **25 wakes in 26 sleeps of this branch**, the one failure still the hang of 12-01.
