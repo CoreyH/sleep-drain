@@ -5426,6 +5426,33 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The update to 7.3.0.aurora6, read before it runs; the charger result posted upstream (2026-12-03, afternoon)
+
+Corey: "omarchy is moving quickly to 4.6 so there are new kernels being released". The pending update, by
+`checkupdates`: 88 packages, `linux-aurora` 7.3.0.aurora1-1 to 7.3.0.aurora6-1 (omacom/linux-aurora, tags
+`aurora-7.3.0-1` 3058cc5cccb9 and `aurora-7.3.0-6` a756afc0d5dd: 2401 commits, 1277 files), `omarchy`
+4.6.0rc1-2 to rc3-1. No systemd, UPower, polkit, GRUB or loader package in it. Read from the two tags'
+trees (notes and lists: `~/.local/share/sleep-drain/aurora6-20261203/`):
+- **No deep sleep for T6000.** `drivers/soc/apple/sleep.c` at `aurora-7.3.0-6` has no `apple,t6000-sleep`
+  match (it gained T8103 and T8122 profiles). aurora-silicon/linux#3534 is open, still at 305ef36c.
+- **`macsmc.c` now writes `WKTP` = 0 ("full wake") at probe and after a full resume** wherever the SMC has
+  that key as one writable byte (`apple_smc_probe_wktp`). Whether this Mac's SMC does isn't checked yet. If
+  it does, that is a change to every s2idle night from the update on.
+- `macsmc-power.c`: the adapter (`macsmc-ac`) gains `power_now` (key `PDTR`); the battery's is unchanged.
+  `pmp-report.c`: no change to its structures (`pmp-sleep-release` builds against them).
+  `rtc-apple-pmu.c`: reworked, `APPLE_PMU_RTC_MAX_DELAY` still 3600. `spmi-apple-controller.c`: 160 lines
+  changed, which `rtc-alarm-test`'s copy doesn't follow; `install.sh` on the new kernel says whether the
+  alarm modules still build and load.
+- For this model's device tree: only the repeated USB4 aliases dropped.
+- **The update rewrites the second stage**: `95-m1n1-install.hook` runs `update-m1n1` when a kernel's device
+  trees change. So the aura bundle came out first (`sleep-test restore`: the stock file back, read from the
+  device, `update-m1n1`'s recipe building exactly it), to leave `ref-loader`'s records true. The test
+  kernels can't deep-sleep until the bundle is back.
+
+The charger result went to olivergreg the same afternoon, with Corey's OK ("yes go ahead and post"):
+aurora-silicon/linux#3534, issuecomment-7378478118. It says what the section below says, the inference
+about the plug's wake included.
+
 ### A charger plugged in under a closed lid: the PR's kernel dies, 2 in 2; the test branch at 15% battery wakes and stays awake (2026-12-03, midday)
 
 Five runs with Corey at the Mac, `radios-off` and `off-after` set ("not-armed why=no-alarm-rtc" on both

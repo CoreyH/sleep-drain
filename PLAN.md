@@ -64,16 +64,22 @@ this section where they differ.
 key, both with the notes at `a5 7e`; the same plug with the lid open wakes it. 23 wakes in 26 there. On
 `7.3.0-s2rcf` at 15% battery the copy of 12-01 didn't hang: the eighth refused re-entry in eight, the Mac
 awake under the lid for 13 minutes; 26 wakes in 27. 12-01's hang now reads as this failure, once on the
-test branch; not shown. **The Mac as left:** the regular kernel (`7.3.0-1-1-ARCH`, s2idle) after run 5's
-power-off, the aura bundle live, nothing selected for the next boot, on the charger. Next:
-- **A follow-up on aurora-silicon/linux#3534** with this: drafted
-  (`~/.local/share/sleep-drain/drafts-20261203/3534-charger-on-pr.md`), **needs Corey's OK** (no AI line;
-  the last post there was 12-02).
+test branch; not shown. **The Mac as left (12-03 afternoon):** the regular kernel (`7.3.0-1-1-ARCH`, s2idle)
+after run 5's power-off, **the stock second stage back** (`sleep-test restore`, ahead of the system update,
+see below), nothing selected for the next boot, on the charger. Next:
+- **The follow-up on aurora-silicon/linux#3534 is posted** (12-03, Corey's OK: issuecomment-7378478118; the
+  text is `~/.local/share/sleep-drain/drafts-20261203/3534-charger-on-pr.md`). Two posts in two days there
+  and no answer yet to either: a further one needs a new OK and a reason.
 - **Until a build fixes it, a charger and a closed lid don't go together on either test kernel:** the PR's
   can die, the test branch's stays awake under the lid.
-- **Omarchy 4.6 brings new kernels** (Corey, 12-03). Before the system update: read what its linux-aurora
-  carries of this sleep work. After it: `install.sh` again (the alarm modules), and nights on the new
-  regular kernel don't compare with the old ones. The test kernels sit beside it and stay.
+- **The system update (Omarchy 4.6.0rc3, linux-aurora 7.3.0.aurora6) is Corey's to run, read first**
+  (RESEARCH.md, "The update to 7.3.0.aurora6, read before it runs"): no T6000 deep sleep in it. After it and
+  the restart: `install.sh` (the alarm modules for the new kernel; Corey's password), a one-minute lid close
+  to see s2idle still works, and `smc-peek` for whether this SMC has a writable `WKTP` (the new kernel then
+  writes it at boot and after every wake: a variable for nights). To test deep sleep again the aura bundle
+  goes back first: `pkexec bash .../direct/install-direct.sh NAME` (the update's hook rewrites
+  `/boot/m1n1/boot.bin`, so the new stock is the one to keep). The test kernels sit beside the regular one
+  and stay; nights on the new regular kernel don't compare with the old ones.
 - Open on the PR's kernel: the charger pulled under a closed lid; a plug with a longer wait before the lid
   opens.
 
