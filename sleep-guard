@@ -67,8 +67,9 @@ deep_sleep() {
   local -a modes
   offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
   # The last assignment in a [Sleep] section, as systemd reads them: blanks allowed before the key
-  # and around the "=".
-  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | awk '
+  # and around the "=", a file's byte order mark dropped.
+  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | LC_ALL=C awk '
+    { sub(/^\xef\xbb\xbf/, "") }
     /^[[:blank:]]*\[/ { sec = $0; gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", sec); next }
     sec == "[Sleep]" && /^[[:blank:]]*MemorySleepMode[[:blank:]]*=/ { sub(/^[^=]*=/, ""); v = $0; seen = 1 }
     END { if (seen) print v }')

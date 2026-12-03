@@ -79,7 +79,7 @@ def run(capacity=10, ac=0, lid="true", docked="false", poweroff_rc=0, hour="12",
         if open_at is not None:
             files["open-at"] = open_at
         for name, value in files.items():
-            with open(f"{t}/{name}", "w") as f:
+            with open(f"{t}/{name}", "w", encoding="utf-8") as f:
                 f.write(f"{value}\n")
         env = {"PATH": f"{t}/bin:/usr/bin", "T": t, "SLEEP_GUARD_BAT": t + "/bat", "SLEEP_GUARD_AC": t + "/ac",
                "SLEEP_GUARD_MEM_SLEEP": t + "/mem_sleep", "SLEEP_GUARD_GRACE": "30",
@@ -181,7 +181,10 @@ for ms, conf, deep in (("[s2idle] deep", "MemorySleepMode=deep", True), ("[s2idl
                        ("s2idle [deep]", "[Other]\nMemorySleepMode=s2idle", True),
                        ("[s2idle] deep", "[Sleep]\nMemorySleepMode=deep\n[Other]\nMemorySleepMode=s2idle", True),
                        ("[s2idle] deep", "[Other]\nMemorySleepMode=s2idle\n [Sleep] \nMemorySleepMode=deep", True),
-                       ("s2idle [deep]", "# MemorySleepMode=s2idle\n;MemorySleepMode=s2idle", True)):
+                       ("s2idle [deep]", "# MemorySleepMode=s2idle\n;MemorySleepMode=s2idle", True),
+                       # a byte order mark before the header, which systemd drops and cat-config passes on
+                       ("[s2idle] deep", "[Other]\n\ufeff[Sleep]\nMemorySleepMode=deep", True),
+                       ("s2idle [deep]", "[Other]\n\ufeff[Sleep]\nMemorySleepMode=s2idle", False)):
     r = run(mem_sleep=ms, sleep_conf=conf if conf.startswith("[") else "[Sleep]\n" + conf)
     shown = repr(conf)
     if deep:
