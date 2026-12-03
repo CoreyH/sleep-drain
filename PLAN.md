@@ -85,8 +85,11 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   dry run on request, and a detail record before the enclave's two panics and for any other panic in a sleep.
   **Set-up, one prompt:** `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rdw` (the helper
   with `trace`, the kernel reinstalled from the new package, selected for the next boot), then the restart.
-  With the bundle live a restart that fails before GRUB can't run `ref-loader recovery-notes`: the saved copy
-  of those notes is to be at hand outside the Mac before it.
+  **Done 16:47** (#162 merged, the installed `vmlinuz` compared with the build's). **The Mac as left:** the
+  regular kernel running, the bundle as second stage, the next boot `aurora-test-s2rdw`, then GRUB's default
+  again; the PMU rows as the first build's dry run left them (`e4 46 04 9c 00 00` at 0x6009, `a5 29 00 01 80`
+  at 0x8308). With the bundle live a restart that fails before GRUB can't run `ref-loader recovery-notes`:
+  the saved copy of those notes is to be at hand outside the Mac before it.
 - **In that boot, in this order** (each step that ends dark is a restart with the power key, then
   `sleep-test notes` and `direct/dark-crumbs decode --names FILE` on its 0x6000 row; a detail record that the
   row saved before already had may be that one kept: the 0x8308 row says how far this sleep got, not when the
