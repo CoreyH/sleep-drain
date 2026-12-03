@@ -15,6 +15,9 @@ used to sit in CLAUDE.md, entry for entry):
   refusal or a failed call ending in a suspend, the grace, the thresholds by hour, the charger, the dock,
   the lid opening in the grace, and the guard standing down when `mem_sleep` has `[deep]` selected and
   sleep.conf's `MemorySleepMode=` doesn't select another mode first.
+- `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
+  against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
+  is the one diffed.
 - `tests/sleep_drain_valid_test.py` runs `sleep-drain-log`'s resume summary (drain and validity) on recorded
   snapshots.
 - `tests/peek_decoders_test.py` checks `pmgr-map` and `smc-keys` on synthetic input (and that no dump in
