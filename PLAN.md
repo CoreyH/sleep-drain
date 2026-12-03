@@ -59,6 +59,24 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-03, midday: the PR's kernel dies when a charger is plugged in under a closed lid, 2 in 2**
+(RESEARCH.md, "A charger plugged in under a closed lid"). `7.3.0-s2rpr`: one reset, one dead until the power
+key, both with the notes at `a5 7e`; the same plug with the lid open wakes it. 23 wakes in 26 there. On
+`7.3.0-s2rcf` at 15% battery the copy of 12-01 didn't hang: the eighth refused re-entry in eight, the Mac
+awake under the lid for 13 minutes; 26 wakes in 27. 12-01's hang now reads as this failure, once on the
+test branch; not shown. **The Mac as left:** the regular kernel (`7.3.0-1-1-ARCH`, s2idle) after run 5's
+power-off, the aura bundle live, nothing selected for the next boot, on the charger. Next:
+- **A follow-up on aurora-silicon/linux#3534** with this: drafted
+  (`~/.local/share/sleep-drain/drafts-20261203/3534-charger-on-pr.md`), **needs Corey's OK** (no AI line;
+  the last post there was 12-02).
+- **Until a build fixes it, a charger and a closed lid don't go together on either test kernel:** the PR's
+  can die, the test branch's stays awake under the lid.
+- **Omarchy 4.6 brings new kernels** (Corey, 12-03). Before the system update: read what its linux-aurora
+  carries of this sleep work. After it: `install.sh` again (the alarm modules), and nights on the new
+  regular kernel don't compare with the old ones. The test kernels sit beside it and stay.
+- Open on the PR's kernel: the charger pulled under a closed lid; a plug with a longer wait before the lid
+  opens.
+
 **2026-12-03, morning: a first night on the test branch worked** (RESEARCH.md, "A first night on the test
 branch"). 17.5 hours on a lid close, woke on the lid, 94% to 93%; 25 wakes in 26 on `7.3.0-s2rcf`.
 `sleep-guard`'s fix is merged (#150) and installed (12-03 11:13, `install.sh` on `7.3.0-s2rcf`: only

@@ -1,0 +1,9 @@
+Dec 03 12:48:37.341102 kernel: Linux version 7.3.0-s2rpr (user@host) (clang version 23.1.5, LLD 23.1.5) #4 SMP PREEMPT_DYNAMIC Mon Nov 30 12:37:36 CET 2026
+Dec 03 12:48:58.035503 systemd-logind[959]: Lid closed.
+Dec 03 12:48:58.089391 systemd-logind[959]: Suspending...
+Dec 03 12:48:58.824278 systemd[1]: Reached target Sleep.
+Dec 03 12:48:58.827053 systemd[1]: Starting System Suspend...
+Dec 03 12:48:58.858161 systemd-sleep[3978]: Successfully froze unit 'user.slice'.
+Dec 03 12:48:58.866373 systemd-sleep[3982]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 03 12:48:59.590149 systemd-sleep[3978]: Performing sleep operation 'suspend'...
+Dec 03 12:48:59.591041 kernel: PM: suspend entry (deep)

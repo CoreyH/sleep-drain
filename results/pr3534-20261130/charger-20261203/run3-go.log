@@ -1,0 +1,4 @@
+2026-12-03T13:05:13+01:00
+go 120: starting (sleep-test 5105-1796299513)
+go 120: WOKE after 121 s: boot object resumes 0 -> 1; wake source: NUB.SPMISw3IRQ
+exit 0 2026-12-03T13:07:15+01:00

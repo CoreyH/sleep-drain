@@ -1,0 +1,37 @@
+Dec 03 12:30:33.301251 systemd-logind[952]: Lid closed.
+Dec 03 12:30:39.418980 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 03 12:31:06.234547 systemd-logind[952]: Suspending...
+Dec 03 12:31:06.373773 systemd[1]: Reached target Sleep.
+Dec 03 12:31:06.376684 systemd[1]: Starting System Suspend...
+Dec 03 12:31:06.392540 systemd-sleep[341530]: Successfully froze unit 'user.slice'.
+Dec 03 12:31:06.400853 systemd-sleep[341534]: sleep-drain-off-after: pre not-armed why=no-alarm-rtc
+Dec 03 12:31:07.069840 systemd-sleep[341530]: Performing sleep operation 'suspend'...
+Dec 03 12:31:07.075885 kernel: PM: suspend entry (deep)
+Dec 03 12:32:05.594420 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 03 12:32:05.597922 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 03 12:32:05.598063 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 03 12:32:05.598422 kernel: apple-sleep 28e080000.sleep-controller: T6000: 1 dcs power words put back to their first sleep's state, dcs_01 from 0x1f0f00ff to 0x1f0f03ff
+Dec 03 12:32:05.598525 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 22 -> 23
+Dec 03 12:32:05.598638 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 03 12:32:05.598780 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 12:32:05.598942 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x200000
+Dec 03 12:32:05.599075 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:0
+Dec 03 12:32:05.599186 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8080
+Dec 03 12:32:05.599296 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 03 12:32:05.599448 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+Dec 03 12:32:05.602960 kernel: apple-sleep 28e080000.sleep-controller: woken for a port with the lid closed: dark wake
+Dec 03 12:32:05.607387 systemd-sleep[341530]: Failed to put system to sleep. System resumed again: Device or resource busy
+Dec 03 12:32:05.610019 kernel: apple-drm soc:display-subsystem: dark wake: outputs stay off
+Dec 03 12:32:05.610448 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x20
+Dec 03 12:32:05.613571 kernel: PM: dark wake: suspending again (deep)
+Dec 03 12:32:05.613583 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 03 12:32:05.613598 kernel: macsmc 290400000.smc: PM: device_prepare(): apple_smc_prepare returns -16
+Dec 03 12:32:05.613707 kernel: macsmc 290400000.smc: PM: not prepared for power transition: code -16
+Dec 03 12:32:05.613796 kernel: PM: Some devices failed to suspend, or early wake event detected
+Dec 03 12:32:05.613973 kernel: apple-drm soc:display-subsystem: dark wake over without a resume: outputs back now
+Dec 03 12:32:05.614053 kernel: PM: suspend exit
+Dec 03 12:32:05.614059 kernel: PM: suspend entry (s2idle)
+Dec 03 12:32:05.614102 kernel: PM: suspend exit
+Dec 03 12:32:06.185004 systemd-sleep[341530]: Successfully thawed unit 'user.slice'.
+Dec 03 12:32:21.631081 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 03 12:45:25.197075 systemd-logind[952]: Lid opened.
