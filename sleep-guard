@@ -15,6 +15,19 @@
 # stayed closed for SLEEP_GUARD_GRACE seconds. Docked (external display) lid
 # closes are left alone.
 #
+# The power-off is asked of logind itself (PowerOffWithFlags, with the flag that
+# makes it hold root to every block inhibitor): logind refuses it while
+# something blocks a shutdown, and then the guard suspends instead. It isn't
+# asked through systemctl, whose own check (--check-inhibitors=yes) also
+# refuses, to root, while anybody else is logged in, which the desktop session
+# always is: from 2026-11-19 at the latest to 2026-12-01 every power-off here
+# was refused and became a suspend.
+#
+# Where the next suspend is deep sleep (about 0.1 W here) a low battery lasts
+# days asleep, so the guard stands down and the lid suspends as usual. That is:
+# the first mode of sleep.conf's MemorySleepMode= that the kernel offers is
+# deep, or, with none set, /sys/power/mem_sleep has "[deep]" selected.
+#
 # During the day (SLEEP_GUARD_DAY_START to SLEEP_GUARD_DAY_END, in hours) a lid
 # close is likely short, so the threshold is low. Outside those hours it is
 # likely the night, which takes ~55% to survive.
@@ -25,8 +38,9 @@ NIGHT_THRESHOLD=${SLEEP_GUARD_NIGHT_THRESHOLD:-55}
 DAY_START=${SLEEP_GUARD_DAY_START:-7}
 DAY_END=${SLEEP_GUARD_DAY_END:-17}
 GRACE=${SLEEP_GUARD_GRACE:-30}
-BAT=/sys/class/power_supply/macsmc-battery
-AC=/sys/class/power_supply/macsmc-ac
+BAT=${SLEEP_GUARD_BAT:-/sys/class/power_supply/macsmc-battery}  # the two paths are the tests' to change
+AC=${SLEEP_GUARD_AC:-/sys/class/power_supply/macsmc-ac}
+MEM_SLEEP=${SLEEP_GUARD_MEM_SLEEP:-/sys/power/mem_sleep}
 inhibit_pid=
 
 logind() {
@@ -43,8 +57,42 @@ threshold() {
   fi
 }
 
+# The next suspend's mode. systemd-sleep writes the first mode of sleep.conf's
+# MemorySleepMode= that the kernel offers into mem_sleep before it suspends:
+# that one counts, whatever is selected now. With modes set and none of them
+# offered it gives the suspend up: not a deep sleep. Unset (or only blanks),
+# the kernel's selection stands, the bracketed one.
+deep_sleep() {
+  local offered line m
+  local -a modes
+  offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
+  # The last assignment in a [Sleep] section, as systemd reads them: blanks allowed before the key
+  # and around the "=", a byte order mark dropped at the start of each file (cat-config prints
+  # "# /path" before each file's text).
+  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | LC_ALL=C awk '
+    /^# \// { first = 1; next }
+    first { sub(/^\xef\xbb\xbf/, ""); first = 0 }
+    /^[[:blank:]]*\[/ { sec = $0; gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", sec); next }
+    sec == "[Sleep]" && /^[[:blank:]]*MemorySleepMode[[:blank:]]*=/ { sub(/^[^=]*=/, ""); v = $0; seen = 1 }
+    END { if (seen) print v }')
+  read -ra modes <<< "$line"
+  if [ "${#modes[@]}" -eq 0 ]; then
+    grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
+    return
+  fi
+  for m in "${modes[@]}"; do
+    case " $offered " in
+      *" $m "*)
+        [ "$m" = deep ]
+        return
+        ;;
+    esac
+  done
+  return 1
+}
+
 at_risk() {
-  [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
+  ! deep_sleep && [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
 }
 
 should_power_off() {
@@ -82,10 +130,13 @@ while :; do
     done
 
     if [ "$waited" -ge "$GRACE" ] && should_power_off; then
-      if systemctl poweroff --check-inhibitors=yes; then
+      echo "powering off"
+      # The flag 1 is SD_LOGIND_ROOT_CHECK_INHIBITORS.
+      if why=$(busctl --system call org.freedesktop.login1 /org/freedesktop/login1 \
+        org.freedesktop.login1.Manager PowerOffWithFlags t 1 2>&1); then
         sleep infinity
       fi
-      echo "poweroff refused by an inhibitor: suspending instead"
+      echo "logind refused the power-off or it failed (${why:-no message}): suspending instead"
       release
       systemctl suspend
       sleep 60
