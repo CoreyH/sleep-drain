@@ -10,10 +10,13 @@
 # Started without root, they fall back on sudo for each step.
 #
 # The sleep-drain-off-after hook reads /etc/sleep-drain/off-after at each
-# suspend, so a change applies from the next suspend on. The hook needs the PMU
-# RTC alarm drivers, which sleep-drain-alarm.service loads at boot: "on"
+# suspend, so a change applies from the next suspend on. The hook needs the
+# alarm RTC: the kernel's own (rtc_apple_pmu, linux-aurora 7.3.0.aurora4 on), or
+# the drivers sleep-drain-alarm.service loads at boot on a kernel without: "on"
 # enables that unit and starts it now if the alarm RTC isn't there yet, "off"
-# disables it. The drivers, once loaded, stay until the next restart.
+# disables it. Those drivers, once loaded, stay until the next restart. The
+# kernel's driver takes an alarm at most an hour ahead: with it the hook uses 59
+# minutes for anything longer, and this says so.
 #
 # off also calls off a power-off that is on its way: the hook's finish step
 # asks for none once the flag or the state file is gone, and off stops its unit.
@@ -34,10 +37,11 @@ as_root() { if ((EUID == 0)); then "$@"; else sudo "$@"; fi; }
 
 # The alarm RTC, as the hook finds it.
 rtc_find() {
-  local r
+  local r m
   while IFS= read -r r; do
-    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_macsmc_alarm &&
-      -e $r/wakealarm ]]; then
+    m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
+    if [[ -e $r/wakealarm ]] &&
+      { [[ $m == rtc_macsmc_alarm ]] || [[ $m == rtc_apple_pmu && -e $r/device/of_node/interrupts ]]; }; then
       echo "$r"
       return 0
     fi
@@ -90,7 +94,12 @@ esac
 if [[ -e $flag ]]; then
   minutes=$(tr -d '[:space:]' < "$flag")
   [[ $minutes =~ ^[0-9]{1,3}$ ]] && ((10#$minutes >= 1 && 10#$minutes <= 720)) || minutes=25
-  echo "nights: a sleep on battery ends in a power-off after $((10#$minutes)) minutes"
+  if ((10#$minutes > 59)) && rtc=$(rtc_find) &&
+    [[ $(basename "$(readlink -f "$rtc/device/driver/module" 2> /dev/null)") == rtc_apple_pmu ]]; then
+    echo "nights: a sleep on battery ends in a power-off after 59 minutes ($((10#$minutes)) are set; this kernel's alarm, ${rtc##*/} of rtc_apple_pmu, takes one at most an hour ahead)"
+  else
+    echo "nights: a sleep on battery ends in a power-off after $((10#$minutes)) minutes"
+  fi
   [[ ! -e $safe ]] || echo "nights: not in this boot, which is a safe boot"
 else
   echo "nights: sleeps last until something wakes the Mac"

@@ -33,6 +33,29 @@ driver_of() {
 
 [[ $EUID -eq 0 ]] || die "run as root (pkexec)"
 tr '\0' '\n' < /proc/device-tree/compatible | grep -x 'apple,j314s' > /dev/null || die "this isn't a J314s"
+# A kernel whose own device tree describes the alarm (linux-aurora 7.3.0.aurora4 on) has it in
+# rtc_apple_pmu: nothing to swap in. The driver may still be on its way at boot.
+kernel_alarm() {
+  local r
+  for r in /sys/class/rtc/rtc*; do
+    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_apple_pmu && -e $r/wakealarm &&
+      -e $r/device/of_node/interrupts ]]; then
+      echo "${r##*/}"
+      return 0
+    fi
+  done
+  return 1
+}
+if [[ -e $SPMI_DT/interrupt-controller ]] && ! loaded pmu_alarm_dt; then
+  for _ in $(seq 60); do
+    if own=$(kernel_alarm); then
+      echo "load: the kernel's own driver has the alarm ($own, rtc_apple_pmu): nothing to load"
+      exit 0
+    fi
+    sleep 0.5
+  done
+  die "this kernel's device tree describes the alarm, but no RTC of rtc_apple_pmu with a wakealarm and an interrupt came up in 30 s"
+fi
 for ko in pmu-alarm-dt spmi-apple-wake rtc-macsmc-alarm; do
   [[ -f $DIR/$ko.ko ]] || die "no $ko.ko: run make -C $DIR first"
   [[ $(modinfo -F vermagic "$DIR/$ko.ko" | cut -d' ' -f1) == "$(uname -r)" ]] ||

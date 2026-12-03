@@ -5,7 +5,7 @@ used to sit in CLAUDE.md, entry for entry):
 
 - `python3 -I tests/pmu_alarm_test.py` runs `pmu-alarm`'s real test against a fake PMU.
 - `tests/rtc_alarm_load_test.py` runs `rtc-alarm-test/load` as root in a bubblewrap sandbox against a fake
-  /sys, with one failure injected per case.
+  /sys, with one failure injected per case, and a kernel that has the alarm itself (nothing is loaded).
 - `tests/rtc_alarm_check_test.py` runs `rtc-alarm-test/check` the same way against a stub rtcwake.
 - `tests/e1_hook_check_test.py` runs `e1-hook/check` the same way against a fake kernel that plays both runs,
   and `tests/e1_hook_verdict_test.py` runs `e1-hook/verdict` on made-up captures, one fault per case.
@@ -543,7 +543,8 @@ used to sit in CLAUDE.md, entry for entry):
   against a fake battery, with stub `sleep-drain-safe` and `systemctl`.
 - `tests/off_after_test.py` runs the `sleep-drain-off-after` hook against a fake charger, lid and alarm RTC,
   with stubs for the power-off, the sleep between checks and what starts its `finish` step: when it arms and
-  when it doesn't (no flag, safe boot, charger, no alarm RTC, an alarm that isn't ours), the minutes, the
+  when it doesn't (no flag, safe boot, charger, no alarm RTC, an alarm that isn't ours, a deep sleep to
+  follow), either alarm driver (ours and the kernel's `rtc_apple_pmu`), the minutes, the
   deadline kept through early wakes, every case that powers off and every case that must not, the re-check,
   a power-off that logind refuses, and the real `sleep-drain-nights off` run in the middle of the re-check
   and of the refused requests (no power-off asked for after it, no state written again). It also checks

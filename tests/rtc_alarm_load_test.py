@@ -126,10 +126,39 @@ def make_world(tmp):
     return test
 
 
-def run(fail):
+def kernel_tree(tmp, rtc=True, wakealarm=True, interrupts=True, ours=False):
+    """The device tree describes the alarm itself; with rtc, rtc_apple_pmu has an RTC, with a wakealarm and
+    with "interrupts" in its node unless told otherwise. ours: our changeset module is the one that described it."""
+    s = os.path.join(tmp, "sys")
+    open(os.path.join(s, "firmware/devicetree/base/soc/spmi@2920a1300/interrupt-controller"), "w").close()
+    if rtc:
+        os.makedirs(os.path.join(s, "module/rtc_apple_pmu"))
+        drv = os.path.join(s, "bus/platform/drivers/apple-pmu-rtc")
+        os.makedirs(drv)
+        os.symlink("/sys/module/rtc_apple_pmu", os.path.join(drv, "module"))
+        dev = os.path.join(s, "class/rtc/rtc1/device")
+        os.makedirs(dev)
+        os.symlink("/sys/bus/platform/drivers/apple-pmu-rtc", os.path.join(dev, "driver"))
+        if wakealarm:
+            open(os.path.join(s, "class/rtc/rtc1/wakealarm"), "w").close()
+        if interrupts:
+            os.makedirs(os.path.join(dev, "of_node"))
+            open(os.path.join(dev, "of_node/interrupts"), "w").close()
+    if ours:
+        os.makedirs(os.path.join(s, "module/pmu_alarm_dt"))
+    if not (rtc and wakealarm and interrupts) and not ours:
+        # The 30 s wait, without the wait
+        with open(os.path.join(tmp, "stubs/sleep"), "w") as f:
+            f.write("#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(tmp, "stubs/sleep"), 0o755)
+
+
+def run(fail, setup=None):
     tmp = tempfile.mkdtemp(prefix="load-test-")
     try:
         test = make_world(tmp)
+        if setup:
+            setup(tmp)
         log = os.path.join(tmp, "log")
         open(log, "w").close()
         cmd = ["bwrap", "--unshare-user", "--uid", "0", "--ro-bind", "/", "/",
@@ -181,6 +210,22 @@ if __name__ == "__main__":
     check("no failure: the test drivers bound, nothing removed under the nvmem holders",
           rc == 0 and bound == TEST and "done: rtc0, wakealarm present" in out
           and not any(a.startswith("HAZARD") for a in actions), rc, out, actions, bound)
+
+    rc, out, actions, bound = run("", kernel_tree)
+    check("the kernel's own alarm (its tree describes it, rtc_apple_pmu has the RTC): nothing touched, exit 0",
+          rc == 0 and bound == STOCK and actions == [] and "the kernel's own driver has the alarm (rtc1" in out
+          and "done:" not in out, rc, out, actions, bound)
+    rc, out, actions, bound = run("", lambda tmp: kernel_tree(tmp, rtc=False))
+    check("the tree describes the alarm but no rtc_apple_pmu RTC comes up: nothing touched, exit 1",
+          rc != 0 and bound == STOCK and actions == [] and "no RTC of rtc_apple_pmu" in out, rc, out, actions, bound)
+    for kw, what in (({"wakealarm": False}, "without a wakealarm"), ({"interrupts": False}, "without its interrupt")):
+        rc, out, actions, bound = run("", lambda tmp, kw=kw: kernel_tree(tmp, **kw))
+        check(f"an rtc_apple_pmu RTC {what} isn't the alarm: nothing touched, exit 1",
+              rc != 0 and bound == STOCK and actions == [] and "no RTC of rtc_apple_pmu" in out, rc, out, actions, bound)
+    rc, out, actions, bound = run("", lambda tmp: kernel_tree(tmp, ours=True))
+    check("described by our own changeset (pmu_alarm_dt loaded): the older refusal, not the kernel's-alarm exit",
+          rc != 0 and bound == STOCK and actions == [] and "described already" in out
+          and "the kernel's own driver" not in out, rc, out, actions, bound)
 
     cases = [
         ("rmmod:rtc_macsmc", "rtc_macsmc won't unload: stops before anything else",

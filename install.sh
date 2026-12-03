@@ -75,10 +75,11 @@ chmod 644 /var/log/sleep-drain.log /var/log/sleep-drain-off-after.log
 
 # Whether the alarm RTC is there, as the sleep-drain-off-after hook finds it.
 alarm_rtc_there() {
-  local r
+  local r m
   while IFS= read -r r; do
-    if [[ $(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)") == rtc_macsmc_alarm &&
-      -e $r/wakealarm ]]; then
+    m=$(basename "$(readlink -f "$r/device/driver/module" 2> /dev/null)")
+    if [[ -e $r/wakealarm ]] &&
+      { [[ $m == rtc_macsmc_alarm ]] || [[ $m == rtc_apple_pmu && -e $r/device/of_node/interrupts ]]; }; then
       return 0
     fi
   done < <(compgen -G "${OFF_AFTER_RTC_GLOB:-/sys/class/rtc/rtc*}")
