@@ -5426,6 +5426,72 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
+
+The first boot of `7.3.0-s2rdw` (16:14:24), through the bundle built again that afternoon: the 11-30 aura
+with today's U-Boot started this Mac (`loader second stage: 1.0.0b17-g26c1a85b`, the mailbox present, the
+sleep driver's line, `apple_sep` bound, "local debug: dark wake crumbs at PMU 0x6009..0x600e, SPMI controller
+2920a1300.spmi"). On battery at 55%, `radios-off` and `off-after` set (that hook stands down for deep).
+Before the run the rows read `0x6000: 00 30 00 30 00 00 00 00 a0 00 00 00 00 00 00 00` and
+`0x8308: a5 7e 03 03 80`.
+
+**16:16:52, `sleep-test go 30`, the boot's first deep sleep and so the dry run**, with everything the first
+build traced: a crumb before every callback in every phase, the devices one at a time, an oops a panic. The
+journal ends at the helper's "writing mem, alarm 30 s on rtc1". The screen stayed dark, no wake at 30 s;
+Corey held the power key and restarted, into the regular kernel (16:18:53). After it:
+
+    0x6000: 00 30 00 30 00 00 00 00 a0 e4 46 04 9c 00 00 00
+    0x8308: a5 29 00 01 80
+
+What the two rows say:
+
+- **The notes: attempt 1, last step 0x29.** T6000 has `.early_context`, so its `.enter` is
+  `apple_sleep_enter_prepare()` inside `cpu_suspend()`; 0x29 is `t6000_before_enclave()` (the GPIO domain
+  raised for the enclave), and the next call is `apple_sleep_enclave_stop()`, which is `apple_sep`'s
+  `sep_pm_commit_stop()` (`drivers/soc/apple/pm_shim.c`): the SLEEP request to the Secure Enclave. The notes
+  that follow a stop that returns (the coprocessor stop's slot at +2 and its zero at +4, then 0x2a in
+  `t6000_sleep_display_off()`) aren't there: +2 reads 0 and +4 still has the 0x80 of the sleep before. So
+  every device was suspended, the CPUs were down to one, and the entry stopped in the enclave's stop.
+- **The crumbs: the first byte is 0xe4**, the noirq suspend phase (0x24) with the dry run's bit and **the
+  panic's bit**: the kernel's panic notifier ran. `sep_pm_commit_stop()` has two panics, by design ("fatal,
+  never cancellation"): "SEP SLEEP failed after send" (no answer in 5 s, an answer that reports an error, or
+  the power word with DEV_DISABLE) and "SEP SLEEP did not gate after send". **Which of the two, and with
+  what values, isn't recorded**: the reading "one of those two" rests on the note and the bit, and an oops
+  in that function would have set the bit as well while a trace ran.
+- **The record itself is cut short**: its check byte reads 0. Count 1094; the name's crc reads 0x9c low and
+  0x00 high, and no name in the list taken in that boot has crc 0x009c (three have the low byte: `soc`
+  0x029c, `pms_bridge` 0x9c9c and a device link). The writer stops a record only at a byte the PMU doesn't
+  answer for within its poll, so the likeliest reading is one of the last noirq callbacks' crumb, stopped
+  after its fourth byte, with the high byte left from the crumb before. Not shown; and whether the PMU's
+  missing answer and the enclave's failure a moment later have one cause isn't either.
+
+**What it shows:** the same sleep works untraced on this source (`s2rcf`: every `go` of 12-02 and 12-03,
+the first one 88 s after its boot; this one came 148 s after), and didn't with the full trace, once. Which
+part of the trace is at fault isn't shown: the PMU writes in the late and noirq phases (seven per callback,
+on the bus the sleep driver has to itself from `.prepare` on, with the SPMI controller's own driver parked
+after its noirq suspend), the one-at-a-time order, or the time both add before the enclave is asked. No
+untraced sleep ran on `s2rdw`, so by a run the SMC change isn't cleared either; by the code it acts only in
+a dark wake. The dry run did what it was for: it failed on a sleep that works, before the run that needed
+Corey's hands, and the bytes carried across the power key.
+
+**The second build** (the same source and name; `results/dw-20261203/`, the patch and its package hash
+replaced):
+
+- **Nothing is traced by default.** `pm_dark_level` (a kernel parameter, `sleep-test trace LEVEL`): 0 nothing,
+  and every hook returns at once; 1 crumbs in the prepare, suspend, resume and complete phases and for the
+  steps, none in late, noirq and early; 2 the same with the devices one at a time while a trace runs; 3 the
+  late, noirq and early crumbs too, which is what the first build did. The dry run is asked for
+  (`pm_dark_dry_run`, set by `trace` above 0, cleared by the sleep that uses it) instead of taken by a
+  boot's first sleep. So the fix can be tried without the trace, and the trace tried a step at a time.
+- **The enclave's two panics leave their values**: a detail record at 0x6009 right before each, at any
+  level, written with interrupts off and without the controller's lock as the panic's own byte is. 0x31:
+  the error, the reply's result, whether an answer came, DEV_DISABLE, whether the wait ran out, the power
+  word's low byte. 0x32: the gate's error and the power word. The panic then only adds its bit.
+- **Any other panic while a sleep is under way and nothing is traced** leaves 0x3e with its message's
+  crc16, length and first character; `direct/dark-crumbs` tries the messages of `sleep.c`, `pm_shim.c` and
+  arm64's own against them and says which fits.
+- The SMC change and the PMU writer in `sleep.c` are as they were.
+
 ### Why the test branch stays awake under the lid: its SMC driver never counts a dark wake on this board; a kernel with the fix and with crumbs (2026-12-03, evening)
 
 Corey, 12-03: "is there anything we should try to fix for the upstream PR? ... why not try to solve these

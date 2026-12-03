@@ -11,6 +11,9 @@
 #                            the names below, by default the running kernel's, or s2rpr in any other boot. Only
 #                            with the bundle ref-loader installed as the live second stage, and never over a
 #                            selection that isn't one of these entries (a safe boot somebody asked for)
+#   sleep-test trace LEVEL   how much the s2rdw kernel traces a dark wake and the sleep after it, 0..3 (its
+#                            pm_dark_level; 0, the kernel's default, nothing). Above 0 the next deep sleep is
+#                            also traced from its start, as a dry run of that level on a sleep that works
 #   sleep-test notes         the PMU's scratch rows and the sleep driver's five note bytes, read only
 #   sleep-test status        what this boot is, read only
 #   sleep-test restore       the stock loader back, and no experimental entry selected for the next boot; a
@@ -21,8 +24,9 @@
 #   s2rcf   its author's test/t6000-s2r-commit-fixes at c02b26ef
 #   s2rdw   s2rcf's source with our dark-wake patch (results/dw-20261203/kernel-dark-wake.patch): the SMC driver
 #           counts a dark wake on a board without a sleep policy, so that the sleep after it waits for the SMC, and
-#           the kernel leaves crumbs in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep after
-#           it; `notes` shows them in its 0x6000 row, and direct/dark-crumbs reads them
+#           the kernel can leave crumbs in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep after
+#           it (`trace`; off until asked for, since the first build's full trace ended a sleep in a panic at the
+#           enclave's sleep request); `notes` shows them in its 0x6000 row, and direct/dark-crumbs reads them
 # All with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
@@ -33,6 +37,8 @@ NAMES="s2rpr s2rcf s2rdw"
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
+LEVEL=/sys/module/kernel/parameters/pm_dark_level
+DRY=/sys/module/kernel/parameters/pm_dark_dry_run
 [[ $(id -u) == 0 ]] || { echo "sleep-test: run through pkexec" >&2; exit 1; }
 # pkexec keeps the caller's umask, and the log is appended to as root: the directory has to be root's alone to write,
 # or the log's name could be somebody's link.
@@ -84,6 +90,10 @@ tk_lock() { # test-kernel's own lock: its install, remove, boot and unselect cha
   exec 8> /run/test-kernel.lock || die "couldn't open test-kernel's lock"
   flock -n 8 || die "a test-kernel install, remove, boot or unselect is at work: run this again when it has ended"
 }
+trace_state() { # the s2rdw kernel's trace switches, if this kernel has them
+  [[ -f $LEVEL && -f $DRY ]] || return 1
+  echo "level $(cat "$LEVEL"), the next deep sleep a dry run: $(cat "$DRY")"
+}
 row() { dd if="$1" bs=1 skip=$(($2)) count="$3" 2> /dev/null | xxd -p -c 32 | sed 's/../& /g'; }
 
 case ${1:-} in
@@ -95,7 +105,18 @@ status)
   echo "mem_sleep: $(cat /sys/power/mem_sleep)"
   echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
   echo "wake RTC: $(pmu_rtc || echo none)"
+  echo "trace: $(trace_state || echo 'this kernel has none')"
   echo "next_entry: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo none)"
+  ;;
+trace)
+  [[ $# == 2 && $2 =~ ^[0-3]$ ]] || { echo "sleep-test trace LEVEL (0..3)" >&2; exit 2; }
+  trace_state > /dev/null || die "this kernel has no trace levels ($(uname -r))"
+  # The dry run first: it only counts above level 0, and is off before the level is.
+  if (($2 > 0)); then echo "$2" > "$LEVEL" && echo Y > "$DRY"; else echo N > "$DRY" && echo 0 > "$LEVEL"; fi ||
+    die "the trace switches couldn't be written"
+  [[ $(cat "$LEVEL") == "$2" && $(cat "$DRY") == "$( (($2 > 0)) && echo Y || echo N)" ]] ||
+    die "the trace switches read back as: $(trace_state)"
+  say "trace: $(trace_state)"
   ;;
 notes)
   f=$(nvmem) || { echo "sleep-test: the PMU's nvmem device isn't there" >&2; exit 1; }
@@ -163,7 +184,7 @@ go)
   rtcwake -d "$rtc" -m no -s "$secs" > /dev/null 2>&1 || die "couldn't arm $rtc"
   mark="sleep-test $$-$(date +%s)"
   echo "$mark: writing mem, alarm $secs s on $rtc" > /dev/kmsg
-  say "go $secs: starting ($mark)"
+  say "go $secs: starting ($mark); trace: $(trace_state || echo none)"
   sync
   t0=$(date +%s)
   echo mem > /sys/power/state
@@ -183,7 +204,7 @@ go)
   exit "$rc"
   ;;
 *)
-  echo "usage: sleep-test go SECONDS | arm | notes | status | restore" >&2
+  echo "usage: sleep-test go SECONDS | arm | trace LEVEL | notes | status | restore" >&2
   exit 2
   ;;
 esac

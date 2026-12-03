@@ -13,16 +13,25 @@ row after the restart.
                                      whole "0x6000: ..." line of `sleep-test notes` as arguments
 
 Nothing here touches hardware. The layout is kernel/power/suspend.c's in the patch:
-  0x6009  phase; bit 6: the dry run (the boot's first deep sleep, traced from its start); bit 7:
+  0x6009  phase; bit 6: a dry run (a deep sleep traced from its start, when asked for); bit 7:
           the kernel panicked after the record was written
   0x600a  0x600b  the count of crumbs so far in that boot, low byte first
   0x600c  0x600d  a device's callback: crc16 of its name, low byte first; a step: two values
   0x600e  a check byte over the other five, never 0; zeroed before a record is replaced and
           written last, so a record cut short by a reset reads 0 there
 
-The bytes outlast a restart and are only replaced by the next traced sleep: a record can be an
-earlier one's. Save the row in the test boot right before a run (after the dry run it ends in a
-0x2f record); the same row after the restart means the run left no crumb.
+How much the kernel traces is its pm_dark_level (`sleep-test trace LEVEL`; 0, the default, nothing):
+at 1 and 2 no crumb is written in the late, noirq and early phases, and only from 2 are the devices
+handled one at a time. The level isn't in the record: `sleep-test` logs it with each sleep.
+
+A detail record has 0x30..0x3f at 0x6009 and four values after it instead of a count and a crc. The
+kernel writes one right before a panic that would leave nothing else: 0x31 and 0x32 at the enclave's
+sleep request, 0x3e (with the message's crc16, length and first character) for any other panic
+while a sleep is under way and nothing is traced.
+
+The bytes outlast a restart and are only replaced by the next record: a record can be an earlier
+one's. Save the row in the test boot right before a run (after a dry run it ends in a 0x2f
+record); the same row after the restart means the run left no crumb.
 """
 import os
 import sys
@@ -31,7 +40,21 @@ RESUME_PHASES = {0x11: "noirq", 0x12: "early", 0x13: "resume", 0x14: "complete"}
 SUSPEND_PHASES = {0x21: "prepare", 0x22: "suspend", 0x23: "late", 0x24: "noirq"}
 STARTED = ("That is the last callback that was STARTED. What the PM core does between two callbacks (waiting for "
            "children, the device's lock, the steps between phases) is charged to it too, and a bus's legacy suspend "
-           "gets no crumb.")
+           "gets no crumb. Below level 3 the late, noirq and early phases leave no crumb at all: a stop in them shows "
+           "the crumb before them; and at level 1 the devices aren't handled one at a time, so a callback started "
+           "earlier may be the one that never returned.")
+ERRNO = {5: "EIO", 11: "EAGAIN", 16: "EBUSY", 19: "ENODEV", 22: "EINVAL", 62: "ETIME", 110: "ETIMEDOUT",
+         112: "EHOSTDOWN", 121: "EREMOTEIO", 125: "ECANCELED"}
+# Panic messages a sleep can end in, as panic() formats them (no newline): drivers/soc/apple/sleep.c and pm_shim.c of
+# the test branch, and arm64's own. %d: an error, tried from -200 to 200.
+PANICS = ("Apple committed display stop failed: %d", "Apple SEP refused after the always-on GPU stop: %d",
+          "Apple display power-down after the SEP stop failed: %d", "Apple SMC sleep notice failed before peer stop: %d",
+          "Apple committed SMC notice failed after peer stop: %d", "Apple SMC sleep notice failed after peer stop: %d",
+          "Apple committed sleep returned without physical wake: %d", "SEP SLEEP was sent without a physical sleep/wake",
+          "Asynchronous SError Interrupt", "Oops: Fatal exception", "Oops - BUG: Fatal exception",
+          "Oops: Fatal exception in interrupt", "Oops - BUG: Fatal exception in interrupt",
+          "Attempted to kill the idle task!", "Aiee, killing interrupt handler!", "kernel stack overflow",
+          "softlockup: hung tasks", "Hard LOCKUP")
 ASYNC_NOIRQ = ("In the noirq resume of a first dark wake, callbacks that went off asynchronously before the SMC's own "
                "found the wake dark are still running without a crumb: this device may have returned fine.")
 
@@ -77,6 +100,56 @@ def check_byte(rec: list[int]) -> int:
     return 0x80 | (0x5A ^ rec[0] ^ rec[1] ^ rec[2] ^ rec[3] ^ rec[4])
 
 
+def errno(n: int) -> str:
+    return f"-{n} ({ERRNO[n]})" if n in ERRNO else (f"-{n}" if n else "0")
+
+
+def panic_messages(crc: int, length: int, first: int) -> list[str]:
+    """The known messages a 0x3e record's three values fit."""
+    hits = []
+    for t in PANICS:
+        for m in ([t.replace("%d", str(e)) for e in range(-200, 201)] if "%d" in t else [t]):
+            b = m.encode()
+            if crc16(b) == crc and min(len(b), 255) == length and b[0] == first:
+                hits.append(m)
+    return hits
+
+
+def power_word(low: int) -> str:
+    return f"the enclave's power word ends in {low:#04x} (actual {low >> 4:#x}, target {low & 0xf:#x})"
+
+
+def decode_detail(rec: list[int]) -> list[str]:
+    phase, p = rec[0] & 0x7F, rec[1:5]
+    out = []
+    if rec[0] & 0x80:
+        out.append("the kernel PANICKED after this record was written (bit 7 of the first byte), as the record says it was about to:")
+    else:
+        out.append("no panic mark (bit 7 of the first byte) though this record is only written right before one:")
+    if phase == 0x31:
+        flags = [w for bit, w in ((1, "the enclave answered"), (2, "its power word has DEV_DISABLE"), (4, "the wait for the answer ran out")) if p[2] & bit]
+        if not p[2] & 1:
+            flags.insert(0, "no answer was read")
+        out.append(f"detail 0x31: the enclave's sleep request FAILED after it was sent, error {errno(p[0])}; "
+                   f"the reply's result reads {p[1]:#04x}{' (0xff: none came)' if p[1] == 0xFF else ''}; " + ", ".join(flags) + "; " + power_word(p[3]))
+        out.append("That is pm_shim.c's sep_pm_commit_stop(), called from the sleep driver's .enter after its note 0x29: every "
+                   "device was suspended, and the request is the entry's commit decision.")
+    elif phase == 0x32:
+        out.append(f"detail 0x32: the enclave answered its sleep request but did NOT power-gate, error {errno(p[0])}; "
+                   f"{'its power word has DEV_DISABLE; ' if p[2] & 2 else ''}" + power_word(p[3]))
+    elif phase == 0x3E:
+        crc = p[0] | p[1] << 8
+        out.append(f"detail 0x3e: a panic while a sleep was under way and nothing was traced; its message has crc16 {crc:#06x}, "
+                   f"{'255 characters or more' if p[2] == 255 else str(p[2]) + ' characters'}, and starts with {chr(p[3])!r}")
+        hits = panic_messages(crc, p[2], p[3])
+        out.append("of the messages known here, that fits: " + "; ".join(repr(h) for h in hits) if hits else
+                   "none of the messages known here fits (PANICS in this file): look for one of that length in the kernel's source")
+    else:
+        out.append(f"detail {phase:#04x}: not one the kernel writes, though the check byte passes; the four values: "
+                   + " ".join(f"{x:02x}" for x in p))
+    return out
+
+
 def decode(row: list[int], names: list[str] | None) -> list[str]:
     rec = row[9:15]
     phase, seq = rec[0] & 0x7F, rec[1] | rec[2] << 8
@@ -100,12 +173,14 @@ def decode(row: list[int], names: list[str] | None) -> list[str]:
             out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "
                        "was being written (the loader's values have that bit too)")
         return out
+    if rec[0] & 0x70 == 0x30:
+        return decode_detail(rec)
     dry = bool(rec[0] & 0x40)
     phase &= 0x3F
     if rec[0] & 0x80:
         out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte):")
     if dry:
-        out.append("in the dry run (bit 6): the boot's first deep sleep, traced from its start whether its wake was dark or not")
+        out.append("in a dry run (bit 6): a deep sleep traced from its start whether its wake was dark or not")
     if phase in RESUME_PHASES or phase in SUSPEND_PHASES:
         crc = a | b << 8
         if phase in RESUME_PHASES:

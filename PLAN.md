@@ -73,24 +73,41 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   (`boot.bin.aura-20261203`: the same aura binary and device trees, byte for byte up to U-Boot; then
   `uboot-aurora 2026.07.aurora12`), and `direct/install-direct.sh` names it (#160). **Done 16:10:**
   `install-direct.sh s2rdw` ran to its end: the stock loader kept as `boot.bin.stock` (sha256 fea612dd...,
-  the aura package's), the bundle live (437954ea...), `s2rdw` selected for the next boot. **The Mac as left:**
-  the regular kernel still running, the bundle as second stage, the next boot `aurora-test-s2rdw`, then
-  GRUB's default again. The 11-30 aura with the new U-Boot hasn't started this Mac yet: if it doesn't, the
-  way back is from macOS (`ref-loader recovery-notes`). Next is the restart (Corey: the disk's password).
-- **In that boot, before the run:** `sleep-test status`; `direct/dark-crumbs names` saved outside `/tmp`;
-  `sleep-test go 30`: it selects deep, and as the boot's first deep sleep it is **the dry run**, traced from
-  start to wake. Then `sleep-test notes`: the 0x6000 row decodes to a 0x2f record with bit 6 ("a traced sleep
-  was over", in the dry run), and the journal has "dark wake: the dry run over ... N crumbs" with few or none
-  "not written". That row is saved: the same row after the run means the run left no crumb. If the dry run
-  itself hangs or resets, the crumbs are the fault and say where.
-- **The run, Corey's hands:** on battery, close the lid; about 60 s later plug the charger in; wait two
-  minutes; open the lid. Three ways it can end: (a) asleep again and awake at the lid, the journal has
-  "dark wake N without a sleep policy", the wait and the second sleep: the fix works; (b) dead or reset:
-  after the restart `sleep-test notes`, and `direct/dark-crumbs decode --names FILE` on its 0x6000 row names
-  the callback (and says if the kernel panicked, or if the record was cut short); on a dark screen, caps lock and the keyboard light first, then
-  the power key; (c) refused again: the journal says how long the guard waited.
+  the aura package's), the bundle live (437954ea...), `s2rdw` selected for the next boot. The 11-30 aura with the new
+  U-Boot has since started this Mac twice (16:14 `s2rdw`, 16:18 the regular kernel).
+- **The first boot of `s2rdw` (16:14) and its dry run (16:16): a panic at the enclave's sleep request**
+  (RESEARCH.md, "The trace's dry run ended in a panic"). The rebuilt bundle started the Mac. `sleep-test go 30`,
+  traced in full, never woke: the notes stop at 0x29 (the call after it is the enclave's stop), the crumb's
+  first byte has the panic's bit, and its record is cut short at the fourth byte in the noirq phase. Corey
+  restarted with the power key. Which part of the trace did it isn't shown.
+- **The second build** (same name; `results/dw-20261203/`): nothing traced until `sleep-test trace LEVEL` asks
+  (1: crumbs outside late, noirq and early; 2: and one device at a time; 3: all of it, the first build), the
+  dry run on request, and a detail record before the enclave's two panics and for any other panic in a sleep.
+  **Set-up, one prompt:** `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rdw` (the helper
+  with `trace`, the kernel reinstalled from the new package, selected for the next boot), then the restart.
+  With the bundle live a restart that fails before GRUB can't run `ref-loader recovery-notes`: the saved copy
+  of those notes is to be at hand outside the Mac before it.
+- **In that boot, in this order** (each step that ends dark is a restart with the power key, then
+  `sleep-test notes` and `direct/dark-crumbs decode --names FILE` on its 0x6000 row):
+  1. `sleep-test status` (its `trace:` line reads level 0, no dry run), `direct/dark-crumbs names` saved outside
+     `/tmp`, `sleep-test notes` saved.
+  2. `sleep-test go 30`, untraced. It has to wake as `s2rcf` does: the first sleep of this source with the SMC
+     change and the idle hooks. If it doesn't, the row has 0x31, 0x32 or 0x3e, and the trace wasn't the cause.
+  3. **The run, Corey's hands, untraced:** on battery, close the lid; about 60 s later plug the charger in;
+     wait two minutes; open the lid. (a) asleep again and awake at the lid, the journal has "dark wake N without
+     a sleep policy", the wait and the second sleep, and "dark wake: the trace over after N re-entries": the
+     fix works. (b) dead or reset: the notes say how far the re-entry got (attempt, step), and a panic leaves
+     its detail record; on a dark screen, caps lock and the keyboard light first, then the power key.
+     (c) refused again: the journal says how long the guard waited.
+  4. Only after (b): the next boot of `s2rdw` (`sleep-test arm s2rdw`), `sleep-test trace 1`, `go 30` as that
+     level's dry run (the row then decodes to a 0x2f record with bit 6, the journal has "dark wake: the dry
+     run over ... level 1"), and the run again with the crumbs. Level 2 the same way if 1 names nothing.
+- **Open, and not in the way of the run:** which part of the full trace ends the enclave's sleep (a dry run
+  at 2, then at 3, each a possible restart: only when the run needs those levels, or for the record); why
+  the PMU didn't answer for a crumb's fifth byte at the end of the noirq phase.
 - **Then:** (a) repeated a few times, and the lid closing during a sleep (the other dark wake this board
-  has); the fix goes to olivergreg as a patch on his branch (Corey's OK for the post, no AI attribution).
+  has); the fix goes to olivergreg as a patch on his branch (Corey's OK for the post, no AI attribution; a
+  cap on dark wakes in a row without a policy belongs in it, and the note about the reply's vector).
   (b) the named driver's suspend or resume read for what a dark wake leaves it in.
 - **After the tests:** `sleep-test restore` (the stock loader back; the stock it keeps is now the aura
   package's).
