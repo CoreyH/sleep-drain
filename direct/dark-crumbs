@@ -13,26 +13,26 @@ row after the restart.
                                      whole "0x6000: ..." line of `sleep-test notes` as arguments
 
 Nothing here touches hardware. The layout is kernel/power/suspend.c's in the patch:
-  0x6009  phase
+  0x6009  phase; bit 6: the dry run (the boot's first deep sleep, traced from its start); bit 7:
+          the kernel panicked after the record was written
   0x600a  0x600b  the count of crumbs so far in that boot, low byte first
   0x600c  0x600d  a device's callback: crc16 of its name, low byte first; a step: two values
-  0x600e  0xee: the kernel panicked
+  0x600e  a check byte over the other five: a record cut short by a reset doesn't pass it
+
+The bytes outlast a restart and are only replaced by the next traced sleep: a record can be an
+earlier one's. Save the row in the test boot right before a run (after the dry run it ends in a
+0x2f record); the same row after the restart means the run left no crumb.
 """
 import os
 import sys
 
-DEVICE_PHASES = {
-    0x11: "the dark wake's resume, noirq phase",
-    0x12: "the dark wake's resume, early phase",
-    0x13: "the dark wake's resume, resume phase",
-    0x14: "the dark wake's resume, complete phase",
-    0x21: "the sleep after the dark wake, prepare phase",
-    0x22: "the sleep after the dark wake, suspend phase",
-    0x23: "the sleep after the dark wake, late phase",
-    0x24: "the sleep after the dark wake, noirq phase",
-}
-# After the first re-entry the trace stays on, so the resume phases are also the next wake's.
-RESUME_NOTE = "(or, once the count of re-entries isn't 0, the resume after that sleep)"
+RESUME_PHASES = {0x11: "noirq", 0x12: "early", 0x13: "resume", 0x14: "complete"}
+SUSPEND_PHASES = {0x21: "prepare", 0x22: "suspend", 0x23: "late", 0x24: "noirq"}
+STARTED = ("That is the last callback that was STARTED. What the PM core does between two callbacks (waiting for "
+           "children, the device's lock, the steps between phases) is charged to it too, and a bus's legacy suspend "
+           "gets no crumb.")
+ASYNC_NOIRQ = ("In the noirq resume of a first dark wake, callbacks that went off asynchronously before the SMC's own "
+               "found the wake dark are still running without a crumb: this device may have returned fine.")
 
 
 def crc16(data: bytes) -> int:
@@ -70,20 +70,43 @@ def parse_row(args: list[str]) -> list[int]:
     return row
 
 
+def check_byte(rec: list[int]) -> int:
+    """pm_dark_check() of the patch: over the phase without its panic bit, the count and the two values."""
+    return 0x5A ^ (rec[0] & 0x7F) ^ rec[1] ^ rec[2] ^ rec[3] ^ rec[4]
+
+
 def decode(row: list[int], names: list[str] | None) -> list[str]:
-    phase, seq = row[9], row[10] | row[11] << 8
-    a, b, flag = row[12], row[13], row[14]
+    rec = row[9:15]
+    phase, seq = rec[0] & 0x7F, rec[1] | rec[2] << 8
+    a, b = rec[3], rec[4]
     out = []
-    if not any(row[9:15]):
-        return ["no crumbs: 0x6009..0x600e read 0 (no dark wake in that boot, or a kernel without them)"]
-    if flag == 0xEE:
-        out.append("0x600e = ee: the kernel PANICKED; the bytes before it say where it was")
-    elif flag:
-        out.append(f"0x600e = {flag:02x}: not a value the kernel writes")
-    if phase in DEVICE_PHASES:
+    if not any(rec):
+        return ["no crumbs: 0x6009..0x600e read 0 (no dark wake since they were last cleared, or a kernel without them)"]
+    if rec[5] != check_byte(rec):
+        out = [f"not a whole record: the check byte reads {rec[5]:02x}, the other five give {check_byte(rec):02x}.",
+               "Either a reset cut a record short as it was written (then the bytes are a mix of that callback's and "
+               "the one before it), or something else wrote here (the loader's own crumbs, if it has them, are b1, "
+               "c0-c3, d0-df, e1, ee at 0x6009..0x600c).",
+               "the bytes: " + " ".join(f"{x:02x}" for x in rec)]
+        if rec[0] & 0x80:
+            out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "
+                       "was being written (the loader's values have that bit too)")
+        return out
+    dry = bool(rec[0] & 0x40)
+    phase &= 0x3F
+    if rec[0] & 0x80:
+        out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte):")
+    if dry:
+        out.append("in the dry run (bit 6): the boot's first deep sleep, traced from its start whether its wake was dark or not")
+    if phase in RESUME_PHASES or phase in SUSPEND_PHASES:
         crc = a | b << 8
-        out.append(f"phase {phase:#04x}: {DEVICE_PHASES[phase]}"
-                   + (f" {RESUME_NOTE}" if phase < 0x20 else ""))
+        if phase in RESUME_PHASES:
+            what = (f"the resume, {RESUME_PHASES[phase]} phase" if dry else
+                    f"a resume, {RESUME_PHASES[phase]} phase: the dark wake's, or the one after the sleep that followed it")
+        else:
+            what = (f"the suspend, {SUSPEND_PHASES[phase]} phase" if dry else
+                    f"the suspend, {SUSPEND_PHASES[phase]} phase, of the sleep after the dark wake")
+        out.append(f"phase {phase:#04x}: {what}")
         out.append(f"crumb {seq} of that boot, written before the callback of the device whose name has crc16 {crc:#06x}")
         if names is None:
             out.append("no --names file: the device isn't named")
@@ -92,19 +115,25 @@ def decode(row: list[int], names: list[str] | None) -> list[str]:
             if hits:
                 out.append("device: " + ", ".join(hits) + (" (more than one name has that crc16)" if len(hits) > 1 else ""))
             else:
-                out.append(f"device: none of the {len(names)} names in the file has that crc16")
+                out.append(f"device: none of the {len(names)} names in the file has that crc16 (a device that appeared "
+                           "after the list was taken, such as a charger's, isn't in it)")
+        out.append(STARTED)
+        if phase == 0x11 and not dry:
+            out.append(ASYNC_NOIRQ)
     elif phase == 0x20:
         out.append(f"phase 0x20: \"dark wake: suspending again\" was reached, re-entry {a}; no device callback of the sleep after it had started (crumb {seq})")
     elif phase == 0x28:
-        out.append(f"phase 0x28: every device was suspended for the sleep after the dark wake (crumb {seq}); what follows is the sleep driver's own, in its notes at 0x8308")
+        out.append(f"phase 0x28: the devices' prepare and suspend callbacks were done (crumb {seq}), and no late or noirq callback had started; the platform's .prepare comes next, with the sleep driver's own notes at 0x8308")
+    elif phase == 0x2A:
+        out.append(f"phase 0x2a: the dry run had started, and no device callback of it had (crumb {seq})")
     elif phase == 0x2E:
-        out.append(f"phase 0x2e: the devices' suspend failed with error -{a} in the sleep after the dark wake (crumb {seq})")
+        out.append(f"phase 0x2e: the devices' suspend failed with error -{a} (crumb {seq})")
     elif phase == 0x2F:
-        out.append(f"phase 0x2f: the sleep after the dark wake was over, result -{a}" if a else
-                   "phase 0x2f: the sleep after the dark wake was over, result 0")
-        out.append(f"that wake was {'dark again' if b else 'a full one'} (crumb {seq})")
+        out.append(f"phase 0x2f: a traced sleep was over, result {'-' + str(a) if a else '0'}; its wake was {'dark' if b else 'a full one'} (crumb {seq})")
+        out.append("Nothing was being traced when the Mac last stopped, unless a dark wake died before its first crumb "
+                   "(before the SMC's noirq resume): compare with the row saved before the run.")
     else:
-        out.append(f"phase {phase:#04x}: not one of the kernel's (the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c)")
+        out.append(f"phase {phase:#04x}: not one the kernel writes, though the check byte passes (crumb {seq})")
     return out
 
 

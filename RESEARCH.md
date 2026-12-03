@@ -5465,23 +5465,48 @@ c02b26ef, `build.sh`; the package and build tree are local, in `~/.local/share/s
 The test branch's source and the notes-on patch as in s2rcf, plus:
 - **The fix, `macsmc.c`:** a wake the sleep driver made dark is counted on a board without a sleep policy,
   as `apple_smc_dark_wake()` counts it under one, so the re-entry's guard waits for the SMC. One line logs it
-  ("dark wake N without a sleep policy: its re-entry waits for the SMC").
+  ("dark wake N without a sleep policy: its re-entry waits for the SMC"). A re-entry that is refused all the
+  same ends the count there (the SMC's `.complete` doesn't run for a device whose `.prepare` failed). Not in
+  it, and owed to a version for upstream: a cap on dark wakes in a row without a policy
+  (`SMC_DARK_WAKES_MAX` is only applied under one).
 - **Crumbs, local debug only:** from the moment a wake is dark until the sleep after it is over, the PM core
   writes a crumb before every device callback (`dpm_run_callback()`, `->prepare()`, `->complete()`) and at
-  the steps between: six PMU scratch bytes, 0x6009 to 0x600e (the phase; the count of crumbs; crc16 of the
-  device's name; `ee` at 0x600e from a panic notifier). `kernel/power/suspend.c` in the patch has the table.
+  the steps between: one record of six PMU scratch bytes, 0x6009 to 0x600e (the phase; the count of crumbs;
+  crc16 of the device's name; a check byte, so that a record cut short by a reset isn't read as a whole
+  one). A panic notifier sets bit 7 of the phase byte. `kernel/power/suspend.c` in the patch has the table.
   While they are written the devices are handled one at a time (`pm_dark_sync`, a kernel parameter, default
-  on), so the last crumb names the callback that was running. The writes go through the sleep driver's raw
-  PMU write, with the SPMI controller's exchange lock tried for 5 ms at most.
+  on), so the last crumb names the last callback that was *started*: what the PM core does between two
+  callbacks is charged to the one before, a bus's legacy suspend gets no crumb, and in the noirq resume of a
+  first dark wake the callbacks that went off asynchronously before the SMC's own found the wake dark run
+  without one (`direct/dark-crumbs` says so where it applies). A record is written by hand on the PMU's bus
+  under one hold of the SPMI controller's exchange lock, tried for 5 ms at most, or not at all (the count
+  then skips a number). While a trace runs an oops is a panic, so that it leaves its mark.
+- **The dry run:** the first `mem` sleep of a boot is traced from its start to its wake, dark or not (bit 6
+  of the phase byte), so the writes, the one-at-a-time order and the reader meet a sleep that works before
+  the one that doesn't. `sleep-test go 30` after the restart is that sleep.
+- **Found in review, a lead for upstream:** the sleep driver's raw PMU write (`apple_sleep_pmu_write()`)
+  masks and acknowledges the reply notification at 0x40/0x80, source 256. This controller
+  (`apple,t6000-spmi`, 192 peripheral interrupts) has it at source 192: mask word 0x38, acknowledge word
+  0x78 (`spmi-apple-controller.c`; `results/spmi-irq-20261030.txt` has the same from our own alarm work). The
+  driver's own PMU writes run where the controller has parked that interrupt, so it costs them nothing; by
+  the code, the notes written at `.prepare` (ours, switched on locally) raise one stray completion each in
+  the controller's driver, which its next exchange clears; not looked for in a log. The crumbs use
+  0x38/0x78.
 - **The bytes:** inside 0x6008-0x600e, OK'd on 2026-11-16 for a run record. The bundle in use
   (`boot.bin.aura`, the unmodified aura of 11-30) writes none of them; the `a0` at 0x6008 in every `notes`
   since is left from the crumbs bundle of 11-30. They outlast a restart and are overwritten by the next dark
-  wake.
+  traced sleep: a record can be an earlier one's. The row is saved in the test boot right before a run; the
+  same row after the restart means the run left no crumb (a death before the SMC's noirq resume).
 - **Reading them:** `direct/dark-crumbs names > FILE` in the test kernel's boot before the run, and after a
   restart `direct/dark-crumbs decode --names FILE` with the 0x6000 row of `sleep-test notes`.
   `tests/dark_crumbs_test.py` compiles the patch's own crumb writer and decodes what it leaves.
+  `direct/install-direct.sh` installs the s2rdw package only if it is the one `package.sha256` names.
+- **Reviewed twice before it ran** (#159): Pullfrog (a record written byte by byte could mix two
+  callbacks; a panic mark that outlived its run; step 0x28 said more than it knew) and one adversarial
+  pass (the reply vector above; a package on disk older than the patch; the caveats on what "last" means;
+  no dry run). All of it is in the build that runs.
 - **One-at-a-time changes the timing** of exactly the stretch under test, and so do the crumbs' SPMI
-  writes (four a callback). If the death doesn't come with them, that is a result too (a race), and
+  writes (six a callback). If the death doesn't come with them, that is a result too (a race), and
   `pm_dark_sync=0` (`/sys/module/kernel/parameters/pm_dark_sync`, as root) is the next run.
 
 ### After the update: 7.3.0.aurora4 with the alarm in the kernel itself; the power-off hook moved to it (2026-12-03, afternoon)

@@ -52,6 +52,14 @@ main() {
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
+  # s2rdw's package is the one the repo records: a build older than the archived patch reads as nothing done here,
+  # not as crumbs the reader can't take (found in review, 2026-12-03: the package on disk was the build before).
+  if [[ $NAME == s2rdw ]]; then
+    want=$(tr -d '[:space:]' < "$HERE/../results/dw-20261203/package.sha256") || return 1
+    [[ ${#want} == 64 && $(sha256sum < "$PKG" | cut -d' ' -f1) == "$want" ]] ||
+      { echo "install-direct: $PKG isn't the package results/dw-20261203/package.sha256 names: nothing done"; return 1; }
+    echo "the package is the recorded one (sha256 $want)"
+  fi
   step install -d -o root -g root -m 755 /usr/local/lib/sleep-drain || return
   step install -o root -g root -m 755 "$HERE/sleep-test" /usr/local/lib/sleep-drain/sleep-test || return
   step install -o root -g root -m 644 "$HERE/49-sleep-drain-sleep-test.rules" \

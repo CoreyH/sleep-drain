@@ -9,5 +9,6 @@ RESEARCH.md, "Why the test branch stays awake under the lid", says what it is fo
 - `build.sh`: how it was built (it refuses a tree that isn't c02b26ef with exactly that patch). The source
   and build tree are the PR's, reused, outside the repo; the Rust toolchain is pinned to the one the tree was
   configured with.
-- `package.sha256`: of the package it made (`linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst`, local). Its t600x device
-  trees are the same files as the PR's, so the aura bundle of 11-30 serves it.
+- `package.sha256`: of the package it made (`linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst`, local);
+  `direct/install-direct.sh` installs no other. Its t600x device trees are the same files as the PR's, so the
+  aura bundle of 11-30 serves it.

@@ -43,13 +43,13 @@ def row(six):
 
 
 def kernel_writer():
-    """The added lines of suspend.c in the patch, from the crumbs' state to the end of pm_dark_step()."""
+    """The added lines of suspend.c in the patch, from the crumbs' state to the end of the panic notifier."""
     text = open(PATCH).read()
     m = re.search(r"^diff --git i/kernel/power/suspend\.c .*?(?=^diff --git |\Z)", text, re.S | re.M)
     if not m:
         sys.exit("the patch has no kernel/power/suspend.c part")
     added = "\n".join(line[1:] for line in m.group(0).splitlines() if line.startswith("+") and not line.startswith("+++"))
-    m = re.search(r"^bool pm_dark_trace;\n.*?^void pm_dark_step\(.*?^\}\n", added + "\n", re.S | re.M)
+    m = re.search(r"^bool pm_dark_trace;\n.*?^static int dark_panic\(.*?^\}\n", added + "\n", re.S | re.M)
     if not m:
         sys.exit("can't find the crumb writer in the patch")
     return m.group(0)
@@ -65,12 +65,19 @@ HARNESS = r"""
 typedef uint8_t u8;
 typedef uint16_t u16;
 #define READ_ONCE(x) (x)
+#define WRITE_ONCE(x, v) ((x) = (v))
+#define NOTIFY_DONE 0
+#define pr_info(...) ((void)0)
+struct notifier_block;
+static int panic_on_oops;
 #define DEFINE_MUTEX(n) int n
 #define mutex_lock(m) ((void)(m))
 #define mutex_unlock(m) ((void)(m))
 #define core_param(a, b, c, d)
+/* The wake's dark flag (pm_dark_wake()), on until "q"; pm_dark_trace is the patch's own. */
+bool pm_dark_trace;
 static int tracing = 1;
-static bool pm_dark_tracing(void) { return tracing; }
+static bool pm_dark_tracing(void) { return tracing || pm_dark_trace; }
 /* lib/crc16.c's: CRC-16/ARC, bit by bit */
 static u16 crc16(u16 crc, const void *p, size_t len)
 {
@@ -83,12 +90,26 @@ static u16 crc16(u16 crc, const void *p, size_t len)
 	return crc;
 }
 static u8 pmu[6];
-static int writes;
-static void pmu_write(u8 off, u8 val, bool atomic) { (void)atomic; if (off < 6) pmu[off] = val; writes++; }
+static int writes, busy, cut = -1;
+/* As the sleep driver's writer: all of a record or, the lock busy, none; a panic's byte goes anyway. @cut: a reset after that many bytes. */
+static bool pmu_write(const u8 *rec, unsigned int n, bool atomic)
+{
+	if (busy && !atomic)
+		return false;
+	for (unsigned int i = 0; i < n && i < 6; i++) {
+		if (cut >= 0 && (int)i >= cut)
+			return true;
+		pmu[i] = rec[i];
+		writes++;
+	}
+	return true;
+}
 %s
 int main(int argc, char **argv)
 {
-	/* each argument: "d PHASE NAME" a device's crumb, "s PHASE A B" a step, "f N" N filler crumbs */
+	/* each argument: "d PHASE NAME" a device's crumb, "s PHASE A B" a step, "f N" N filler crumbs, "q" the trace off,
+	 * "b" the SPMI lock busy from here, "u" free again, "c N" a reset N bytes into every record from here, "p" a panic,
+	 * "y" the dry run's trace begins as enter_state() begins it, "e" a trace ends, "o" print panic_on_oops */
 	pm_dark_crumb_fn = pmu_write;
 	for (int i = 1; i < argc; i++) {
 		char kind = argv[i][0];
@@ -104,6 +125,21 @@ int main(int argc, char **argv)
 			i += 1;
 		} else if (kind == 'q') {
 			tracing = 0;
+		} else if (kind == 'b' || kind == 'u') {
+			busy = kind == 'b';
+		} else if (kind == 'c') {
+			cut = strtol(argv[i + 1], NULL, 0);
+			i += 1;
+		} else if (kind == 'p') {
+			dark_panic(NULL, 0, NULL);
+		} else if (kind == 'y') {
+			dark_dry = 0x40;
+			pm_dark_trace = true;
+			pm_dark_step(0x2a, 0, 0);
+		} else if (kind == 'e') {
+			dark_trace_end(0);
+		} else if (kind == 'o') {
+			printf("oops=%%d ", panic_on_oops);
 		}
 	}
 	printf("%%02x %%02x %%02x %%02x %%02x %%02x %%d\n", pmu[0], pmu[1], pmu[2], pmu[3], pmu[4], pmu[5], writes);
@@ -153,27 +189,34 @@ def main():
 
         def written(*args):
             o = subprocess.run([exe, *args], capture_output=True, text=True, check=True).stdout.split()
+            o = [x for x in o if not x.startswith("oops=")]
             return [int(x, 16) for x in o[:6]], int(o[6])
+
+        def oops(*args):
+            return [x for x in subprocess.run([exe, *args], capture_output=True, text=True, check=True).stdout.split() if x.startswith("oops=")]
 
         six, n = written("d", "0x22", "290400000.smc")
         rc, out, _ = tool("decode", "--names", names, *row(six))
-        check(rc == 0 and "phase 0x22: the sleep after the dark wake, suspend phase" in out and "device: 290400000.smc\n" in out
-              and "crumb 1 of that boot" in out, "a device's crumb from the kernel's writer names the device and the phase", out)
-        check(n == 5, "the first crumb is five PMU writes (the phase, the crc, the count)", n)
+        check(rc == 0 and "phase 0x22: the suspend, suspend phase, of the sleep after the dark wake" in out
+              and "device: 290400000.smc\n" in out and "crumb 1 of that boot" in out and "STARTED" in out and "dry run" not in out,
+              "a device's crumb from the kernel's writer names the device and the phase, and says what \"last\" means", out)
+        check(n == 6, "a crumb is one record of six PMU bytes", n)
 
         six, n = written("d", "0x22", "290400000.smc", "d", "0x22", "0-0f")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("device: 0-0f\n" in out and "crumb 2 of" in out, "the second crumb replaces the first", out)
-        check(n == 9, "a crumb in the same phase is four PMU writes", n)
+        check(n == 12, "every crumb is the whole record again", n)
 
         six, _ = written("f", "300", "d", "0x11", "macsmc-power")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("crumb 301 of" in out and "device: macsmc-power" in out and "resume, noirq phase" in out,
               "a count over 255 is read from both of its bytes", out)
+        check("asynchronously" in out, "a noirq resume crumb of a dark wake carries the caveat about callbacks already running", out)
 
-        for phase, words in ((0x11, "resume, noirq"), (0x12, "resume, early"), (0x13, "resume, resume"), (0x14, "resume, complete"),
-                             (0x21, "dark wake, prepare"), (0x22, "dark wake, suspend"), (0x23, "dark wake, late"),
-                             (0x24, "dark wake, noirq")):
+        for phase, words in ((0x11, "a resume, noirq phase"), (0x12, "a resume, early phase"), (0x13, "a resume, resume phase"),
+                             (0x14, "a resume, complete phase"), (0x21, "the suspend, prepare phase, of the sleep after"),
+                             (0x22, "the suspend, suspend phase, of the sleep after"), (0x23, "the suspend, late phase, of the sleep after"),
+                             (0x24, "the suspend, noirq phase, of the sleep after")):
             six, _ = written("d", hex(phase), "rfkill")
             rc, out, _ = tool("decode", "--names", names, *row(six))
             check(rc == 0 and words in out and "device: rfkill" in out, f"phase {phase:#04x} reads as \"{words}\"", out)
@@ -183,33 +226,92 @@ def main():
         check("suspending again" in out and "re-entry 1" in out and "device:" not in out, "the step 0x20 with its re-entry number", out)
         six, _ = written("s", "0x28", "0", "0")
         rc, out, _ = tool("decode", *row(six))
-        check("every device was suspended" in out and "0x8308" in out, "the step 0x28 points at the driver's notes", out)
+        check("prepare and suspend callbacks were done" in out and "no late or noirq callback had started" in out and "0x8308" in out,
+              "the step 0x28: prepare and suspend done, late and noirq still to come, the driver's notes next", out)
         six, _ = written("s", "0x2e", "16", "0")
         rc, out, _ = tool("decode", *row(six))
         check("the devices' suspend failed with error -16" in out, "the step 0x2e with its error", out)
         six, _ = written("s", "0x2f", "0", "1")
         rc, out, _ = tool("decode", *row(six))
-        check("result 0" in out and "dark again" in out, "the step 0x2f: result 0, dark again", out)
+        check("result 0;" in out and "its wake was dark" in out and "saved before the run" in out, "the step 0x2f: result 0, a dark wake, and the stale-record caveat", out)
         six, _ = written("s", "0x2f", "16", "0")
         rc, out, _ = tool("decode", *row(six))
-        check("result -16" in out and "a full one" in out, "the step 0x2f: an error, a full wake", out)
+        check("result -16;" in out and "a full one" in out, "the step 0x2f: an error, a full wake", out)
 
         six, n = written("q", "d", "0x22", "soc", "s", "0x20", "1", "0")
         check(six == [0] * 6 and n == 0, "the kernel's writer writes nothing while no dark wake is traced", (six, n))
+
+        # --- a busy SPMI controller, a reset inside a record, a panic --------------------------------
+        six, n = written("d", "0x13", "soc", "b", "s", "0x20", "1", "0", "d", "0x21", "rfkill", "u", "d", "0x21", "0-0f")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(n == 12 and "prepare phase" in out and "device: 0-0f\n" in out and "crumb 4 of" in out,
+              "records the busy controller refused leave nothing, and the next one has its own phase and a count that skipped them", out)
+        six, n = written("d", "0x13", "soc", "b", "d", "0x22", "rfkill")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(n == 6 and "resume phase" in out and "device: soc\n" in out and "crumb 1 of" in out,
+              "with the controller busy to the end, the last whole record stands", out)
+        for cut in range(1, 6):
+            six, _ = written("d", "0x13", "soc", "c", str(cut), "d", "0x22", "290400000.smc")
+            rc, out, _ = tool("decode", "--names", names, *row(six))
+            check(rc == 0 and out.startswith("not a whole record") and "device:" not in out,
+                  f"a reset {cut} bytes into a record: said to be cut short, no device named", out)
+        six, _ = written("d", "0x22", "290400000.smc", "p")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(six[0] == 0xA2 and "PANICKED" in out and "suspend phase" in out and "device: 290400000.smc" in out,
+              "a panic sets bit 7 of the phase, and the record still reads", (six, out))
+        six, _ = written("d", "0x22", "290400000.smc", "p", "d", "0x11", "soc")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check("PANICKED" not in out and "device: soc" in out, "the next record carries no panic mark of an earlier one", out)
+        six, n = written("p")
+        check(six == [0] * 6 and n == 0, "a panic before any record writes nothing", (six, n))
+        six, n = written("d", "0x22", "soc", "q", "p")
+        check(six[0] == 0x22, "a panic outside a traced dark wake leaves the record as it is", six)
+        six, n = written("b", "d", "0x22", "soc", "p")
+        check(six == [0] * 6, "a panic with no record written (the controller was busy) writes nothing", six)
+
+        # --- the dry run, and an oops made a panic while a trace runs ---------------------------------
+        six, n = written("q", "y")
+        rc, out, _ = tool("decode", *row(six))
+        check(six[0] == 0x6A and n == 6 and "dry run had started" in out and "bit 6" in out, "the dry run's first record is 0x2a with bit 6", (six, out))
+        six, _ = written("q", "y", "d", "0x22", "290400000.smc")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(six[0] == 0x62 and "in the dry run" in out and "phase 0x22: the suspend, suspend phase\n" in out and "device: 290400000.smc" in out,
+              "a device's crumb in the dry run has bit 6 and reads as the dry run's", (six, out))
+        six, _ = written("q", "y", "d", "0x11", "soc")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check("phase 0x11: the resume, noirq phase\n" in out and "asynchronously" not in out,
+              "a noirq resume crumb of the dry run has no async caveat (it was one at a time from the start)", out)
+        six, _ = written("q", "y", "d", "0x22", "soc", "p")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(six[0] == 0xE2 and "PANICKED" in out and "in the dry run" in out and "device: soc" in out, "a panic in the dry run keeps both bits", (six, out))
+        six, _ = written("q", "y", "d", "0x13", "soc", "s", "0x2f", "0", "0", "e", "d", "0x11", "rfkill")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check(six[0] == 0x6F and "a traced sleep was over, result 0; its wake was a full one" in out,
+              "after the dry run ends, with no dark wake, nothing more is written", (six, out))
+        check(oops("o", "d", "0x22", "soc", "o", "e", "o") == ["oops=0", "oops=1", "oops=0"],
+              "an oops is a panic from a trace's first crumb to its end, and what it was before after it",
+              oops("o", "d", "0x22", "soc", "o", "e", "o"))
+        check(oops("b", "d", "0x22", "soc", "o", "e", "o") == ["oops=1", "oops=0"], "also when the record itself wasn't written",
+              oops("b", "d", "0x22", "soc", "o", "e", "o"))
 
         # --- the decoder alone ---------------------------------------------------------------------
         rc, out, _ = tool("decode", *row([0] * 6))
         check(rc == 0 and out.startswith("no crumbs"), "six zero bytes: no crumbs", out)
         six, _ = written("d", "0x22", "290400000.smc")
-        rc, out, _ = tool("decode", "--names", names, *row(six[:5] + [0xEE]))
-        check("PANICKED" in out and "device: 290400000.smc" in out, "0x600e = ee is a panic, and the place is still read", out)
         rc, out, _ = tool("decode", *row(six))
         check(rc == 0 and "no --names file" in out and "crc16 0x" in out, "without --names the crc is shown, no device", out)
         six, _ = written("d", "0x22", "not-in-the-list")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("none of the 5 names" in out, "a crc no listed name has is said, not guessed", out)
         rc, out, _ = tool("decode", *row([0xB1, 0xC1, 0xDF, 0xE1, 0, 0]))
-        check(rc == 0 and "not one of the kernel's" in out, "the loader's own crumb values aren't read as the kernel's", out)
+        check(rc == 0 and out.startswith("not a whole record") and "panicked while a record" in out,
+              "the loader's own crumb values aren't read as the kernel's, and bit 7 in a record that doesn't check is said", out)
+        rc, out, _ = tool("decode", *row([0x22, 0x01, 0x00, 0x34, 0x12, 0xEE]))
+        check(rc == 0 and out.startswith("not a whole record"), "a record of the first layout (ee at 0x600e) isn't read as this one's", out)
+        junk = [0x15, 1, 0, 2, 3]
+        rc, out, _ = tool("decode", *row(junk + [0x5A ^ 0x15 ^ 1 ^ 0 ^ 2 ^ 3]))
+        check(rc == 0 and "not one the kernel writes" in out, "a phase the kernel doesn't write, with a passing check byte, is said", out)
+        six, _ = written("d", "0x22", "290400000.smc")
 
         line = "0x6000: " + " ".join(row(six)) + " "
         rc, out, _ = tool("decode", "--names", names, line)
@@ -226,8 +328,9 @@ def main():
 
         # --- the patch and the reader agree on where the bytes are -----------------------------------
         text = open(PATCH).read()
-        check("#define PMU_DARK_BASE\t\t0x6009" in text and "#define PMU_DARK_BYTES\t\t6" in text,
-              "the patch writes six bytes from 0x6009, the row's bytes 9..14 as the reader takes them")
+        check("#define PMU_DARK_BASE\t\t0x6009" in text and "#define PMU_DARK_BYTES\t\t6" in text
+              and "writel(((u32)(PMU_DARK_BASE + i) << 16) | SPMI_CMD_WRITE |" in text and "writel(rec[i], s->spmi + SPMI_CMD);" in text,
+              "the patch writes a record's bytes in order from 0x6009, the row's bytes 9..14 as the reader takes them")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

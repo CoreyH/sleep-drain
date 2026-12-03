@@ -70,12 +70,16 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   `boot.bin` shown to be the packages' own; `direct/install-direct.sh s2rdw`: the helper, the kernel, the
   aura bundle of 11-30, s2rdw selected). Then a restart (Corey: the disk's password).
 - **In that boot, before the run:** `sleep-test status`; `direct/dark-crumbs names` saved outside `/tmp`;
-  `sleep-test go 30` (selects deep, and one ordinary wake on this build).
+  `sleep-test go 30`: it selects deep, and as the boot's first deep sleep it is **the dry run**, traced from
+  start to wake. Then `sleep-test notes`: the 0x6000 row decodes to a 0x2f record with bit 6 ("a traced sleep
+  was over", in the dry run), and the journal has "dark wake: the dry run over ... N crumbs" with few or none
+  "not written". That row is saved: the same row after the run means the run left no crumb. If the dry run
+  itself hangs or resets, the crumbs are the fault and say where.
 - **The run, Corey's hands:** on battery, close the lid; about 60 s later plug the charger in; wait two
   minutes; open the lid. Three ways it can end: (a) asleep again and awake at the lid, the journal has
   "dark wake N without a sleep policy", the wait and the second sleep: the fix works; (b) dead or reset:
   after the restart `sleep-test notes`, and `direct/dark-crumbs decode --names FILE` on its 0x6000 row names
-  the callback (or says the kernel panicked); on a dark screen, caps lock and the keyboard light first, then
+  the callback (and says if the kernel panicked, or if the record was cut short); on a dark screen, caps lock and the keyboard light first, then
   the power key; (c) refused again: the journal says how long the guard waited.
 - **Then:** (a) repeated a few times, and the lid closing during a sleep (the other dark wake this board
   has); the fix goes to olivergreg as a patch on his branch (Corey's OK for the post, no AI attribution).

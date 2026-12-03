@@ -67,7 +67,7 @@ index e130da428..7f2c7a4ea 100644
  unlock:
  	device_unlock(dev);
 diff --git i/drivers/mfd/macsmc.c w/drivers/mfd/macsmc.c
-index a4856e68f..855a0fefc 100644
+index a4856e68f..3eef30cf2 100644
 --- i/drivers/mfd/macsmc.c
 +++ w/drivers/mfd/macsmc.c
 @@ -1426,6 +1426,18 @@ static void apple_smc_sleep_wake(struct apple_smc *smc, bool woken)
@@ -89,6 +89,19 @@ index a4856e68f..855a0fefc 100644
  	/* A dark wake sleeps again, and its commit writes the key anyway. */
  	if (!pm_dark_wake())
  		apple_smc_wake_full(smc);
+@@ -1967,6 +1979,12 @@ static int apple_smc_sleep_prepare(struct apple_smc *smc)
+ 	if (smc->saved_enabled) {
+ 		int ret = apple_smc_prepare_guard(smc);
+ 
++		/*
++		 * Refused here, .complete doesn't run for this device: without a policy the run
++		 * of dark wakes ends with the refusal, and its count with it.
++		 */
++		if (ret && !apple_sleep_smc_policy())
++			smc->dark_wakes = smc->radio_dark_wakes = 0;
+ 		if (ret)
+ 			return ret; /* Do not replace a quarantined policy with NULL. */
+ 	}
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
 index b1bf668ce..1f59b6aca 100644
 --- i/drivers/soc/apple/sleep-t6000.h
@@ -112,7 +125,7 @@ index b1bf668ce..1f59b6aca 100644
  	.smc_before_peers = true,
  	.enclave_first = true,
 diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
-index f94f543aa..3f98bf891 100644
+index f94f543aa..b2fe4a63a 100644
 --- i/drivers/soc/apple/sleep.c
 +++ w/drivers/soc/apple/sleep.c
 @@ -5298,7 +5298,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
@@ -124,41 +137,72 @@ index f94f543aa..3f98bf891 100644
  	       READ_ONCE(sleep_pmu_notes);
  }
  
-@@ -5323,6 +5323,66 @@ void apple_sleep_note_sub(u8 step)
+@@ -5323,6 +5323,100 @@ void apple_sleep_note_sub(u8 step)
  }
  EXPORT_SYMBOL_GPL(apple_sleep_note_sub);
  
 +/*
 + * LOCAL DEBUG, not for upstream (sleep-drain, J314s, 2026-12-03): the dark wake's crumbs
 + * (kernel/power/suspend.c), six PMU scratch bytes at 0x6009..0x600e. Unlike the notes these are
-+ * written while other drivers talk SPMI, so with the controller's exchange lock, tried for 5 ms
-+ * at most (a crumb is then left out); a panic's crumb goes without it.
++ * written while other drivers talk SPMI: a record goes out under one hold of the controller's
++ * exchange lock, tried for 5 ms at most, or not at all (false). Only a panic's byte (@atomic)
++ * goes without the lock.
++ *
++ * Not through apple_sleep_pmu_write(): that masks and acknowledges the reply notification at
++ * 0x40/0x80 (source 256), and this controller (apple,t6000-spmi, 192 peripheral interrupts)
++ * has it at source 192, mask word 0x38 and acknowledge word 0x78, bit 0 of each. With the
++ * controller's driver live every byte would raise its interrupt and complete an exchange nobody
++ * is waiting for, which a regular exchange started right after could take for its own reply.
++ * Word 0x38 is otherwise written only under the same exchange lock.
 + */
 +#define PMU_DARK_BASE		0x6009
 +#define PMU_DARK_BYTES		6
++#define PMU_DARK_REPLY_MASK	0x38
++#define PMU_DARK_REPLY_ACK	0x78
 +
 +static struct device *sleep_dark_bus;
 +
-+static void apple_sleep_dark_crumb(u8 off, u8 val, bool atomic)
++static bool apple_sleep_dark_crumb(const u8 *rec, unsigned int n, bool atomic)
 +{
 +	struct apple_sleep *s = apple_sleep;
-+	int i, ret = -ENODEV;
++	u32 status, vec;
++	unsigned int i;
++	bool ok = true;
++	int ret = -EBUSY;
 +
-+	if (!sleep_notes_on(s) || s->soc->spmi_gen4 || off >= PMU_DARK_BYTES)
-+		return;
-+	if (!atomic && sleep_dark_bus) {
++	if (!sleep_notes_on(s) || s->soc->spmi_gen4 || !sleep_dark_bus || n > PMU_DARK_BYTES)
++		return false;
++	if (!atomic) {
 +		for (i = 0; i < 50; i++) {
 +			ret = apple_spmi_fifo_trylock(sleep_dark_bus);
 +			if (ret != -EBUSY)
 +				break;
 +			udelay(100);
 +		}
-+		if (ret == -EBUSY)
-+			return;
++		/* Busy, or no driver on the controller (-ENODEV): the bus isn't ours to use. */
++		if (ret)
++			return false;
 +	}
-+	apple_sleep_pmu_write(s->spmi, s->soc->pmu_usid, PMU_DARK_BASE + off, val);
-+	if (!ret)
++	vec = readl(s->spmi + PMU_DARK_REPLY_MASK);
++	writel(vec & ~BIT(0), s->spmi + PMU_DARK_REPLY_MASK);
++	for (i = 0; i < n; i++) {
++		writel(((u32)(PMU_DARK_BASE + i) << 16) | SPMI_CMD_WRITE |
++		       FIELD_PREP(SPMI_CMD_USID, s->soc->pmu_usid), s->spmi + SPMI_CMD);
++		writel(rec[i], s->spmi + SPMI_CMD);
++		if (readl_poll_timeout_atomic(s->spmi + SPMI_STATUS, status,
++					      !(status & SPMI_STATUS_RX_EMPTY), 1, 1000))
++			ok = false;
++		else
++			readl(s->spmi + SPMI_REPLY);
++	}
++	/* A reply that came after its wait isn't left for the driver's next exchange. */
++	for (i = 0; i < 8 && !(readl(s->spmi + SPMI_STATUS) & SPMI_STATUS_RX_EMPTY); i++)
++		readl(s->spmi + SPMI_REPLY);
++	writel(BIT(0), s->spmi + PMU_DARK_REPLY_ACK);
++	writel(vec, s->spmi + PMU_DARK_REPLY_MASK);
++	if (!atomic)
 +		apple_spmi_fifo_unlock(sleep_dark_bus);
++	return ok;
 +}
 +
 +/* Only on the J314s, where the bytes are known to be free; its SPMI controller, if it has a driver. */
@@ -182,16 +226,19 @@ index f94f543aa..3f98bf891 100644
 +		of_node_put(np);
 +		break;
 +	}
++	if (!sleep_dark_bus) {
++		dev_info(s->dev, "local debug: no dark wake crumbs, the PMU's SPMI controller has no device\n");
++		return;
++	}
 +	WRITE_ONCE(pm_dark_crumb_fn, apple_sleep_dark_crumb);
 +	dev_info(s->dev, "local debug: dark wake crumbs at PMU %#x..%#x, SPMI controller %s\n",
-+		 PMU_DARK_BASE, PMU_DARK_BASE + PMU_DARK_BYTES - 1,
-+		 sleep_dark_bus ? dev_name(sleep_dark_bus) : "not found");
++		 PMU_DARK_BASE, PMU_DARK_BASE + PMU_DARK_BYTES - 1, dev_name(sleep_dark_bus));
 +}
 +
  /*
   * The DRAM-kept wake writes each of these words and gives its switch 171 us to report closed.
   * A domain that went off with BUSY latched holds that poll until WD2 resets the SoC. The PMGR
-@@ -8498,6 +8558,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -8498,6 +8592,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
  
  	/* Last: the exported helpers take it as a probed driver, and a failure frees s. */
  	apple_sleep = s;
@@ -200,7 +247,7 @@ index f94f543aa..3f98bf891 100644
  	suspend_set_ops(s->soc->early_context ? &apple_sleep_early_ops : &apple_sleep_ops);
  	/* Not on a SoC whose data is derived: there it is asked for by name. */
 diff --git i/include/linux/suspend.h w/include/linux/suspend.h
-index 365437ce2..92ccbf567 100644
+index 365437ce2..07f7fde50 100644
 --- i/include/linux/suspend.h
 +++ w/include/linux/suspend.h
 @@ -264,6 +264,21 @@ static inline bool pm_dark_wake(void)
@@ -213,7 +260,7 @@ index 365437ce2..92ccbf567 100644
 + */
 +extern bool pm_dark_trace;
 +extern bool pm_dark_sync;
-+extern void (*pm_dark_crumb_fn)(u8 off, u8 val, bool atomic);
++extern bool (*pm_dark_crumb_fn)(const u8 *rec, unsigned int n, bool atomic);
 +void pm_dark_crumb(u8 phase, const char *name);
 +void pm_dark_step(u8 phase, u8 a, u8 b);
 +
@@ -236,20 +283,21 @@ index 365437ce2..92ccbf567 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index f47ca01fb..2c8ccaf51 100644
+index f47ca01fb..d7e2b5ea2 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
-@@ -31,6 +31,9 @@
+@@ -31,6 +31,10 @@
  #include <linux/compiler.h>
  #include <linux/moduleparam.h>
  #include <linux/fs.h>
 +#include <linux/crc16.h>
 +#include <linux/mutex.h>
++#include <linux/panic.h>
 +#include <linux/panic_notifier.h>
  
  #include "power.h"
  
-@@ -522,9 +525,11 @@ int suspend_devices_and_enter(suspend_state_t state)
+@@ -522,9 +526,11 @@ int suspend_devices_and_enter(suspend_state_t state)
  	suspend_test_start();
  	error = dpm_suspend_start(PMSG_SUSPEND);
  	if (error) {
@@ -261,7 +309,7 @@ index f47ca01fb..2c8ccaf51 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -568,6 +573,87 @@ static void suspend_finish(void)
+@@ -568,6 +574,138 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -272,40 +320,73 @@ index f47ca01fb..2c8ccaf51 100644
 + * them at 0x6009..0x600e), from the moment a wake is found dark until the sleep after it is over:
 + *
 + *   +0  phase: 0x11 resume noirq, 0x12 early, 0x13 resume, 0x14 complete; 0x20 "suspending
-+ *       again"; 0x21 prepare, 0x22 suspend, 0x23 late, 0x24 noirq; 0x28 every device is
-+ *       suspended; 0x2e the devices' suspend failed; 0x2f the sleep after the dark wake is over
++ *       again"; 0x21 prepare, 0x22 suspend, 0x23 late, 0x24 noirq; 0x28 the devices' prepare
++ *       and suspend callbacks are done (the platform's .prepare, with its own notes, then late
++ *       and noirq follow); 0x2a the dry run starts; 0x2e the devices' suspend failed; 0x2f a
++ *       traced sleep is over.
++ *       Bit 6: the dry run (below). Bit 7: the kernel panicked after this record was written
 + *   +1 +2  the count of crumbs so far in this boot, low byte first
 + *   +3 +4  for a device's callback: crc16() of its name, low byte first; for 0x20, the number
 + *       of the re-entry; for 0x2e and 0x2f, the error (negated) and whether the wake was dark
-+ *   +5  0xee: the kernel panicked (the bytes before it then say where it was)
++ *   +5  a check byte over the other five (pm_dark_check()): a record cut short by a reset, or
++ *       bytes of another writer, don't pass it
 + *
-+ * A device's crumb is written before its callback is called. With pm_dark_sync (the default)
-+ * the devices are handled one at a time while the crumbs are written, so the last crumb names
-+ * the callback that was running.
++ * A record is all six bytes, written under one hold of the SPMI controller's exchange lock, or
++ * not at all (the lock was busy: the count then skips a number). A device's crumb is written
++ * before its callback is called. With pm_dark_sync (the default) the devices are handled one
++ * at a time while the crumbs are written, so the last crumb names the last callback that was
++ * started. That isn't always where it stopped: what the PM core does between two callbacks
++ * (waiting for children, the device's lock, runtime PM's barrier, the steps between phases) is
++ * charged to the callback before; a bus's legacy suspend gets no crumb; and in the noirq resume
++ * of a first dark wake, callbacks that went off asynchronously before the SMC's own found the
++ * wake dark are still running without one.
++ *
++ * The dry run: the first "mem" sleep of a boot is traced from its start to its wake, dark or
++ * not, so that the writes, the one-at-a-time order and the reader are tried on a sleep that
++ * works before the one that doesn't (pm_dark_dry_run). While any trace runs, an oops is a
++ * panic, so that it leaves its mark instead of a suspend task that just ended.
 + */
 +bool pm_dark_trace;
 +bool pm_dark_sync = true;
 +core_param(pm_dark_sync, pm_dark_sync, bool, 0644);
-+void (*pm_dark_crumb_fn)(u8 off, u8 val, bool atomic);
++bool (*pm_dark_crumb_fn)(const u8 *rec, unsigned int n, bool atomic);
 +static DEFINE_MUTEX(dark_crumb_lock);
-+static unsigned int dark_seq, dark_reentries;
-+static u8 dark_phase;
++static bool pm_dark_dry_run = true;
++core_param(pm_dark_dry_run, pm_dark_dry_run, bool, 0644);
++static unsigned int dark_seq, dark_reentries, dark_skipped;
++static u8 dark_phase;	/* of the last record that was written */
++static u8 dark_dry;	/* 0x40 while the dry run is traced */
++static int dark_oops_was = -1;
++
++static u8 pm_dark_check(const u8 *rec)
++{
++	return 0x5a ^ (rec[0] & 0x7f) ^ rec[1] ^ rec[2] ^ rec[3] ^ rec[4];
++}
 +
 +static void dark_crumb_write(u8 phase, u8 a, u8 b)
 +{
-+	void (*fn)(u8 off, u8 val, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
++	bool (*fn)(const u8 *rec, unsigned int n, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
++	u8 rec[6];
 +
 +	if (!fn)
 +		return;
 +	mutex_lock(&dark_crumb_lock);
++	if (dark_oops_was < 0) {
++		dark_oops_was = panic_on_oops;
++		panic_on_oops = 1;
++	}
 +	dark_seq++;
-+	if (phase != dark_phase)
-+		fn(0, phase, false);
-+	dark_phase = phase;
-+	fn(3, a, false);
-+	fn(4, b, false);
-+	fn(2, dark_seq >> 8, false);
-+	fn(1, dark_seq, false);
++	phase |= dark_dry;
++	rec[0] = phase;
++	rec[1] = dark_seq;
++	rec[2] = dark_seq >> 8;
++	rec[3] = a;
++	rec[4] = b;
++	rec[5] = pm_dark_check(rec);
++	if (fn(rec, sizeof(rec), false))
++		WRITE_ONCE(dark_phase, phase);
++	else
++		dark_skipped++;
 +	mutex_unlock(&dark_crumb_lock);
 +}
 +
@@ -325,12 +406,30 @@ index f47ca01fb..2c8ccaf51 100644
 +		dark_crumb_write(phase, a, b);
 +}
 +
++/* A trace is over: said in the log, and an oops is what it was before. */
++static void dark_trace_end(int error)
++{
++	if (READ_ONCE(pm_dark_trace))
++		pr_info("dark wake: %s over after %u re-entries, the last sleep's result %d, %u crumbs so far (%u not written, the SPMI controller busy)\n",
++			dark_dry ? "the dry run" : "the trace", dark_reentries, error, dark_seq, dark_skipped);
++	WRITE_ONCE(pm_dark_trace, false);
++	dark_reentries = 0;
++	mutex_lock(&dark_crumb_lock);
++	dark_dry = 0;
++	if (dark_oops_was >= 0)
++		panic_on_oops = dark_oops_was;
++	dark_oops_was = -1;
++	mutex_unlock(&dark_crumb_lock);
++}
++
++/* The phase byte alone, with bit 7: the record before it stays, and its check byte still holds. */
 +static int dark_panic(struct notifier_block *nb, unsigned long action, void *data)
 +{
-+	void (*fn)(u8 off, u8 val, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
++	bool (*fn)(const u8 *rec, unsigned int n, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
++	u8 phase = READ_ONCE(dark_phase) | 0x80;
 +
-+	if (fn && pm_dark_tracing())
-+		fn(5, 0xee, true);
++	if (fn && pm_dark_tracing() && phase != 0x80)
++		fn(&phase, 1, true);
 +	return NOTIFY_DONE;
 +}
 +
@@ -349,7 +448,22 @@ index f47ca01fb..2c8ccaf51 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -628,8 +714,18 @@ static int enter_state(suspend_state_t state)
+@@ -621,16 +759,29 @@ static int enter_state(suspend_state_t state)
+ 
+ 	trace_suspend_resume(TPS("suspend_enter"), state, false);
+ 	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);
++	/* local: the dry run, the first "mem" sleep of a boot traced whether its wake is dark or not */
++	if (state == PM_SUSPEND_MEM && READ_ONCE(pm_dark_dry_run)) {
++		WRITE_ONCE(pm_dark_dry_run, false);
++		dark_dry = 0x40;
++		WRITE_ONCE(pm_dark_trace, true);
++		pm_dark_step(0x2a, 0, 0);
++	}
+ 	error = suspend_devices_and_enter(state);
++	pm_dark_step(0x2f, -error, pm_dark_wake());	/* local: written if it was traced, or woke dark */
+ 	/*
+ 	 * Every device has resumed, but nothing woke the system that user space
+ 	 * needs to see: go back to sleep with user space still frozen.
  	 */
  	while (!error && pm_dark_wake()) {
  		pr_info("dark wake: suspending again (%s)\n", mem_sleep_labels[state]);
@@ -359,12 +473,8 @@ index f47ca01fb..2c8ccaf51 100644
  		pm_suspend_clear_flags();
  		error = suspend_devices_and_enter(state);
 +		pm_dark_step(0x2f, -error, pm_dark_wake());
-+	}
-+	if (READ_ONCE(pm_dark_trace)) {
-+		pr_info("dark wake: over after %u re-entries, the last one's result %d, %u crumbs in all\n",
-+			dark_reentries, error, dark_seq);
-+		WRITE_ONCE(pm_dark_trace, false);
-+		dark_reentries = 0;
  	}
++	dark_trace_end(error);
  
   Finish:
+ 	events_check_enabled = false;
