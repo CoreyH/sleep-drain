@@ -33,9 +33,10 @@ The bytes outlast a restart and are only replaced by the next record: a record c
 one's. Save the row in the test boot right before a run (after a dry run it ends in a 0x2f
 record); the same row after the restart means the run left no crumb, with one exception: a
 detail record has no count, so the same panic twice leaves the same bytes. A detail record that
-was already in the saved row is either that one kept or the same panic again: the sleep driver's
-notes (the 0x8308 row, its step and its attempt number, which counts a boot's sleeps) tell them
-apart, not these bytes.
+was already in the saved row is either that one kept or the same panic again, and these bytes
+can't tell which. The sleep driver's notes (the 0x8308 row: its step, and its attempt number,
+which counts a boot's sleeps) say how far this sleep got and no more: a sleep that hung at the
+same step without a panic leaves the old record too.
 """
 import os
 import sys
@@ -124,8 +125,9 @@ def power_word(low: int) -> str:
 
 
 NO_COUNT = ("A detail record has no count: the same panic twice leaves the same bytes. If the row saved before the run "
-            "already had this record, it is either that one kept or the same panic again; the 0x8308 row (the notes' "
-            "step and attempt number) tells which.")
+            "already had this record, it is either that one kept or the same panic again, and nothing here tells which: "
+            "the 0x8308 row (the notes' step and attempt number) says how far this sleep got, and a sleep that hung at "
+            "the same step without a panic leaves the old record as well.")
 
 
 def decode_detail(rec: list[int]) -> list[str]:
