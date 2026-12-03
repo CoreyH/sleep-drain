@@ -5464,7 +5464,8 @@ recipe's, sha256 fea612dd...; `boot.bin.stock` is the old m1n1-aurora stock and 
   directories of `/var/log/sleep-drain/` by name, and 60 directories of other tools are there now
   (`safe-saved-*`, `wd2-bite-*`, `recfg-peek-*`), all sorting after a snapshot's date: every new snapshot
   goes as soon as it is written, so `sleep-drain-diff` has had nothing to read. Since when isn't worked out.
-  Fix next: prune snapshots only.
+  Fixed the same afternoon (#157: `prune` lists snapshots only, `sleep-drain-diff` takes the latest one)
+  and installed; no real sleep has run on it yet.
 - Left over: `rtc-alarm-test/check`, `e1-hook/check` and `sleep-peek` still look for the alarm on
   `macsmc-rtc`/`rtc0` and say "load didn't work" on this kernel; `patches/pmu-alarm-t600x/` (B2) is
   overtaken for this Mac by the kernel's own alarm, which needs a look before anything is posted from it.
