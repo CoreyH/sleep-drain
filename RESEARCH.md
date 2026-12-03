@@ -5436,8 +5436,10 @@ trees (notes and lists: `~/.local/share/sleep-drain/aurora6-20261203/`):
 - **No deep sleep for T6000.** `drivers/soc/apple/sleep.c` at `aurora-7.3.0-6` has no `apple,t6000-sleep`
   match (it gained T8103 and T8122 profiles). aurora-silicon/linux#3534 is open, still at 305ef36c.
 - **`macsmc.c` now writes `WKTP` = 0 ("full wake") at probe and after a full resume** wherever the SMC has
-  that key as one writable byte (`apple_smc_probe_wktp`). Whether this Mac's SMC does isn't checked yet. If
-  it does, that is a change to every s2idle night from the update on.
+  that key as one writable byte (`apple_smc_probe_wktp`). This Mac's does: `WKTP ui8 1 d0` in the dump of
+  11-18 (`results/smc-dump-20261118T131403/keys.txt`; 0xd0 is readable, writable, a function key). So the
+  write is made here from the update on, a change to every s2idle night after it; whether the SMC takes
+  it is for the new kernel's log to say ("Failed to write WKTP" if not).
 - `macsmc-power.c`: the adapter (`macsmc-ac`) gains `power_now` (key `PDTR`); the battery's is unchanged.
   `pmp-report.c`: no change to its structures (`pmp-sleep-release` builds against them).
   `rtc-apple-pmu.c`: reworked, `APPLE_PMU_RTC_MAX_DELAY` still 3600. `spmi-apple-controller.c`: 160 lines
@@ -5446,8 +5448,10 @@ trees (notes and lists: `~/.local/share/sleep-drain/aurora6-20261203/`):
 - For this model's device tree: only the repeated USB4 aliases dropped.
 - **The update rewrites the second stage**: `95-m1n1-install.hook` runs `update-m1n1` when a kernel's device
   trees change. So the aura bundle came out first (`sleep-test restore`: the stock file back, read from the
-  device, `update-m1n1`'s recipe building exactly it), to leave `ref-loader`'s records true. The test
-  kernels can't deep-sleep until the bundle is back.
+  device, `update-m1n1`'s recipe building exactly it), so that the hook rewrites a stock file and not the
+  bundle. The kept backup (`boot.bin.stock`) and its record are then the old stock's: `ref-loader install`
+  refuses over them until they are removed by hand (PLAN.md has the order). The test kernels can't
+  deep-sleep until the bundle is back.
 
 The charger result went to olivergreg the same afternoon, with Corey's OK ("yes go ahead and post"):
 aurora-silicon/linux#3534, issuecomment-7378478118. It says what the section below says, the inference

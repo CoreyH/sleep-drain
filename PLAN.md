@@ -74,12 +74,16 @@ see below), nothing selected for the next boot, on the charger. Next:
   can die, the test branch's stays awake under the lid.
 - **The system update (Omarchy 4.6.0rc3, linux-aurora 7.3.0.aurora6) is Corey's to run, read first**
   (RESEARCH.md, "The update to 7.3.0.aurora6, read before it runs"): no T6000 deep sleep in it. After it and
-  the restart: `install.sh` (the alarm modules for the new kernel; Corey's password), a one-minute lid close
-  to see s2idle still works, and `smc-peek` for whether this SMC has a writable `WKTP` (the new kernel then
-  writes it at boot and after every wake: a variable for nights). To test deep sleep again the aura bundle
-  goes back first: `pkexec bash .../direct/install-direct.sh NAME` (the update's hook rewrites
-  `/boot/m1n1/boot.bin`, so the new stock is the one to keep). The test kernels sit beside the regular one
-  and stay; nights on the new regular kernel don't compare with the old ones.
+  the restart: `install.sh` (the alarm modules for the new kernel; Corey's password) and a one-minute lid
+  close to see s2idle still works. This SMC has `WKTP` as one writable byte (the dump of 11-18, flags
+  0xd0), so the new kernel writes it at boot and after every full wake: a variable for nights; the kernel
+  log says if the write fails. To test deep sleep again the aura bundle goes back, in this order: the
+  update's hook rewrites `/boot/m1n1/boot.bin`, so `ref-loader verify-recipe` first (the live file must be
+  what the packages build now); then the old backup and its record go, by hand as root
+  (`/boot/m1n1/boot.bin.stock` and `stock.sha256` in `ref-loader`'s state directory: `install` refuses an
+  older stock than the recipe's and says so); then `pkexec bash .../direct/install-direct.sh NAME`, which
+  keeps the new stock. The test kernels sit beside the regular one and stay; nights on the new regular
+  kernel don't compare with the old ones.
 - Open on the PR's kernel: the charger pulled under a closed lid; a plug with a longer wait before the lid
   opens.
 
