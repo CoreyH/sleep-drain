@@ -5426,6 +5426,39 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The second build, untraced: a plain sleep wakes; a charger under the lid still ends dark, with the fix in (2026-12-03, 17:00)
+
+`results/dw-20261203/lidrun1/`. The second boot of `7.3.0-s2rdw` (16:53, the second build, `trace: level 0`),
+on battery at 77%, `radios-off` and `off-after` set (not armed: deep).
+
+- **16:53:58, `sleep-test go 30`: woke after 32 s** (`boot object resumes 0 -> 1`, wake source
+  `NUB.SPMISw3IRQ`, "the enclave is back from its sleep request"). Notes after it `a5 7e 03 01 80`; the row
+  at 0x6009 unchanged. So this source with the SMC change and the idle hooks sleeps and wakes as `s2rcf`
+  does; the afternoon's panic belongs to the full trace (once each way: one sleep traced, one not).
+- **16:58:35, the lid closed, a deep sleep through systemd; 16:59:35, awake again**: `wake source:
+  SMC.OutboxNotEmpty`, "lid open ... at +57633 ms in sleep: wakeup", `boot object resumes 1 -> 2`. A full
+  wake by the lid, 58 s in. No charger in it (`ac=0` before and after).
+- **16:59:46, the lid closed again; 17:00:03 "Suspending..."; the journal ends at 17:00:04** with the
+  hooks' `pre` lines (`ac=0`). What Corey did after that isn't in any log; the Mac was restarted with the
+  power key and came up at 17:09 on the regular kernel. After it:
+
+      0x6000: 00 30 00 30 00 00 00 00 a0 e4 46 04 9c 00 00 00
+      0x8308: a5 7e 03 03 80
+
+  **The notes: attempt 3, last step 0x7e.** The third sleep of the boot was entered and the kernel came back
+  from it (0x7e is written in the platform's `.wake`, before any device resumes), and no fourth `.prepare`
+  followed (it would have written attempt 4 and step 0x02). The same picture as every earlier death with a
+  charger under the lid. **The row at 0x6009 is the afternoon's, unchanged**: no 0x31, 0x32 or 0x3e, so no
+  panic was recorded between that wake and the end (an oops isn't a panic at level 0, and a hang or a reset
+  leaves nothing).
+
+**What it shows and doesn't:** with the SMC change in, the Mac still ends dark after a wake under the lid,
+somewhere between the platform's `.wake` and the next sleep's `.prepare`: in the dark wake's device resume,
+or in the next sleep's device prepare and suspend (the SMC's guard, which now waits, is in there). The
+journal has nothing of it, as before. Whether the wake was the charger's isn't recorded either: the charger
+was to go in about 60 s after the lid, and the journal stops at the suspend. So the change didn't cure it,
+once; whether the re-entry was tried at all is what the crumbs are for (level 1, then 2).
+
 ### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
 
 The first boot of `7.3.0-s2rdw` (16:14:24), through the bundle built again that afternoon: the 11-30 aura
