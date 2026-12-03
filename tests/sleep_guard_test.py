@@ -174,8 +174,15 @@ for ms, conf, deep in (("[s2idle] deep", "MemorySleepMode=deep", True), ("[s2idl
                        ("s2idle [deep]", "MemorySleepMode=\t", True), ("s2idle [deep]", "MemorySleepMode= \t ", True),
                        ("[s2idle] deep", "MemorySleepMode=\t", False),
                        ("[s2idle] deep", "MemorySleepMode = deep", True), ("s2idle [deep]", "MemorySleepMode\t=\ts2idle", False),
-                       ("s2idle [deep]", "MemorySleepMode=\tdeep\t", True)):
-    r = run(mem_sleep=ms, sleep_conf="[Sleep]\n" + conf)
+                       ("s2idle [deep]", "MemorySleepMode=\tdeep\t", True),
+                       # indented, as systemd accepts it; and only the [Sleep] section's assignments count
+                       ("[s2idle] deep", "  MemorySleepMode=deep", True), ("s2idle [deep]", "\tMemorySleepMode = s2idle", False),
+                       ("[s2idle] deep", "[Other]\nMemorySleepMode=deep", False),
+                       ("s2idle [deep]", "[Other]\nMemorySleepMode=s2idle", True),
+                       ("[s2idle] deep", "[Sleep]\nMemorySleepMode=deep\n[Other]\nMemorySleepMode=s2idle", True),
+                       ("[s2idle] deep", "[Other]\nMemorySleepMode=s2idle\n [Sleep] \nMemorySleepMode=deep", True),
+                       ("s2idle [deep]", "# MemorySleepMode=s2idle\n;MemorySleepMode=s2idle", True)):
+    r = run(mem_sleep=ms, sleep_conf=conf if conf.startswith("[") else "[Sleep]\n" + conf)
     shown = repr(conf)
     if deep:
         check(f"mem_sleep {ms!r}, sleep.conf {shown}: the next suspend is deep, the guard stands down",

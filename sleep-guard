@@ -66,8 +66,12 @@ deep_sleep() {
   local offered line m
   local -a modes
   offered=$(tr -d '[]' < "$MEM_SLEEP" 2>/dev/null) || return 1
-  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null |
-    sed -n 's/^MemorySleepMode[[:blank:]]*=//p' | tail -n 1)
+  # The last assignment in a [Sleep] section, as systemd reads them: blanks allowed before the key
+  # and around the "=".
+  line=$(systemd-analyze cat-config systemd/sleep.conf 2>/dev/null | awk '
+    /^[[:blank:]]*\[/ { sec = $0; gsub(/^[[:blank:]]+|[[:blank:]]+$/, "", sec); next }
+    sec == "[Sleep]" && /^[[:blank:]]*MemorySleepMode[[:blank:]]*=/ { sub(/^[^=]*=/, ""); v = $0; seen = 1 }
+    END { if (seen) print v }')
   read -ra modes <<< "$line"
   if [ "${#modes[@]}" -eq 0 ]; then
     grep -q '\[deep\]' "$MEM_SLEEP" 2>/dev/null
