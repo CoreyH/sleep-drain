@@ -15,6 +15,11 @@ used to sit in CLAUDE.md, entry for entry):
   refusal or a failed call ending in a suspend, the grace, the thresholds by hour, the charger, the dock,
   the lid opening in the grace, and the guard standing down when `mem_sleep` has `[deep]` selected and
   sleep.conf's `MemorySleepMode=` doesn't select another mode first.
+- `tests/dark_crumbs_test.py` checks `direct/dark-crumbs` against the kernel code it reads: the crumb writer
+  is taken out of `results/dw-20261203/kernel-dark-wake.patch`, compiled in user space with six bytes in the
+  PMU's place, and what it leaves is decoded (every phase, the steps, a count over 255, a controller that is
+  busy, a reset at each byte of a record, the panic bit, the dry run's bit, an oops made a panic for as long
+  as a trace runs, the loader's own values, the pasted `notes` line, refused input).
 - `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
   against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
   is the one diffed.

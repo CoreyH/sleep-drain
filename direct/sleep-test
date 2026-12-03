@@ -19,13 +19,17 @@
 # The experimental kernels, as test-kernel names them (release 7.3.0-NAME, entry aurora-test-NAME):
 #   s2rpr   aurora-silicon/linux#3534 at 305ef36c
 #   s2rcf   its author's test/t6000-s2r-commit-fixes at c02b26ef
-# Both with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
+#   s2rdw   s2rcf's source with our dark-wake patch (results/dw-20261203/kernel-dark-wake.patch): the SMC driver
+#           counts a dark wake on a board without a sleep policy, so that the sleep after it waits for the SMC, and
+#           the kernel leaves crumbs in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep after
+#           it; `notes` shows them in its 0x6000 row, and direct/dark-crumbs reads them
+# All with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 export LC_ALL=C
-NAMES="s2rpr s2rcf"
+NAMES="s2rpr s2rcf s2rdw"
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox

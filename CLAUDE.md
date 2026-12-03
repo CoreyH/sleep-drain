@@ -107,7 +107,11 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   kernel's plain entry for the next boot), `notes`, `status`, `restore` (the
   stock loader back, nothing selected). The experimental kernels are a fixed
   list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
-  branch): a new one is a change to it. The disk is writable in such a boot: a
+  branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`):
+  a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw`
+  leaves in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
+  after it: `names` in the test boot before a run, `decode` with `notes`' 0x6000
+  row after the restart. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME]`: the helper and the rule,
   that kernel reinstalled, the aura bundle if it isn't the live one, and the

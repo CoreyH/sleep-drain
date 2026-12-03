@@ -59,6 +59,34 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-03, evening: fixing the lid-and-charger failure ourselves; the kernel `s2rdw` is built**
+(RESEARCH.md, "Why the test branch stays awake under the lid"). Corey: "why not try to solve these things
+ourselves". The refusal's cause is read out of the source (the SMC driver counts a dark wake only on a board
+with a sleep policy, so on the J314s the re-entry's guard never waits); what kills the machine when the
+re-entry goes ahead is the open half, and `7.3.0-s2rdw` is built to find it: the fix, plus crumbs in the
+PMU's scratch through a dark wake and the sleep after it. Next, in order:
+- **Set-up, Corey's password once:** `pkexec bash ~/.local/share/sleep-drain/dw-20261203/setup-dw.sh`
+  (`install.sh` from main; the out-of-date stock backup moved out of `/boot`, a copy kept, only with the live
+  `boot.bin` shown to be the packages' own; `direct/install-direct.sh s2rdw`: the helper, the kernel, the
+  aura bundle of 11-30, s2rdw selected). Then a restart (Corey: the disk's password).
+- **In that boot, before the run:** `sleep-test status`; `direct/dark-crumbs names` saved outside `/tmp`;
+  `sleep-test go 30`: it selects deep, and as the boot's first deep sleep it is **the dry run**, traced from
+  start to wake. Then `sleep-test notes`: the 0x6000 row decodes to a 0x2f record with bit 6 ("a traced sleep
+  was over", in the dry run), and the journal has "dark wake: the dry run over ... N crumbs" with few or none
+  "not written". That row is saved: the same row after the run means the run left no crumb. If the dry run
+  itself hangs or resets, the crumbs are the fault and say where.
+- **The run, Corey's hands:** on battery, close the lid; about 60 s later plug the charger in; wait two
+  minutes; open the lid. Three ways it can end: (a) asleep again and awake at the lid, the journal has
+  "dark wake N without a sleep policy", the wait and the second sleep: the fix works; (b) dead or reset:
+  after the restart `sleep-test notes`, and `direct/dark-crumbs decode --names FILE` on its 0x6000 row names
+  the callback (and says if the kernel panicked, or if the record was cut short); on a dark screen, caps lock and the keyboard light first, then
+  the power key; (c) refused again: the journal says how long the guard waited.
+- **Then:** (a) repeated a few times, and the lid closing during a sleep (the other dark wake this board
+  has); the fix goes to olivergreg as a patch on his branch (Corey's OK for the post, no AI attribution).
+  (b) the named driver's suspend or resume read for what a dark wake leaves it in.
+- **After the tests:** `sleep-test restore` (the stock loader back; the stock it keeps is now the aura
+  package's).
+
 **2026-12-03, afternoon: the system update is in; the power-off hook runs on the kernel's own alarm**
 (RESEARCH.md, "After the update"). **The Mac as left:** `7.3.0-4-1-ARCH` (linux-aurora 7.3.0.aurora4, the
 `rc` repository; s2idle), the stock second stage, which is now the `aura` package's, nothing selected,
