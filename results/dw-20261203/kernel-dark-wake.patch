@@ -125,7 +125,7 @@ index b1bf668ce..1f59b6aca 100644
  	.smc_before_peers = true,
  	.enclave_first = true,
 diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
-index f94f543aa..500cc0937 100644
+index f94f543aa..aa80aa452 100644
 --- i/drivers/soc/apple/sleep.c
 +++ w/drivers/soc/apple/sleep.c
 @@ -5298,7 +5298,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
@@ -137,7 +137,7 @@ index f94f543aa..500cc0937 100644
  	       READ_ONCE(sleep_pmu_notes);
  }
  
-@@ -5323,6 +5323,114 @@ void apple_sleep_note_sub(u8 step)
+@@ -5323,6 +5323,115 @@ void apple_sleep_note_sub(u8 step)
  }
  EXPORT_SYMBOL_GPL(apple_sleep_note_sub);
  
@@ -203,12 +203,13 @@ index f94f543aa..500cc0937 100644
 +	/*
 +	 * A whole record: its check byte, the last one, is zeroed first, which no record has
 +	 * there, and written last. A reset in between leaves a record that reads as cut short
-+	 * whatever its other bytes are.
++	 * whatever its other bytes are, and so does a byte the PMU didn't answer for: nothing
++	 * more of the record is sent after it.
 +	 */
 +	if (n == PMU_DARK_BYTES)
 +		ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);
-+	for (i = 0; i < n; i++)
-+		ok &= apple_sleep_dark_put(s, i, rec[i]);
++	for (i = 0; ok && i < n; i++)
++		ok = apple_sleep_dark_put(s, i, rec[i]);
 +	/* A reply that came after its wait isn't left for the driver's next exchange. */
 +	for (i = 0; i < 8 && !(readl(s->spmi + SPMI_STATUS) & SPMI_STATUS_RX_EMPTY); i++)
 +		readl(s->spmi + SPMI_REPLY);
@@ -252,7 +253,7 @@ index f94f543aa..500cc0937 100644
  /*
   * The DRAM-kept wake writes each of these words and gives its switch 171 us to report closed.
   * A domain that went off with BUSY latched holds that poll until WD2 resets the SoC. The PMGR
-@@ -8498,6 +8606,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -8498,6 +8607,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
  
  	/* Last: the exported helpers take it as a probed driver, and a failure frees s. */
  	apple_sleep = s;

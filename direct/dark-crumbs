@@ -86,8 +86,11 @@ def decode(row: list[int], names: list[str] | None) -> list[str]:
         return ["no crumbs: 0x6009..0x600e read 0 (no dark wake since they were last cleared, or a kernel without them)"]
     if rec[5] != check_byte(rec):
         if rec[5] == 0:
-            why = ("A reset cut a record short as it was written (the writer zeroes the check byte first and writes "
-                   "it last): the other bytes are a mix of that callback's and the one before it.")
+            why = ("Incomplete or not the kernel's. One cause: a reset (or a PMU that didn't answer) cut a record "
+                   "short as it was written, since the writer zeroes the check byte first and writes it last; the "
+                   "other bytes are then a mix of that callback's and the one before it. Another: something else "
+                   "wrote here and left 0 at 0x600e (the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, "
+                   "e1, ee at 0x6009..0x600c).")
         else:
             why = ("These aren't a record of the kernel's: something else wrote here (the loader's own crumbs, if it "
                    "has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c).")

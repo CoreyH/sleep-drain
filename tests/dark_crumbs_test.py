@@ -90,8 +90,9 @@ static u16 crc16(u16 crc, const void *p, size_t len)
 	return crc;
 }
 static u8 pmu[6];
-static int writes, busy, cut = -1;
-/* As the sleep driver's writer: all of a record or, the lock busy, none; a panic's byte goes anyway. @cut: a reset after that many bytes. */
+static int writes, busy, cut = -1, deaf = -1;
+/* As the sleep driver's writer: all of a record or, the lock busy, none; a panic's byte goes anyway. @cut: a reset after
+ * that many writes. @deaf: the PMU doesn't take that write of a record (0: the zeroing) nor answer, and none is sent after it. */
 static bool pmu_write(const u8 *rec, unsigned int n, bool atomic)
 {
 	int done = 0;
@@ -102,6 +103,8 @@ static bool pmu_write(const u8 *rec, unsigned int n, bool atomic)
 	if (n == 6) {
 		if (cut >= 0 && done >= cut)
 			return true;
+		if (deaf == done)
+			return false;
 		pmu[5] = 0;
 		writes++;
 		done++;
@@ -109,6 +112,8 @@ static bool pmu_write(const u8 *rec, unsigned int n, bool atomic)
 	for (unsigned int i = 0; i < n && i < 6; i++) {
 		if (cut >= 0 && done >= cut)
 			return true;
+		if (n == 6 && deaf == done)
+			return false;
 		pmu[i] = rec[i];
 		writes++;
 		done++;
@@ -120,6 +125,7 @@ int main(int argc, char **argv)
 {
 	/* each argument: "d PHASE NAME" a device's crumb, "s PHASE A B" a step, "f N" N filler crumbs, "q" the trace off,
 	 * "b" the SPMI lock busy from here, "u" free again, "c N" a reset N bytes into every record from here, "p" a panic,
+	 * "n N" the PMU doesn't take write N of every record from here (-1: it does again),
 	 * "y" the dry run's trace begins as enter_state() begins it, "e" a trace ends, "o" print panic_on_oops */
 	pm_dark_crumb_fn = pmu_write;
 	for (int i = 1; i < argc; i++) {
@@ -140,6 +146,9 @@ int main(int argc, char **argv)
 			busy = kind == 'b';
 		} else if (kind == 'c') {
 			cut = strtol(argv[i + 1], NULL, 0);
+			i += 1;
+		} else if (kind == 'n') {
+			deaf = strtol(argv[i + 1], NULL, 0);
 			i += 1;
 		} else if (kind == 'p') {
 			dark_panic(NULL, 0, NULL);
@@ -277,6 +286,19 @@ def main():
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("suspend phase" in out and "device: 290400000.smc" in out and "crumb 2 of" in out,
               "a reset before a record's first write leaves the one before it whole", out)
+        # Pullfrog on #159: a byte the PMU didn't take mustn't be followed by the rest and a check byte that passes.
+        six, _ = written("d", "0x22", "soc", "d", "0x22", "290400000.smc", "n", "0", "d", "0x23", "rfkill")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check("suspend phase" in out and "device: 290400000.smc" in out and "crumb 2 of" in out,
+              "the zeroing not taken by the PMU: nothing more is sent, the record before stands", out)
+        for deaf in range(1, 7):
+            six, n = written("d", "0x22", "soc", "d", "0x22", "290400000.smc", "n", str(deaf), "d", "0x23", "rfkill")
+            rc, out, _ = tool("decode", "--names", names, *row(six))
+            check(n == 14 + deaf and out.startswith("not a whole record") and "device:" not in out,
+                  f"write {deaf} of a record not taken by the PMU: nothing is sent after it, and no device is named", (n, out))
+        six, _ = written("d", "0x22", "soc", "n", "3", "d", "0x23", "rfkill", "n", "-1", "d", "0x23", "0-0f")
+        rc, out, _ = tool("decode", "--names", names, *row(six))
+        check("late phase" in out and "device: 0-0f" in out and "crumb 3 of" in out, "the record after one the PMU dropped is whole again", out)
         six, _ = written("d", "0x22", "290400000.smc", "p")
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check(six[0] == 0xA2 and "PANICKED" in out and "suspend phase" in out and "device: 290400000.smc" in out,
@@ -326,8 +348,9 @@ def main():
         rc, out, _ = tool("decode", "--names", names, *row(six))
         check("none of the 5 names" in out, "a crc no listed name has is said, not guessed", out)
         rc, out, _ = tool("decode", *row([0xB1, 0xC1, 0xDF, 0xE1, 0, 0]))
-        check(rc == 0 and out.startswith("not a whole record") and "panicked while a record" in out and "cut a record short" in out,
-              "the loader's own crumb values aren't read as the kernel's, and bit 7 in a record that doesn't check is said", out)
+        check(rc == 0 and out.startswith("not a whole record") and "panicked while a record" in out
+              and "Incomplete or not the kernel's" in out and "something else wrote here and left 0" in out,
+              "the loader's own crumb values aren't read as the kernel's nor as a reset for certain, and bit 7 in a record that doesn't check is said", out)
         rc, out, _ = tool("decode", *row([0x22, 0x01, 0x00, 0x34, 0x12, 0xEE]))
         check(rc == 0 and out.startswith("not a whole record") and "aren't a record of the kernel's" in out,
               "a record of the first layout (ee at 0x600e) isn't read as this one's", out)
@@ -352,9 +375,9 @@ def main():
         # --- the patch and the reader agree on where the bytes are -----------------------------------
         text = open(PATCH).read()
         check("#define PMU_DARK_BASE\t\t0x6009" in text and "#define PMU_DARK_BYTES\t\t6" in text
-              and "ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);" in text and "ok &= apple_sleep_dark_put(s, i, rec[i]);" in text
-              and text.index("ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);") < text.index("ok &= apple_sleep_dark_put(s, i, rec[i]);"),
-              "the patch zeroes the check byte, then writes a record's bytes in order from 0x6009, the row's bytes 9..14 as the reader takes them")
+              and "ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);" in text and "for (i = 0; ok && i < n; i++)\n+\t\tok = apple_sleep_dark_put(s, i, rec[i]);" in text
+              and text.index("ok = apple_sleep_dark_put(s, PMU_DARK_BYTES - 1, 0);") < text.index("ok = apple_sleep_dark_put(s, i, rec[i]);"),
+              "the patch zeroes the check byte, then writes a record's bytes in order from 0x6009 and stops at the first that fails, the row's bytes 9..14 as the reader takes them")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
