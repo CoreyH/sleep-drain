@@ -61,7 +61,7 @@ def kernel_pmu_writer():
     """drivers/soc/apple/sleep.c's part of the s2rhd patch: where a record's bytes go, the writer, the wake's reason."""
     added = added_lines(HEAD_PATCH, "drivers/soc/apple/sleep.c")
     w = re.search(r"^static const u8 sleep_dark_at\[.*?^static bool apple_sleep_dark_crumb\(.*?^\}\n", added, re.S | re.M)
-    r = re.search(r"^void apple_sleep_dark_reason\(u64 record\)\n\{\n.*?^\}\n", added, re.S | re.M)
+    r = re.search(r"^void apple_sleep_dark_reason\(u64 record, bool read\)\n\{\n.*?^\}\n", added, re.S | re.M)
     if not w or not r:
         sys.exit("can't find the PMU writer in the s2rhd patch")
     return w.group(0) + r.group(0)
@@ -226,8 +226,10 @@ int main(int argc, char **argv)
 			printf("oops=one%%d ", pm_dark_one_at_a_time());
 #ifdef HD
 		} else if (kind == 'R') {	/* "R RECORD": a wake whose SMC record reads RECORD */
-			apple_sleep_dark_reason(strtoull(argv[i + 1], NULL, 0));
+			apple_sleep_dark_reason(strtoull(argv[i + 1], NULL, 0), true);
 			i += 1;
+		} else if (kind == 'U') {	/* a wake whose SMC record wasn't read */
+			apple_sleep_dark_reason(0, false);
 #endif
 		}
 	}
@@ -326,7 +328,23 @@ def head_checks(tmp, cc, names):
     check("lost in a restart" in later and "number ends in 0x2c" in later and "device: 290400000.smc\n" in later
           and "phase 0x22: the suspend, suspend phase, of the sleep after the dark wake" in later and "one of" not in later,
           "s2rhd: the same record after a restart still names the phase and the device by its whole crc16", later)
-    check("0x6008 reads 0xa0" in now and "No wake's reason has been written" in now, "s2rhd: the loader's old mark at 0x6008 isn't read as a reason", now)
+    check("0x6008 reads 0xa0, which is two things" in now and "no wake's reason" in now and "bit 32" in now,
+          "s2rhd: 0xa0 at 0x6008 is read as the loader's old mark or as a full wake with bit 32 alone, not as one of them", now)
+    seven, n = written("l", "1", "q", "R", str(1 << 32))
+    check(seven[0] == 0xA0 and n == 1, "s2rhd: a full wake with bit 32 alone does write 0xa0", (seven, n))
+    # Pullfrog on #165: a record's replacement that the PMU stops answering for leaves the phase 0 over a mix of two
+    # records; a panic's one byte mustn't put a phase back over it.
+    for deaf in range(2, 7):
+        seven, n = written("f", "299", "d", "0x13", "soc", "n", str(deaf), "d", "0x22", "290400000.smc", "n", "-1", "p")
+        now, later = both(seven)
+        check(seven[1] == 0 and n == 300 * 8 + deaf and "not a whole record" in now and "not a whole record" in later and "device:" not in now + later,
+              f"s2rhd: write {deaf} of a record not taken, then a panic: the phase stays 0, and the mix isn't read as a record", (seven, n, later))
+    seven, n = written("f", "299", "d", "0x13", "soc", "n", "7", "d", "0x22", "290400000.smc", "n", "-1", "p")
+    check(seven[1] == 0x22 and "PANICKED" not in both(seven)[1] and "device: 290400000.smc\n" in both(seven)[1]
+          and "suspend phase" in both(seven)[1],
+          "s2rhd: the check byte alone not taken, then a panic: the record keeps its own phase, not the one before it with the panic's bit", seven)
+    seven, n = written("f", "299", "d", "0x13", "soc", "n", "3", "d", "0x22", "290400000.smc", "n", "-1", "d", "0x22", "rfkill", "p")
+    check(seven[1] == 0xA2 and "device: rfkill\n" in both(seven)[1], "s2rhd: a whole record after a torn one takes a panic's bit again", seven)
     for cut in range(0, 9):
         seven, _ = written("f", "299", "d", "0x13", "soc", "c", str(cut), "d", "0x22", "290400000.smc")
         now, later = both(seven)
@@ -382,20 +400,35 @@ def head_checks(tmp, cc, names):
           "s2rhd: a panic's message is found by its crc16 and length after a restart, without its first character", now + later)
     # the wake's reason
     for record, level, dark, want, words in (
-            (0, 1, "q", 0x80 | 63, "a full one; no bit of the SMC's wake record was set"),
-            (1 << 42, 1, "", 0x80 | 0x40 | 42, "DARK; the SMC's wake record had bit 42 alone: USB-C_plug"),
-            (1 << 8, 2, "q", 0x80 | 8, "a full one; the SMC's wake record had bit 8 alone: lid"),
+            (0, 1, "q", 0x80 | 63, "found a full one by the SMC's driver; no bit of the SMC's wake record was set"),
+            (1 << 42, 1, "", 0x80 | 0x40 | 42, "found DARK by the SMC's driver; the SMC's wake record had bit 42 alone: USB-C_plug"),
+            (1 << 8, 2, "q", 0x80 | 8, "found a full one by the SMC's driver; the SMC's wake record had bit 8 alone: lid"),
             (1 << 48, 1, "q", 0x80 | 48, "bit 48 alone: rtc"),
             (1 << 33, 1, "", 0x80 | 0x40 | 33, "bit 33 alone, which has no name here"),
             ((1 << 42) | (1 << 8), 1, "", 0x80 | 0x40 | 62, "more than one bit"),
-            (1 << 62, 1, "q", 0x80 | 62, "more than one bit"),
-            (1 << 63, 1, "q", 0x80 | 62, "more than one bit")):
+            (1 << 60, 1, "q", 0x80 | 60, "bit 60 alone, which has no name here"),
+            (1 << 61, 1, "q", 0x80 | 62, "or one above bit 60"),
+            (1 << 63, 1, "q", 0x80 | 62, "or one above bit 60")):
         seven, n = written("l", str(level), *([dark] if dark else []), "R", str(record))
         out = tool("decode", *hrow(seven, True))[1]
         check(seven[0] == want and n == 1 and words in out and "no crumbs" in out,
               f"s2rhd: a wake record of {record:#x}, {'dark' if not dark else 'not dark'}: {want:#04x} at 0x6008, one write, and read as such", (seven, n, out))
     seven, n = written("l", "0", "R", str(1 << 42))
     check(seven[0] == 0xA0 and n == 0, "s2rhd: at level 0 no reason is written", (seven, n))
+    seven, n = written("l", "1", "U")
+    out = tool("decode", *hrow(seven, True))[1]
+    check(seven[0] == 0x80 | 0x40 | 61 and n == 1 and "wake record wasn't read" in out,
+          "s2rhd: a wake whose SMC record wasn't read replaces the byte and says so, not an earlier wake's reason", (seven, out))
+    # The adversarial review of #165: the head drops a wake's dark flag again when another wakeup is pending.
+    seven, n = written("l", "1", "R", str(1 << 42), "q", "d", "0x13", "soc", "s", "0x2f", "0", "0", "e", "d", "0x13", "rfkill")
+    now, later = both(seven)
+    check(seven[0] == 0xEA and n == 1 + 2 * 8 and "found DARK" in later and "USB-C_plug" in later
+          and "phase 0x2f: a traced sleep was over, result 0; its wake was a full one" in later,
+          "s2rhd: a wake found dark and then not: traced to its end, the 0x2f record says a full one, and nothing after it", (seven, n, later))
+    seven, n = written("l", "1", "q", "R", str(1 << 42), "d", "0x13", "soc")
+    check(seven[0] == 0x80 | 42 and n == 1, "s2rhd: a wake that wasn't found dark starts no trace", (seven, n))
+    seven, n = written("l", "0", "R", str(1 << 42), "q", "d", "0x13", "soc")
+    check(n == 0, "s2rhd: at level 0 a dark wake's reason holds no trace either", (seven, n))
     seven, n = written("l", "1", "b", "R", str(1 << 42))
     check(seven[0] == 0xA0 and n == 0, "s2rhd: with the controller busy no reason is written", (seven, n))
     seven, n = written("f", "299", "d", "0x22", "290400000.smc", "R", str(1 << 42))

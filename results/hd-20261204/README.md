@@ -5,14 +5,16 @@ is for.
 
 - `kernel-head-dark-wake.patch`: everything changed against aurora-silicon/linux#3534's head of 2026-12-03,
   dea5e8b9 (the PR with `main` merged twice). `results/dw-20261203/kernel-dark-wake.patch` carried over
-  (three conflicts, none in substance), and:
+  (three conflicts, none in substance; one change in the base that is: that head can drop a wake's dark flag
+  again, `pm_consume_dark_wake()`, so the reason's writer holds the trace to such a wake's end), and:
   - `drivers/mfd/macsmc.c`: T6000's wake reason bits, as Oliver Gregory's c02b26ef2581 has them. That head
     takes a board's numbering from its device tree, the t600x trees have none, and it falls back to T8140's:
     "lid" at bit 10 (the codec's on T6000), "wifibt" at 23.
   - `drivers/soc/apple/sleep.c`: the record's six bytes in another order at 0x6009..0x600e, so that the two a
     restart takes (0x600d, 0x600e) are the count's high byte and the check byte; the first byte is zeroed
-    with the check byte and written after the bytes it stands for. And `apple_sleep_dark_reason()`: one byte
-    at 0x6008 for the reason of each wake the SMC's driver reads, from trace level 1.
+    with the check byte and written after the bytes it stands for, and a panic's one byte isn't written over a
+    record whose replacement didn't end. And `apple_sleep_dark_reason()`: one byte at 0x6008 for the reason
+    of each wake the SMC's driver gets to, from trace level 1.
   - `drivers/soc/apple/pm_shim.c`, `kernel/power/suspend.c`: the detail records' values in the order that
     puts the one a reader can do without where a restart takes it.
 - `build.sh`: how it was built (it refuses a tree that isn't dea5e8b9 with exactly that patch). The config

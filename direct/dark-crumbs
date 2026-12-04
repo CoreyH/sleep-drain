@@ -33,7 +33,9 @@ leaves:
       count's high byte and the check byte. The writer zeroes +5 and +0 first and writes +0 after
       +1..+4: a first byte that isn't 0 says the bytes it stands for are whole. And 0x6008 holds
       the reason of the last wake the SMC's driver read: bit 7 set, bit 6 the wake was found dark,
-      bits 0-5 the one bit set in the SMC's wake record (62: more than one, 63: none).
+      bits 0-5 the one bit set in the SMC's wake record (61: the record wasn't read, 62: more than
+      one, 63: none). A wake found dark is traced to its end even if the kernel then drops the
+      flag (another wakeup pending): its 0x2f record says how it ended.
 
 How much the kernel traces is its pm_dark_level (`sleep-test trace LEVEL`; 0, the default, nothing):
 at 1 and 2 no crumb is written in the late, noirq and early phases, and only from 2 are the devices
@@ -165,21 +167,29 @@ def logical(row: list[int], old: bool) -> list[int]:
 def decode_reason(byte: int) -> list[str]:
     """0x6008, the s2rhd kernel's: the reason of the last wake its SMC driver read, at trace level 1 or more."""
     if byte == 0xA0:
-        return ["0x6008 reads 0xa0: the mark an earlier loader left there. No wake's reason has been written since "
-                "(the kernel writes one at each wake from trace level 1; as a reason 0xa0 would be bit 32 alone, "
-                "which has no name)."]
+        return ["0x6008 reads 0xa0, which is two things: the mark an earlier loader left there, with no wake's reason "
+                "written since (the kernel writes one at each wake from trace level 1), or a full wake with bit 32 "
+                "alone in the SMC's wake record, a bit with no name here. The row saved before the run tells them "
+                "apart: after a dry run it reads 0xbf, and 0xa0 then is a wake's."]
     if not byte & 0x80:
         return [f"0x6008 reads {byte:#04x}: not a wake's reason (bit 7 clear)"]
     code = byte & 0x3F
     if code == 63:
         what = "no bit of the SMC's wake record was set (the PMU's alarm wakes like that)"
     elif code == 62:
-        what = "more than one bit of the SMC's wake record was set"
+        what = "more than one bit of the SMC's wake record was set (or one above bit 60, which no table names)"
+    elif code == 61:
+        what = "the SMC's wake record wasn't read at that wake"
     else:
         what = f"the SMC's wake record had bit {code} alone" + (f": {REASONS[code]}" if code in REASONS else ", which has no name here")
-    return [f"0x6008 reads {byte:#04x}: the last wake whose reason the kernel kept was {'DARK' if byte & 0x40 else 'a full one'}; {what}.",
-            "It is replaced at each wake: it is the reason of the wake the crumbs below follow only if no later wake "
-            "was reached. A wake found dark only after the SMC's driver read it would still read full here."]
+    return [f"0x6008 reads {byte:#04x}: the last wake whose reason the kernel kept was {'found DARK' if byte & 0x40 else 'found a full one'} "
+            f"by the SMC's driver; {what}.",
+            "That is the SMC's noirq resume speaking. The kernel drops a wake's dark flag again when another wakeup is "
+            "pending: the crumbs then go on through that resume to a 0x2f record that says the wake ended a full one. "
+            "And a wake found dark only after the SMC's driver read it would still read full here.",
+            "The byte is replaced at each wake whose SMC resume gets that far with the PMU's bus free (trace level 1 or "
+            "more): otherwise it is still an earlier wake's. It is the reason of the wake the crumbs below follow only "
+            "if no later wake was reached."]
 
 
 def lost_text(v: int | None, fmt: str = "{:#04x}") -> str:
@@ -217,7 +227,9 @@ def decode_detail(rec: list[int | None], old: bool) -> list[str]:
                    + (f"starts with {chr(first)!r}" if first is not None else "its first character was lost in the restart"))
         hits = panic_messages(crc, length, first)
         out.append("of the messages known here, that fits: " + "; ".join(repr(h) for h in hits) if hits else
-                   "none of the messages known here fits (PANICS in this file): look for one of that length in the kernel's source")
+                   "none of the messages known here fits (PANICS in this file): look for one of that length in the kernel's source. "
+                   "The PM core's watchdog, which s2rhd has, panics with \"<driver> <device>: unrecoverable failure\" for a "
+                   "callback that hung for 60 s")
     else:
         out.append(f"detail {phase:#04x}: not one the kernel writes; the four values: "
                    + " ".join(lost_text(x, "{:02x}") for x in p))
@@ -240,7 +252,9 @@ def decode(row: list[int], names: list[str] | None, old: bool = False) -> list[s
                                   "as it was written (a reset, or a PMU that didn't answer: then the bytes are a mix of "
                                   f"that callback's and the one before it), nor from another writer's bytes ({loader})." if old else
                                   " Read as a record that lost them: this layout writes the first byte after the three it "
-                                  "stands for, so with a first byte that isn't 0 those are whole."))
+                                  "stands for, so with a first byte that isn't 0 those are whole. Without the check byte, "
+                                  f"bytes another writer left read as a record too ({loader}; a record of s2rdw's, "
+                                  "which wants --old): the row saved before the run is what tells."))
             rec[other] = rec[5] = None
         elif rec[5] == 0 and not old and rec[0]:
             out.append("the check byte reads 0 and 0x600d doesn't: read in the boot that wrote it (a restart would have "

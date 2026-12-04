@@ -67,7 +67,7 @@ index fac092cb5588..422d2f0c49bc 100644
  unlock:
  	device_unlock(dev);
 diff --git i/drivers/mfd/macsmc.c w/drivers/mfd/macsmc.c
-index b5558827ef53..7688ebf3dc28 100644
+index b5558827ef53..f57a0e7e7a56 100644
 --- i/drivers/mfd/macsmc.c
 +++ w/drivers/mfd/macsmc.c
 @@ -637,6 +637,18 @@ static const struct apple_smc_wake_reason apple_smc_t8132_wake_reasons[] = {
@@ -98,7 +98,7 @@ index b5558827ef53..7688ebf3dc28 100644
  	if (!smc->wake_reasons)
  		smc->wake_reasons = of_device_is_compatible(dev->of_node, "apple,t8132-smc") ?
  				    apple_smc_t8132_wake_reasons : apple_smc_t8140_wake_reasons;
-@@ -1457,6 +1471,21 @@ static void apple_smc_sleep_wake(struct apple_smc *smc, bool woken)
+@@ -1457,6 +1471,20 @@ static void apple_smc_sleep_wake(struct apple_smc *smc, bool woken)
  	}
  	if (apple_smc_port_reasons_only(smc, smc->wake_record))
  		apple_sleep_debug_link_cut_wake(apple_smc_wake_irq(smc));
@@ -115,12 +115,11 @@ index b5558827ef53..7688ebf3dc28 100644
 +			 smc->dark_wakes);
 +	}
 +	/* local debug: what woke it, where a restart can read it */
-+	if (mbsw)
-+		apple_sleep_dark_reason(smc->wake_record);
++	apple_sleep_dark_reason(smc->wake_record, mbsw);
  	/* A dark wake sleeps again, and its commit writes the key anyway. */
  	if (!pm_dark_wake())
  		apple_smc_wake_full(smc);
-@@ -2013,6 +2042,12 @@ static int apple_smc_sleep_prepare(struct apple_smc *smc)
+@@ -2013,6 +2041,12 @@ static int apple_smc_sleep_prepare(struct apple_smc *smc)
  	if (smc->saved_enabled) {
  		int ret = apple_smc_prepare_guard(smc);
  
@@ -189,7 +188,7 @@ index 7b560cefa0e2..acaacb981cc5 100644
  	.enclave_first = true,
  	.commit_stops_cpus = true,
 diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
-index cc48254c7059..39680687a9ca 100644
+index cc48254c7059..60854faa484e 100644
 --- i/drivers/soc/apple/sleep.c
 +++ w/drivers/soc/apple/sleep.c
 @@ -5748,7 +5748,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
@@ -201,7 +200,7 @@ index cc48254c7059..39680687a9ca 100644
  	       READ_ONCE(sleep_pmu_notes);
  }
  
-@@ -5773,6 +5773,171 @@ void apple_sleep_note_sub(u8 step)
+@@ -5773,6 +5773,197 @@ void apple_sleep_note_sub(u8 step)
  }
  EXPORT_SYMBOL_GPL(apple_sleep_note_sub);
  
@@ -287,6 +286,14 @@ index cc48254c7059..39680687a9ca 100644
 +static const u8 sleep_dark_at[PMU_DARK_BYTES] = { 0, 1, 4, 2, 3, 5 };
 +/* The order a whole record's bytes are sent in: the phase after the bytes it stands for. */
 +static const u8 sleep_dark_order[PMU_DARK_BYTES] = { 1, 2, 3, 4, 0, 5 };
++/*
++ * A record's replacement began and didn't end (the PMU didn't answer for a byte): what is at
++ * 0x6009 isn't the phase the PM core last knew to be written. Either it reads 0 over a mix of
++ * two records, or it is the new record's with its check byte missing. A panic's one byte (that
++ * last known phase, with bit 7) would make the one read as a whole record and the other as a
++ * callback of another phase: it isn't written until a whole record is in again.
++ */
++static bool sleep_dark_torn;
 +
 +static bool apple_sleep_dark_crumb(const u8 *rec, unsigned int n, bool atomic)
 +{
@@ -305,11 +312,18 @@ index cc48254c7059..39680687a9ca 100644
 +	 * didn't answer for: nothing more of the record is sent after it.
 +	 */
 +	if (n == PMU_DARK_BYTES) {
-+		ok = apple_sleep_dark_put(s, sleep_dark_at[PMU_DARK_BYTES - 1], 0) &&
-+		     apple_sleep_dark_put(s, sleep_dark_at[0], 0);
++		ok = apple_sleep_dark_put(s, sleep_dark_at[PMU_DARK_BYTES - 1], 0);
++		if (ok) {
++			WRITE_ONCE(sleep_dark_torn, true);
++			ok = apple_sleep_dark_put(s, sleep_dark_at[0], 0);
++		}
 +		for (i = 0; ok && i < n; i++)
 +			ok = apple_sleep_dark_put(s, sleep_dark_at[sleep_dark_order[i]],
 +						  rec[sleep_dark_order[i]]);
++		if (ok)
++			WRITE_ONCE(sleep_dark_torn, false);
++	} else if (READ_ONCE(sleep_dark_torn)) {
++		ok = false;
 +	} else {
 +		for (i = 0; ok && i < n; i++)
 +			ok = apple_sleep_dark_put(s, sleep_dark_at[i], rec[i]);
@@ -322,17 +336,28 @@ index cc48254c7059..39680687a9ca 100644
 + * The reason of the wake the SMC's driver just read, in the byte before the crumbs (0x6008), so
 + * that a run that ends dark says what woke it: a crumb says a wake was dark, not that the port's
 + * event was the one the test made. Bit 7 set (never 0), bit 6 the wake was found dark, bits 0-5
-+ * the one bit of the SMC's wake record that was set (MBSW's numbering), 62 for more than one, 63
-+ * for none (the PMU's alarm, for one). Only while a level asks for crumbs.
++ * the one bit of the SMC's wake record that was set (MBSW's numbering, 0 to 60), 61 if the record
++ * wasn't read (!@read), 62 for more than one bit or one above 60, 63 for none (the PMU's alarm,
++ * for one). Only while a level asks for crumbs.
++ *
++ * And the trace is held to this wake's end. The PM core drops a wake's dark flag again when
++ * another wakeup is pending (pm_consume_dark_wake(), after the noirq resume and before the
++ * re-entry): without this the crumbs would stop there without a word, and the byte here would go
++ * on saying dark. With it the resume is traced to its 0x2f record, which says the wake ended a
++ * full one.
 + */
-+void apple_sleep_dark_reason(u64 record)
++void apple_sleep_dark_reason(u64 record, bool read)
 +{
 +	struct apple_sleep *s = apple_sleep;
-+	u8 code = !record ? 63 : !is_power_of_2(record) || __ffs64(record) > 61 ? 62 : __ffs64(record);
++	u8 code = !read ? 61 : !record ? 63 :
++		  !is_power_of_2(record) || __ffs64(record) > 60 ? 62 : __ffs64(record);
 +	u32 vec;
 +
-+	if (READ_ONCE(pm_dark_level) < 1 || !READ_ONCE(pm_dark_crumb_fn) ||
-+	    !apple_sleep_dark_begin(s, false, &vec))
++	if (READ_ONCE(pm_dark_level) < 1 || !READ_ONCE(pm_dark_crumb_fn))
++		return;
++	if (pm_dark_wake())
++		WRITE_ONCE(pm_dark_trace, true);
++	if (!apple_sleep_dark_begin(s, false, &vec))
 +		return;
 +	apple_sleep_dark_put(s, -1, 0x80 | (pm_dark_wake() ? 0x40 : 0) | code);
 +	apple_sleep_dark_end(s, false, vec);
@@ -373,7 +398,7 @@ index cc48254c7059..39680687a9ca 100644
  /*
   * The DRAM-kept wake writes each of these words and gives its switch 171 us to report closed.
   * A domain that went off with BUSY latched holds that poll until WD2 resets the SoC. The PMGR
-@@ -9124,6 +9289,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -9124,6 +9315,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
  
  	/* Last: the exported helpers take it as a probed driver, and a failure frees s. */
  	apple_sleep = s;
@@ -382,7 +407,7 @@ index cc48254c7059..39680687a9ca 100644
  	 * Deep becomes the default sleep state, unless mem_sleep_default= chose another or the
  	 * device tree leaves out a part it needs.
 diff --git i/include/linux/soc/apple/sleep.h w/include/linux/soc/apple/sleep.h
-index 6e8c76922fde..aa0feb5fb5a6 100644
+index 6e8c76922fde..75ff23fc3deb 100644
 --- i/include/linux/soc/apple/sleep.h
 +++ w/include/linux/soc/apple/sleep.h
 @@ -307,6 +307,8 @@ int apple_sleep_radio_woke(void);
@@ -390,7 +415,7 @@ index 6e8c76922fde..aa0feb5fb5a6 100644
   */
  void apple_sleep_debug_link_cut_wake(unsigned int irq);
 +/* local debug (sleep-drain): the wake's reason kept in the PMU's scratch, sleep.c */
-+void apple_sleep_dark_reason(u64 record);
++void apple_sleep_dark_reason(u64 record, bool read);
  
  /* The radio's host has its port back after a real sleep, so the next commit may stop it. */
  void apple_sleep_radio_port_up(void);
@@ -398,7 +423,7 @@ index 6e8c76922fde..aa0feb5fb5a6 100644
  {
  }
  
-+static inline void apple_sleep_dark_reason(u64 record)
++static inline void apple_sleep_dark_reason(u64 record, bool read)
 +{
 +}
 +

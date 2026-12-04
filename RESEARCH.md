@@ -5506,7 +5506,28 @@ byte); the reason of each wake at 0x6008 (the byte the 11-16 OK covers that noth
 dark, the one bit of the SMC's wake record), written from level 1 in the SMC's noirq resume, the trace's only
 PMU write in that phase below level 3; and the PM core's watchdog at 60 s, so that a callback that hangs is a
 panic with its crumb. Its device trees differ from the bundle's (main's CPU tables and PMP nodes) and it
-runs on the bundle's. `direct/dark-crumbs decode` reads the new layout, `--old` the first; the test
+runs on the bundle's.
+
+**What the reviews of that patch found** (#165: Pullfrog, and one adversarial pass by a subagent), all taken
+before the build that is recorded:
+- *The head can take a dark wake back.* Not a conflict, a change in the base: `pm_consume_dark_wake()`,
+  after the noirq resume, drops the dark flag when anything but the classified wake interrupt is pending (a
+  second wake interrupt, any other wakeup event), and the resume goes on to user space. The trace hung on
+  the flag, so it would have stopped there without a record, with 0x6008 still saying dark. Now the reason's
+  writer holds the trace on for a wake it found dark: the resume is traced to its 0x2f record, which says
+  the wake ended a full one. For the charger run it is a third way out besides asleep and hung: awake under
+  the closed lid (logind ignores the lid on external power here).
+- *A panic's one byte over a half-replaced record.* The panic path writes the phase the PM core last knew,
+  with bit 7. Over a record whose replacement the PMU stopped answering for, that made a mix of two records
+  read as one, or stamped the old phase on the new record. The writer now refuses that byte until a whole
+  record is in again; such a panic leaves no mark, and the record reads cut short.
+- *0x6008.* 0xa0 is the old loader's mark and also a full wake with bit 32 alone: the reader says both, and
+  the row saved after the dry run (0xbf) tells them apart. A wake whose SMC record wasn't read writes 61
+  instead of leaving the wake before it standing.
+- Left as they are: a panic while a record is torn falls back to nothing, not to a 0x3e record; without the
+  check byte, another writer's bytes (the loader's own crumbs, an s2rdw record) read as a record after a
+  restart, so the row saved before the run is what tells; the watchdog's panic outside a trace has a message
+  the reader's list can't hold (it names the driver and the device). `direct/dark-crumbs decode` reads the new layout, `--old` the first; the test
 compiles the patch's own PMU writer and reads its records back as after a restart.
 
 ### The second build, untraced: a plain sleep wakes; a lid run ends dark after a wake whose source isn't recorded (2026-12-03, 17:00)

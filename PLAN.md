@@ -74,7 +74,9 @@ that a dark wake leaves frozen. The PR's head of 12-03, dea5e8b9, has that fixed
   cue for a bundle with its own.
 - **Then Corey's run**, as before: on battery, lid closed, charger in about 60 s later, two minutes, lid
   opened. (a) It wakes at the lid: the journal has "wake record ... USB-C_plug", "dark wake N without a
-  sleep policy", the second sleep and "the trace over after N re-entries". (b) Dark: wait until three
+  sleep policy", the second sleep and "the trace over after N re-entries". (a') Awake under the closed lid
+  when it is opened (the screen on at once, no wake at the lid in the journal): the head took the dark wake
+  back for a second wakeup that was pending, and the journal says which. (b) Dark: wait until three
   minutes after the charger went in (the watchdog's panic comes 60 s into a hang), look at caps lock, try
   a short press of the power key, then the long one; the rows name the device with its whole crc16, and
   0x6008 the wake's reason.
