@@ -5464,10 +5464,19 @@ after: a charger put into a Mac that had already woken and hung, or a sleep ende
 is something else. Nothing recorded can tell these apart, and a noted time of the plug or a look at the lights wouldn't
 either. What does, in a traced run: the kernel writes a crumb without the dry run's bit only while a wake
 is dark (the sleep driver found a port's reasons alone with the lid closed) and through the sleep after it.
-So a record at 0x6009 that isn't the dry run's says the wake was a port's with the lid closed, and 0x20 or
-a suspend-side phase in it says the re-entry was reached. A row that still holds the dry run's last record
-(0x2f with bit 6) leaves the run inconclusive: no dark wake got as far as its first traced callback, or
-the wake wasn't dark. Whether a re-entry
+So a whole record at 0x6009 that decodes to a crumb's phase without the dry run's bit (0x13, 0x14, 0x20 to
+0x2f; not a detail record, 0x30 to 0x3f, which a panic writes in any sleep) says a wake was dark: a port's
+reasons alone, the lid closed. 0x20 or a suspend-side phase in it says the re-entry was reached. A row that
+still holds the dry run's last record (0x2f with bit 6) leaves the run inconclusive: no dark wake got as
+far as its first traced callback, or the wake wasn't dark.
+
+**That still doesn't tie the dark wake to the charger.** A port event before the plug would leave the same
+crumb. What a run that ends dark has for it is inference: nothing else attached, the plug made by hand
+about 60 s in, and the base rate (no port wake in the two lid-closed nights on the PR, 17 h and 21 h,
+where one would have ended the sleep, nor in yesterday's 58 s). A run that survives has the journal's own
+line (`wake record: ... USB-C_plug`). So a run that ends dark with a dark-wake crumb is written up as "a
+dark wake, by inference the charger's", not as the charger's, until the kernel keeps the wake's reason
+across the restart: the next build writes the SMC's wake record into the scratch for that. Whether a re-entry
 was tried at all is what the crumbs are for (level 1, then 2).
 
 ### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
