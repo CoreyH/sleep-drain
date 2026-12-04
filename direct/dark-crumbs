@@ -329,8 +329,12 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
             out.append("detail 0x36: a panic while a trace ran that was neither the watchdog's nor an oops nor an SError: "
                        "panic() called from " + detail_function(p[2], p[3], syms))
         if not p[0] and not p[1]:
-            out.append("The device's bytes read 0: no crumb of that trace had been written when it panicked (or the last "
-                       "one was a step's with two zeros).")
+            zero = crc_hits(0, p[1], names) if names is not None else []
+            out.append("The device's bytes read 0: no crumb of that trace had been written when it panicked, or the last "
+                       "one was a step's with two zeros, or a device's whose name's crc16 "
+                       + ("is 0" if p[1] is not None else "ends in 0x00 (its high byte was lost in the restart)")
+                       + (": " + ", ".join(zero) + " in the names file" if zero else
+                          ", of which the names file has none" if names is not None else "; no --names file to look in") + ".")
         else:
             out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
                        + ". (If the last crumb was a step's, these are its two values instead.) From level 2 the devices are "

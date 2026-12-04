@@ -5481,7 +5481,7 @@ panic's own stack in its notifier, so that the next run names the function.
   first.
 - Still through `pm_dark_detail()` from the panic's notifier; nothing else changed. If the PMU doesn't take
   the record, or the stack doesn't say, the crumb with the panic's bit stays as before.
-- 192 checks in `tests/dark_crumbs_test.py`; no second adversarial pass for it (the write path and the place
+- 193 checks in `tests/dark_crumbs_test.py`; no second adversarial pass for it (the write path and the place
   it is written from are the reviewed ones; Pullfrog reads it on the PR). Pullfrog's two points, both taken:
   a panic in a trace whose first crumb wasn't written yet gets its record too, with no device; and the
   times above, where the firmware request had been put after the resume's end.

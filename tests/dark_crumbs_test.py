@@ -675,6 +675,14 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x36 | 0x80 and seven[2] == 0 and seven[5] == 0 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and n == 8
           and "no crumb of that trace had been written" in later and "panic() called from hci_dev_close_sync" in later,
           "s2rhd: a panic in a trace whose first crumb the PMU's bus refused still leaves its record, with no device", (seven, n, later))
+    zname = next(x for x in (f"zero{i}" for i in range(1000000)) if crc(x) == 0)
+    znames = os.path.join(tmp, "zero-names.txt")
+    with open(znames, "w") as f:
+        f.write("\n".join(devs + [zname]) + "\n")
+    out = tool("decode", "--names", znames, "--syms", syms, *hrow(seven, True))[1]
+    check(f"ends in 0x00 (its high byte was lost in the restart): {zname} in the names file" in out and "no crumb of that trace had been written" in out
+          and "of which the names file has none" in later,
+          "s2rhd: zero device bytes are left open, and a name whose crc16 fits them is shown", out)
     seven, n = written("l", "2", "q", "S", "W", str(len(top) + 1), *top, "hci_dev_close_sync", "P", "some message")
     check(seven[1] == 0x3E | 0x80, "s2rhd: outside a trace a panic in a sleep is still the 0x3e record of its message", seven)
     seven, n = stuck(devs[0], ["__switch_to", "sched:__schedule", "sched:schedule", "the_caller_of_a_noreturn"], after=("p",))
