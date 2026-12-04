@@ -5426,6 +5426,66 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The panic is an SError, taken inside a faulting kernel access, in the suspend after the dark wake; a fix to try in the WiFi driver's suspend (2026-12-04, 14:00-14:45)
+
+The build with a record for every panic (package 1f18a9c0) installed 13:55, booted 13:56:35. Rows and
+journal lines: `results/hd-20261204/lid-20261204/level2b-*`.
+
+**The dry run at level 2** (14:09:11): woke after 32 s, 1071 crumbs, the row `bf 6f 2f 00 00 04 9e`. The WiFi
+function's firmware request at 14:09:43.918, "PM: suspend exit" at .923, its firmware up at 14:09:44.56.
+
+**The lid run.** Lid closed 14:11:38.4, the charger in at 14:12 (Corey, by the clock), the Mac restarted by
+itself: `uptime -s` reads 14:13:36. The rows:
+
+    0x6000: 00 30 00 30 00 00 00 00 ea b5 96 0b a9 00 00 00
+    0x8308: a5 7e 03 02 80
+
+- 0x6008 = 0xea: dark, USB-C_plug alone, the third time.
+- **0xb5: the record of a panic out of an SError, written by the panic's notifier.** The six-byte record
+  from the notifier works on this hardware, which the run before left open. The watchdog is out by the
+  record and by the clock (at most 96 s from the charger to the new boot's start, with the wake, the
+  suspend up to that device, the reset and the boot loader in them).
+- **The function the SError interrupted: crc16 0xa90b, `el1_abort`** of the six names with that crc (the
+  others: a BPF helper, an iomap helper, an initcall's record, a tracepoint, the speaker mux's texts).
+  `el1_abort()` is arm64's handler for a synchronous abort in the kernel, and it lets a pending SError in
+  with its second statement (`local_daif_inherit()`). So a kernel access faulted, and the SError the same
+  access raised was taken as soon as the abort's handler unmasked it: the function with the access is
+  three frames further out (past `el1h_64_sync_handler` and `el1h_64_sync`), and this record didn't go
+  that far.
+- **The last crumb's device: crc16 ending in 0x96.** Ten names of that boot fit, `0000:01:00.0` among them,
+  which the run before named with its whole crc (0x4996) in the same place.
+
+**So, shown:** the suspend after the charger's dark wake dies of a bad access to a device (a synchronous
+external abort and an SError together), in the suspend phase, at the WiFi function's turn in two level 2
+runs. **Not shown:** which function made the access, and that it is the WiFi driver's.
+
+**The lead, read in the head's `brcmfmac/pcie.c`:**
+- After a deep sleep `brcmf_pcie_pm_leave_D3()` finds the chip without its firmware and, on a board whose
+  radio sleep the PCIe driver doesn't manage (every board but the J713, by the hooks' own comment), calls
+  `brcmf_pcie_remove()` and `brcmf_pcie_probe()` from the resume. The probe asks for the firmware and
+  returns; `brcmf_pcie_setup()` then runs on a worker: the download, the rings, `brcmf_attach()`. In both
+  dry runs that is done 0.64 s after the resume is.
+- `brcmf_pcie_pm_enter_D3()` checks `setup_complete` only inside `if (apple_radio_sleep_owned(dev))`. Here
+  it goes on: `brcmf_pcie_send_mb_data()` reads and writes the chip's memory at `shared.htod_mb_data_addr`,
+  which a probe that hasn't got that far leaves 0; it waits on `mbdata_resp_wait`, which `brcmf_pcie_setup()`
+  initialises later; and when it returns the PCI core puts the function to sleep under a firmware download
+  that may still be running.
+- A dark wake is the one path that suspends again within that 0.64 s: user space stays frozen and the
+  re-entry starts at once.
+
+**The fix to try** (in the kernel patch, marked local; package c6a9850b): `brcmf_pcie_pm_enter_D3()` waits
+for a probe that is under way, up to 5 s, on a completion `brcmf_pcie_setup()` signals whichever way it
+ends; if the probe isn't done by then the sleep is refused (-EBUSY) rather than tried on a chip in that
+state; and a function left without driver data by a probe that failed in the resume is passed over. It
+logs "suspend during a probe: ..." with the time it waited, which reaches the journal if the Mac wakes.
+What isn't known: whether the firmware request can finish while user space is frozen (its files come from
+the loader's cache during a sleep; a name the cache doesn't have goes to the filesystem), and what the
+head's dark-wake loop does with a refused sleep.
+
+**And the record, one step further** (same package): **0x34**, as 0x35 where the SError arrived inside a
+synchronous abort's handling: the function past that abort's own entry, the one whose access faulted. If
+the fix doesn't help, or helps and something else faults, the next record names it.
+
 ### Level 2 on the third build: the panic comes with the WiFi function's suspend running, and it is neither the watchdog nor an oops; a record for every panic in a trace (2026-12-04, 13:25-14:00)
 
 The third build (package 98a44ca4) installed 13:23, booted 13:24:47. Rows and journal lines:

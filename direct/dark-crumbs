@@ -66,6 +66,9 @@ which it leaves the low byte:
       device, and the function the SError interrupted
   0x36  (the same build) any other panic while a trace runs: the last crumb's device, and the
       function that called panic()
+  0x34  (the build of 12-04, 14:40) as 0x35, where the SError arrived inside the handling of a
+      synchronous abort, as it did at 14:12 (0x35 then named el1_abort): the function whose
+      access faulted
 The function's bytes read 0 where the kernel has no symbol for the address. Both are noted where
 they happen and written by the panic's notifier, when the other CPUs are stopped, over whatever
 crumb is there by then. A crumb with bit 7 is what stays when the PMU doesn't take such a record
@@ -318,8 +321,12 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                        "a lock's own, past the work and sleep helpers: a callback of the device, or something it called.")
         out.append("The watchdog covers a device's suspend and resume callbacks and the wait for its lock, not the late, "
                    "noirq and early phases.")
-    elif not old and phase in (0x35, 0x36):
-        if phase == 0x35:
+    elif not old and phase in (0x34, 0x35, 0x36):
+        if phase == 0x34:
+            out.append("detail 0x34: a panic out of an SError while a trace ran, and the SError arrived inside the handling "
+                       "of a synchronous abort: a kernel access that faulted (on this SoC one bad access to a device "
+                       "brings both). The access is in " + detail_function(p[2], p[3], syms))
+        elif phase == 0x35:
             out.append("detail 0x35: a panic out of an SError while a trace ran (\"Asynchronous SError Interrupt\": an access "
                        "to a device that has no power or doesn't answer is the usual one). It interrupted "
                        + detail_function(p[2], p[3], syms))
