@@ -489,7 +489,7 @@ index 2fcb35287822..766631f11666 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index 93de42d73120..bba5f9fae588 100644
+index 93de42d73120..c5c24e92972a 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,17 @@
@@ -522,7 +522,7 @@ index 93de42d73120..bba5f9fae588 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -596,6 +609,336 @@ static void suspend_finish(void)
+@@ -596,6 +609,347 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -581,7 +581,7 @@ index 93de42d73120..bba5f9fae588 100644
 + *         out
 + *   0x32  the enclave didn't power-gate after its answer: the error, 0, bit 1 DEV_DISABLE,
 + *         the power word's low byte
-+ *   0x37  an oops while a trace runs (a panic then): crc16() of the last crumb's device, low
++ *   0x37  an oops that a running trace makes a panic: crc16() of the last crumb's device, low
 + *         byte first, then crc16() of the name of the function it happened in (the symbol of
 + *         its pc, as /proc/kallsyms has it, without the module; of its caller, if the pc isn't
 + *         in the kernel's text; 0 if there is no symbol), low byte first
@@ -596,9 +596,10 @@ index 93de42d73120..bba5f9fae588 100644
 + *   0x3e  any other panic while a sleep is under way and nothing is traced: the low byte of
 + *         crc16() of its message, its first character, the crc's high byte, its length (255 at
 + *         most)
-+ * Any other panic while a trace runs leaves the last crumb, with bit 7. After a 0x37 that
-+ * comes with a panic, or a 0x38..0x3d, no crumb is written any more: the devices that are
-+ * still being handled on other CPUs would replace it.
++ * Both are only noted where they happen, where another CPU may be using the SPMI controller,
++ * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once. Any
++ * other panic while a trace runs leaves the last crumb, with bit 7; so does one of these two
++ * whose record the PMU didn't take.
 + */
 +bool pm_dark_trace;
 +int pm_dark_level;
@@ -610,7 +611,8 @@ index 93de42d73120..bba5f9fae588 100644
 +static unsigned int dark_seq, dark_reentries, dark_skipped;
 +static u8 dark_phase;	/* of the last record that was written */
 +static u8 dark_last[2];	/* the last crumb's two values: a device's crc16, for most */
-+static bool dark_dying;	/* a record of what the coming panic is stays the last one */
++static u8 dark_cause[5];	/* what the coming panic is: a detail record for its notifier to write */
++static atomic_t dark_cause_once;
 +static u8 dark_dry;	/* 0x40 while the dry run is traced */
 +static int dark_oops_was = -1;
 +
@@ -627,10 +629,6 @@ index 93de42d73120..bba5f9fae588 100644
 +	if (!fn)
 +		return;
 +	mutex_lock(&dark_crumb_lock);
-+	if (READ_ONCE(dark_dying)) {
-+		mutex_unlock(&dark_crumb_lock);
-+		return;
-+	}
 +	if (dark_oops_was < 0) {
 +		dark_oops_was = panic_on_oops;
 +		panic_on_oops = 1;
@@ -723,22 +721,22 @@ index 93de42d73120..bba5f9fae588 100644
 +/*
 + * The PM core's watchdog, right before its panic: the device whose callback is stuck and
 + * where its task waits (0x38..0x3d above). From the watchdog's timer; the task's stack is
-+ * read as the watchdog's own show_stack() reads it. Only the first one writes: two devices
-+ * stuck on one cause time out in the same jiffy on two CPUs. Of the helpers on the stack the
-+ * outermost says how it waits (a cancel waits in a flush of its own).
++ * read as the watchdog's own show_stack() reads it. Nothing is written here, where another
++ * CPU may be using the SPMI controller: the record is left for the panic's notifier. Only
++ * the first cause counts: two devices stuck on one time out in the same jiffy on two CPUs.
++ * Of the helpers on the stack the outermost says how it waits (a cancel waits in a flush of
++ * its own).
 + */
 +void pm_dark_stuck(const char *name, struct task_struct *tsk)
 +{
 +	static unsigned long entries[32];
 +	static char sym[KSYM_SYMBOL_LEN];
-+	static atomic_t once;
 +	u16 dev = crc16(0, name, strlen(name)), fn = 0;
 +	unsigned int i, k, n = 0;
 +	u8 how = 5;
 +
-+	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&once, 1))
++	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
 +		return;
-+	WRITE_ONCE(dark_dying, true);
 +	if (tsk != current && !task_is_running(tsk))
 +		n = stack_trace_save_tsk(tsk, entries, ARRAY_SIZE(entries), 0);
 +	for (i = 0; i < n; i++) {
@@ -764,7 +762,11 @@ index 93de42d73120..bba5f9fae588 100644
 +		how = 5;
 +		fn = 0;
 +	}
-+	pm_dark_detail(0x38 + how, dev, dev >> 8, fn, fn >> 8);
++	dark_cause[1] = dev;
++	dark_cause[2] = dev >> 8;
++	dark_cause[3] = fn;
++	dark_cause[4] = fn >> 8;
++	WRITE_ONCE(dark_cause[0], 0x38 + how);
 +}
 +
 +/* A trace is over: said in the log, and an oops is what it was before. */
@@ -797,11 +799,17 @@ index 93de42d73120..bba5f9fae588 100644
 +static int dark_panic(struct notifier_block *nb, unsigned long action, void *data)
 +{
 +	bool (*fn)(const u8 *rec, unsigned int n, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
-+	u8 phase = READ_ONCE(dark_phase);
++	u8 phase = READ_ONCE(dark_phase), cause = READ_ONCE(dark_cause[0]);
 +	const char *msg = data;
 +
 +	if (!fn)
 +		return NOTIFY_DONE;
++	/* The watchdog's or an oops's record, with bit 7 at once; not taken: the mark on what is there. */
++	if (cause) {
++		pm_dark_detail(cause | 0x80, dark_cause[1], dark_cause[2], dark_cause[3], dark_cause[4]);
++		if (READ_ONCE(dark_phase) == (cause | 0x80))
++			return NOTIFY_DONE;
++	}
 +	if (phase && (pm_dark_detail_phase(phase) || pm_dark_tracing())) {
 +		phase |= 0x80;
 +		fn(&phase, 1, true);
@@ -820,27 +828,30 @@ index 93de42d73120..bba5f9fae588 100644
 +	.priority = INT_MAX,
 +};
 +
-+/* An oops while a trace runs, which makes it a panic: where it happened (0x37 above). */
++/*
++ * An oops while a trace runs and makes it a panic: where it happened (0x37 above), left for
++ * the panic's notifier to write, as the watchdog's.
++ */
 +static int dark_die(struct notifier_block *nb, unsigned long action, void *data)
 +{
 +	static char sym[KSYM_SYMBOL_LEN];
-+	static atomic_t once;
 +	struct die_args *args = data;
 +	unsigned long pc;
 +	u16 fn;
 +
 +	if (action != DIE_OOPS || !args || !args->regs || !pm_dark_tracing() ||
-+	    !READ_ONCE(pm_dark_crumb_fn) || pm_dark_detail_phase(READ_ONCE(dark_phase)) ||
-+	    atomic_xchg(&once, 1))
++	    !READ_ONCE(pm_dark_crumb_fn) || !panic_on_oops || atomic_xchg(&dark_cause_once, 1))
 +		return NOTIFY_DONE;
 +	/* A call through a bad pointer: the caller, from the link register. */
 +	pc = instruction_pointer(args->regs);
 +	if (!__kernel_text_address(pc))
 +		pc = args->regs->regs[30];
 +	fn = dark_sym_crc(pc, sym);
-+	if (panic_on_oops)
-+		WRITE_ONCE(dark_dying, true);
-+	pm_dark_detail(0x37, READ_ONCE(dark_last[0]), READ_ONCE(dark_last[1]), fn, fn >> 8);
++	dark_cause[1] = READ_ONCE(dark_last[0]);
++	dark_cause[2] = READ_ONCE(dark_last[1]);
++	dark_cause[3] = fn;
++	dark_cause[4] = fn >> 8;
++	WRITE_ONCE(dark_cause[0], 0x37);
 +	return NOTIFY_DONE;
 +}
 +
@@ -859,7 +870,7 @@ index 93de42d73120..bba5f9fae588 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -649,16 +992,29 @@ static int enter_state(suspend_state_t state)
+@@ -649,16 +1003,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

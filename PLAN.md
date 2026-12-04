@@ -75,7 +75,8 @@ waits in) and an oops's (the function it is in). Next:
   If the screen is dark: caps lock, a short press of the power key, then the long one.
 - **Reading it** (`decode --names ... --syms ...`): 0xb8..0xbd, the watchdog: the device and the function
   its callback waits in, and that is where to read the head's source. 0xb7, an oops: the function. 0xa2
-  again: another panic, with the callback that was running (level 2). 0x2f with the Mac awake: it worked at
+  again: another panic, with the callback that was running (level 2), unless the PMU didn't take the
+  watchdog's or the oops's record. 0x2f with the Mac awake: it worked at
   level 2, and the failure needs the devices side by side (repeat at level 1 on this build).
 - **Then:** a fix in the driver the record names, tried here first (a change to the kernel patch: rebuild,
   hash, one review), and upstream what the record shows about the head's re-entry on a J314s, with Corey's OK

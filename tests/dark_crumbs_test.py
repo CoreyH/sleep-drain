@@ -91,8 +91,13 @@ def kernel_die():
 def without_stuck(writer):
     """s2rhd's writer less what its third build added: the last crumb's values kept, the stuck-callback record."""
     out = writer.replace("static u8 dark_last[2];\t/* the last crumb's two values: a device's crc16, for most */\n"
-                         "static bool dark_dying;\t/* a record of what the coming panic is stays the last one */\n", "", 1)
-    out = out.replace("\tif (READ_ONCE(dark_dying)) {\n\t\tmutex_unlock(&dark_crumb_lock);\n\t\treturn;\n\t}\n", "", 1)
+                         "static u8 dark_cause[5];\t/* what the coming panic is: a detail record for its notifier to write */\n"
+                         "static atomic_t dark_cause_once;\n", "", 1)
+    out = out.replace("\tu8 phase = READ_ONCE(dark_phase), cause = READ_ONCE(dark_cause[0]);\n", "\tu8 phase = READ_ONCE(dark_phase);\n", 1)
+    out = out.replace("\t/* The watchdog's or an oops's record, with bit 7 at once; not taken: the mark on what is there. */\n"
+                      "\tif (cause) {\n"
+                      "\t\tpm_dark_detail(cause | 0x80, dark_cause[1], dark_cause[2], dark_cause[3], dark_cause[4]);\n"
+                      "\t\tif (READ_ONCE(dark_phase) == (cause | 0x80))\n\t\t\treturn NOTIFY_DONE;\n\t}\n", "", 1)
     out = out.replace("\tif (fn(rec, sizeof(rec), false)) {\n\t\tWRITE_ONCE(dark_phase, phase);\n\t\tWRITE_ONCE(dark_last[0], a);\n"
                       "\t\tWRITE_ONCE(dark_last[1], b);\n\t} else {\n\t\tdark_skipped++;\n\t}\n",
                       "\tif (fn(rec, sizeof(rec), false))\n\t\tWRITE_ONCE(dark_phase, phase);\n\telse\n\t\tdark_skipped++;\n", 1)
@@ -276,6 +281,8 @@ int main(int argc, char **argv)
 			i += 1;
 		} else if (kind == 'U') {	/* a wake whose SMC record wasn't read */
 			apple_sleep_dark_reason(0, false);
+		} else if (kind == 'N') {	/* the PMU doesn't take the first write of the next exchange */
+			deaf_once = 1;
 		} else if (kind == 'T') {	/* "T DEVICE RUNNING N FRAME...": the watchdog finds DEVICE's callback stuck;
 						 * RUNNING 2: its task is the one the timer interrupted */
 			struct task_struct t = { strtol(argv[i + 2], NULL, 0) == 1 };
@@ -320,7 +327,7 @@ static bool is_power_of_2(unsigned long n) { return n && !(n & (n - 1)); }
 static unsigned int __ffs64(u64 w) { return __builtin_ctzll(w); }
 /* pmu[-1] is 0x6008, with the mark an earlier loader left there */
 static u8 pmu_store[7] = { 0xa0 }, *pmu = pmu_store + 1;
-static int writes, busy, cut = -1, deaf = -1, done;
+static int writes, busy, cut = -1, deaf = -1, deaf_once, done;
 static bool apple_sleep_dark_begin(struct apple_sleep *s, bool atomic, u32 *vec)
 {
 	if (busy && !atomic)
@@ -339,6 +346,10 @@ static bool apple_sleep_dark_put(struct apple_sleep *s, int off, u8 val)
 		return true;
 	if (deaf == done)
 		return false;
+	if (deaf_once && !done) {	/* the next exchange's first write isn't taken, once */
+		deaf_once = 0;
+		return false;
+	}
 	pmu[off] = val;
 	writes++;
 	done++;
@@ -579,10 +590,14 @@ def stuck_checks(tmp, written, hrow):
         now = both(seven)[0]
         check(seven[1] == 0x3D | 0x80 and seven[3] == seven[4] == 0 and "wasn't waiting" in now and "The device: soc\n" in now and "Where its task" not in now,
               f"s2rhd: a stuck callback with {why}: 0x3d and no function", (seven, now))
-    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "0", "q"), after=())
-    check(seven[1] == 0x39 and n == 8 and "no panic mark" in both(seven)[0], "s2rhd: the watchdog's record is written at level 0 and outside a trace too", seven)
+    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=())
+    check(n == 5 * 8 and seven[1] == 0x13, "s2rhd: the watchdog's own call writes nothing to the PMU: the record waits for the panic's notifier", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "0", "q"))
-    check(seven[1] == 0x39 | 0x80 and n == 9, "s2rhd: and the panic after it adds its bit there too", seven)
+    check(seven[1] == 0x39 | 0x80 and n == 8, "s2rhd: the watchdog's record is written at level 0 and outside a trace too, with the panic's bit at once", (seven, n))
+    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "1", "f", "5", "d", "0x22", devs[1]), after=("N", "p"))
+    later = both(seven)[1]
+    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1 and f"device: {devs[1]}\n" in later and "or the PMU didn't take" in later,
+          "s2rhd: a watchdog's record the PMU doesn't take leaves the last crumb with the panic's bit, and the decoder doesn't rule the watchdog out", (seven, n, later))
     seven, n = stuck(devs[0], sched + ["__flush_work", "nobody_knows_me"])
     check("none of the 8 names in the file has that" in both(seven)[1], "s2rhd: a function that isn't in the symbol list is said so", both(seven)[1])
     out = tool("decode", "--names", names, *hrow(stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"])[0], True))[1]
@@ -597,9 +612,9 @@ def stuck_checks(tmp, written, hrow):
           and "PANICKED" in later, "s2rhd: an oops in a trace: 0x37, the last crumb's device, the function it is in", (seven, now, later))
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "x", "O", "second_one", "x", "p")
     check(seven[3] | seven[4] << 8 == crc("first_one"), "s2rhd: a second oops doesn't replace the first one's record", seven)
-    seven, n = written("l", "1", "q", "O", "first_one", "x")
+    seven, n = written("l", "1", "q", "O", "first_one", "x", "p")
     check(n == 0, "s2rhd: an oops outside a trace writes nothing", (seven, n))
-    seven, n = written("l", "0", "O", "first_one", "x")
+    seven, n = written("l", "0", "O", "first_one", "x", "p")
     check(n == 0, "s2rhd: an oops at level 0 writes nothing", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("O", "first_one", "x", "p"))
     check(seven[1] == 0x39 | 0x80 and seven[3] | seven[4] << 8 == crc("bcm4377_suspend"), "s2rhd: an oops after the watchdog's record leaves it", seven)
@@ -610,15 +625,19 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x37 | 0x80 and seven[3] == seven[4] == 0 and "no symbol" in both(seven)[1],
           "s2rhd: an oops where kallsyms has no symbol records 0, and the decoder says so", (seven, both(seven)[1]))
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "x", "d", "0x22", devs[2], "s", "0x28", "0", "0", "p")
-    check(seven[1] == 0x37 | 0x80 and seven[3] | seven[4] << 8 == crc("first_one") and n == 6 * 8 + 8 + 1,
-          "s2rhd: after an oops's record no later crumb or step replaces it", (seven, n))
+    check(seven[1] == 0x37 | 0x80 and seven[2] == crc(devs[1]) & 0xFF and seven[3] | seven[4] << 8 == crc("first_one") and n == 8 * 8 + 8,
+          "s2rhd: the panic's notifier writes the oops's record over the crumbs other CPUs wrote after the oops", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("d", "0x22", devs[2], "T", devs[1], "0", "2", "msleep", "atcphy_poll", "p"))
     check(seven[1] == 0x39 | 0x80 and seven[2] == crc(devs[0]) & 0xFF and seven[3] | seven[4] << 8 == crc("bcm4377_suspend"),
-          "s2rhd: after the watchdog's record neither a crumb nor a second watchdog replaces it", seven)
+          "s2rhd: of two watchdogs the first one's record is written, over a crumb that came between", seven)
+    seven, n = written("l", "1", "O", "first_one", "x", "f", "5", "d", "0x22", devs[1], "p")
+    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1,
+          "s2rhd: an oops before the trace's first crumb (not a panic yet) leaves no record for a later panic to write", (seven, n))
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "p")
     later = both(seven)[1]
-    check(seven[1] == 0x22 | 0x80 and "neither the PM core's watchdog nor an oops" in later and f"device: {devs[1]}\n" in later,
-          "s2rhd: any other panic in a trace leaves the last crumb with its bit, and the decoder says what that rules out", later)
+    check(seven[1] == 0x22 | 0x80 and "no record of the PM core's watchdog or of an oops" in later and "or the PMU didn't take" in later
+          and f"device: {devs[1]}\n" in later,
+          "s2rhd: any other panic in a trace leaves the last crumb with its bit, and the decoder says what that does and doesn't rule out", later)
 
 
 def main():
