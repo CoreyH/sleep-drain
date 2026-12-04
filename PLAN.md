@@ -78,7 +78,8 @@ access faulted. Next:
   then has to keep the resume from probing in a dark wake, or do it in place as Bluetooth's does. 0xb4: the
   function whose access faulted, and it isn't cured by the wait. 0xb8..0xbd: something is stuck in a
   suspend or resume callback (the watchdog's record names it). A panic's mark on a crumb of the prepare
-  phase, or no end at all: the wait itself, which no watchdog covers.
+  phase, or a sleep with no end: not read as the wait (it ends by itself after 5 s with a refusal in the log,
+  and a crumb says the phase and the device, no more); look at the device and the record.
 - **If it works, upstream** (Corey's OK for the post, no AI attribution): the three records and the change,
   as a report on #3534 for the J314s with a patch its author can take or redo. One post, not three.
 - **After the tests:** `sleep-test restore`.
