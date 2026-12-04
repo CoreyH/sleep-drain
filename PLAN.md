@@ -59,6 +59,23 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-04, 14:00: at level 2 the panic comes with the WiFi function's suspend running, and it is neither
+the watchdog nor an oops; the next build records every panic in a trace** (RESEARCH.md, "Level 2 on the
+third build"). The lead: an SError from an access to the WiFi function while its probe after the deep sleep
+is still running on a worker and the dark wake's suspend comes for it. Next:
+- **Install the build** (Corey's password): `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd`,
+  then a restart.
+- **In that boot:** `dark-crumbs names > names-boot3.txt`, `dark-crumbs syms > syms-boot3.txt`, `notes`,
+  `sleep-test trace 2`, `go 30`, the rows saved. Then Corey's run as before, with the charger's time noted.
+- **Reading it:** 0xb5: an SError, with the function it interrupted (a brcmfmac function: the probe's worker
+  or the suspend callback; then the fix to try is the WiFi driver's suspend waiting for, or calling off, a
+  probe that is under way, as its J713 path already does with `setup_complete`). 0xb6: a `panic()` call,
+  with its caller. 0xa2 once more: the PMU doesn't take six bytes from the panic's notifier, and the record
+  has to go another way (the message's bits in the one byte it does take).
+- **Then:** the fix in the driver the record names, tried here (a change to the kernel patch: rebuild,
+  hash, one review), and upstream what the records show, with Corey's OK for the post.
+- **After the tests:** `sleep-test restore`.
+
 **2026-12-04, afternoon: on the head the charger's wake is recorded as dark and the next suspend ends in a
 panic; `s2rhd`'s third build says what panics** (RESEARCH.md, "The PR's head under the lid"). The first run
 on `s2rhd` (level 1): 0x6008 reads 0xea (dark, USB-C_plug alone), the record is a suspend-phase crumb with the

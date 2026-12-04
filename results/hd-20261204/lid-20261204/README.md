@@ -15,3 +15,13 @@ later, not timed), and the rows read in the regular kernel after the Mac had res
   stays outside the repo. The row after the restart, `ea a2 29 c7 f3 00 00` at 0x6008..0x600e: the wake
   was found dark with USB-C_plug alone in the SMC's record; a panic after a crumb of the suspend phase
   whose device has crc16 0xf3c7, `28e080000.power-management:power-controller@248` in that boot's list.
+
+## Level 2, on the third build (13:25 to 13:29)
+
+RESEARCH.md, "Level 2 on the third build". The same in a boot of the third build (package 98a44ca4):
+`sleep-test trace 2`, `go 30` at 13:28 (woke), Corey's run with the lid closed at 13:29:39, and the rows
+after the Mac had restarted by itself (`uptime -s`: 13:31:35). `level2-*`, named as above; read with
+`decode --names FILE --syms FILE` and that boot's two lists. The row after the restart,
+`ea a2 07 96 49 00 00`: dark, USB-C_plug; a panic after the suspend-phase crumb of crc16 0x4996,
+`0000:01:00.0`, the WiFi function, and no watchdog's or oops's record in its place. The line with the
+Bluetooth address is taken out of `level2-journal-go30.txt`.

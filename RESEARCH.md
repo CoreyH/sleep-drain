@@ -5426,6 +5426,66 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Level 2 on the third build: the panic comes with the WiFi function's suspend running, and it is neither the watchdog nor an oops; a record for every panic in a trace (2026-12-04, 13:25-14:00)
+
+The third build (package 98a44ca4) installed 13:23, booted 13:24:47. Rows and journal lines:
+`results/hd-20261204/lid-20261204/level2-*`.
+
+**The dry run at level 2** (13:28:07): woke after 32 s, "boot object resumes 0 -> 1", 1071 crumbs, none
+unwritten, the row `bf 6f 2f 00 00 04 9e`. Its journal shows what the two radio functions do after a deep
+sleep that works: both PCIe ports lost their link and are set up again; **the WiFi function is probed
+again** (`brcmf_fw_alloc_request` at 13:28:39.924, in the resume; "PM: suspend exit" at .937; its firmware
+up at 13:28:40.58, on a worker, 0.64 s after that); Bluetooth's hardware reset and firmware boot run from
+13:28:39.936 to 40.61. Neither is finished when the resume itself is.
+
+**The lid run** (level 2: the devices one at a time). Lid closed 13:29:39.5, the charger in about a minute
+later (not timed), and again the Mac restarted by itself: `uptime -s` in the regular kernel reads 13:31:35,
+1 min 56 s after the lid closed (12:42:00 to 12:44:03 in the run before: 2 min 3 s). The rows:
+
+    0x6000: 00 30 00 30 00 00 00 00 ea a2 07 96 49 00 00 00
+    0x8308: a5 7e 03 02 80
+
+- 0x6008 = 0xea again: the wake found dark, USB-C_plug alone.
+- **0xa2 again: a suspend-phase crumb with the panic's bit, and no watchdog's or oops's record in its
+  place.** So the panic was neither, unless the PMU didn't take that record's first write and then took
+  the panic's byte (the writer has no path that refuses six bytes and takes one). The times speak against
+  the watchdog too: it needs 60 s on one callback, and the whole run from the charger to the new boot's
+  start had less than that if the charger went in a minute after the lid.
+- **The crumb's device: crc16 0x4996, `0000:01:00.0`, the WiFi function** (brcmfmac). Its count ends in
+  0x07: crumb 2055 by the same arithmetic as before, the 182nd of the suspend phase. At level 2 that is the
+  callback that was running, or the PM core's work right after it. The Bluetooth function, `0000:01:00.1`,
+  is the device before it in that order: its suspend, with the firmware boot it now does in place, had
+  returned.
+- The notes as before: attempt 2, step 0x7e.
+
+**What that leaves.** A panic that isn't an oops and isn't the watchdog is a `panic()` somebody calls, and
+arm64 calls one for an SError ("Asynchronous SError Interrupt"), which is what an access to a device
+without power or without a link ends in on this SoC. Not shown; what speaks for it:
+- the device is the one whose resume had just thrown its state away and started a probe on a worker,
+  which needs about 0.7 s after a normal wake; a dark wake gives it no such time before the next suspend
+  comes for the same device, and nothing in `brcmf_pcie_pm_enter_D3()` waits for that probe here (its
+  `setup_complete` check is only for boards whose radio sleep the PCIe driver manages, and the hooks say
+  that is the J713);
+- brcmfmac, `pcie-apple.c` and the radio sleep code have no `panic()` of their own that this board
+  reaches.
+Against reading more into it: at level 1 the same sleep panicked with a later crumb (2089), so the panic
+needn't be in the WiFi callback itself; a worker's access would do, at either level.
+
+**The third build's second form** (package 1f18a9c0): a record for every panic in a trace, read off the
+panic's own stack in its notifier, so that the next run names the function.
+- **0x35**: a panic out of an SError: the function the SError interrupted (the frame after `el1h_64_error`).
+- **0x36**: any other panic: the function that called `panic()`.
+- Both with the last crumb's device (its low crc byte after a restart) in the first two values, as 0x37.
+- Symbols for return addresses are looked up one byte before the address, here and in the watchdog's walk:
+  after a call that doesn't return, and `panic()` is one, the return address can be the next function's
+  first.
+- Still through `pm_dark_detail()` from the panic's notifier; nothing else changed. If the PMU doesn't take
+  the record, or the stack doesn't say, the crumb with the panic's bit stays as before.
+- 193 checks in `tests/dark_crumbs_test.py`; no second adversarial pass for it (the write path and the place
+  it is written from are the reviewed ones; Pullfrog reads it on the PR). Pullfrog's two points, both taken:
+  a panic in a trace whose first crumb wasn't written yet gets its record too, with no device; and the
+  times above, where the firmware request had been put after the resume's end.
+
 ### The PR's head under the lid: the charger's wake is on record as dark, and the kernel panics in the suspend after it; a third build to name what panics (2026-12-04, afternoon)
 
 `7.3.0-s2rhd` (the second build, package 168c24a1) booted at 12:34 on the bundle of 12-03, whose device

@@ -23,7 +23,11 @@ is for.
     0x37 at an oops that a running trace makes a panic (the last crumb's values and crc16 of the function's
     name). Both are noted where they happen and written by the panic's notifier, when the other CPUs are
     stopped, through `pm_dark_detail()` to the same six bytes.
-- `lid-20261204/`: the first lid-and-charger run on this kernel (its second build).
+  - Its second form (12-04, 14:00; RESEARCH.md, "Level 2 on the third build"): 0x35 and 0x36, a record for
+    every other panic in a trace, read off the panic's own stack in the notifier (the function an SError
+    interrupted, or the one that called `panic()`); symbols for return addresses looked up one byte before.
+- `lid-20261204/`: the lid-and-charger runs on this kernel: `level1-*` on its second build, `level2-*` on the
+  third (its first form, package 98a44ca4).
 - `build.sh`: how it was built (it refuses a tree that isn't dea5e8b9 with exactly that patch). The config
   is s2rdw's with `olddefconfig` and the PM core's watchdog on (`CONFIG_DPM_WATCHDOG`, 60 s): a device
   callback that hangs is a panic, and so a mark in the PMU, where the hang of 12-04 left only a dark screen.
