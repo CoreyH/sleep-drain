@@ -101,7 +101,8 @@ def without_stuck(writer):
     out = out.replace("\tif (fn(rec, sizeof(rec), false)) {\n\t\tWRITE_ONCE(dark_phase, phase);\n\t\tWRITE_ONCE(dark_last[0], a);\n"
                       "\t\tWRITE_ONCE(dark_last[1], b);\n\t} else {\n\t\tdark_skipped++;\n\t}\n",
                       "\tif (fn(rec, sizeof(rec), false))\n\t\tWRITE_ONCE(dark_phase, phase);\n\telse\n\t\tdark_skipped++;\n", 1)
-    out = out.replace("\tif (!cause && phase && !pm_dark_detail_phase(phase) && pm_dark_tracing())\n\t\tcause = dark_panic_where();\n", "", 1)
+    out = out.replace("\t/* Also where no crumb of this trace was written yet: the device's two values are 0 then. */\n"
+                      "\tif (!cause && !pm_dark_detail_phase(phase) && pm_dark_tracing())\n\t\tcause = dark_panic_where();\n", "", 1)
     return re.sub(r"^/\*\n \* The name kallsyms has for @addr.*?^static u8 dark_panic_where\(.*?^\}\n\n", "", out, count=1, flags=re.S | re.M)
 
 
@@ -669,6 +670,11 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1, "s2rhd: a panic whose stack ends at panic() leaves the last crumb with its bit", (seven, n))
     seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top) + 1), *top, "hci_dev_close_sync", "N", "p")
     check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1, "s2rhd: a panic's record the PMU doesn't take leaves the last crumb with its bit", (seven, n))
+    seven, n = written("l", "2", "b", "d", "0x13", devs[1], "u", "W", str(len(top) + 1), *top, "hci_dev_close_sync", "p")
+    later = both(seven)[1]
+    check(seven[1] == 0x36 | 0x80 and seven[2] == 0 and seven[5] == 0 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and n == 8
+          and "no crumb of that trace had been written" in later and "panic() called from hci_dev_close_sync" in later,
+          "s2rhd: a panic in a trace whose first crumb the PMU's bus refused still leaves its record, with no device", (seven, n, later))
     seven, n = written("l", "2", "q", "S", "W", str(len(top) + 1), *top, "hci_dev_close_sync", "P", "some message")
     check(seven[1] == 0x3E | 0x80, "s2rhd: outside a trace a panic in a sleep is still the 0x3e record of its message", seven)
     seven, n = stuck(devs[0], ["__switch_to", "sched:__schedule", "sched:schedule", "the_caller_of_a_noreturn"], after=("p",))

@@ -328,10 +328,14 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
         else:
             out.append("detail 0x36: a panic while a trace ran that was neither the watchdog's nor an oops nor an SError: "
                        "panic() called from " + detail_function(p[2], p[3], syms))
-        out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
-                   + ". (If the last crumb was a step's, these are its two values instead.) From level 2 the devices are "
-                   "handled one at a time: that device's callback was the one running, unless the panic came from an "
-                   "interrupt or another thread.")
+        if not p[0] and not p[1]:
+            out.append("The device's bytes read 0: no crumb of that trace had been written when it panicked (or the last "
+                       "one was a step's with two zeros).")
+        else:
+            out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
+                       + ". (If the last crumb was a step's, these are its two values instead.) From level 2 the devices are "
+                       "handled one at a time: that device's callback was the one running, unless the panic came from an "
+                       "interrupt or another thread.")
     elif not old and phase == 0x37:
         out.append("detail 0x37: an OOPS while a trace ran (which makes it a panic), in " + detail_function(p[2], p[3], syms))
         out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)

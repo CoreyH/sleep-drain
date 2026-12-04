@@ -5434,9 +5434,9 @@ The third build (package 98a44ca4) installed 13:23, booted 13:24:47. Rows and jo
 **The dry run at level 2** (13:28:07): woke after 32 s, "boot object resumes 0 -> 1", 1071 crumbs, none
 unwritten, the row `bf 6f 2f 00 00 04 9e`. Its journal shows what the two radio functions do after a deep
 sleep that works: both PCIe ports lost their link and are set up again; **the WiFi function is probed
-again** (`brcmf_fw_alloc_request` at 13:28:39.924, its firmware up at 13:28:40.58, both after "PM: suspend
-exit" at .937, on a worker); Bluetooth's hardware reset and firmware boot run from 13:28:39.936 to 40.61.
-Neither is finished when the resume itself is.
+again** (`brcmf_fw_alloc_request` at 13:28:39.924, in the resume; "PM: suspend exit" at .937; its firmware
+up at 13:28:40.58, on a worker, 0.64 s after that); Bluetooth's hardware reset and firmware boot run from
+13:28:39.936 to 40.61. Neither is finished when the resume itself is.
 
 **The lid run** (level 2: the devices one at a time). Lid closed 13:29:39.5, the charger in about a minute
 later (not timed), and again the Mac restarted by itself: `uptime -s` in the regular kernel reads 13:31:35,
@@ -5471,7 +5471,7 @@ without power or without a link ends in on this SoC. Not shown; what speaks for 
 Against reading more into it: at level 1 the same sleep panicked with a later crumb (2089), so the panic
 needn't be in the WiFi callback itself; a worker's access would do, at either level.
 
-**The third build's second form** (package 89ee518d): a record for every panic in a trace, read off the
+**The third build's second form** (package 1f18a9c0): a record for every panic in a trace, read off the
 panic's own stack in its notifier, so that the next run names the function.
 - **0x35**: a panic out of an SError: the function the SError interrupted (the frame after `el1h_64_error`).
 - **0x36**: any other panic: the function that called `panic()`.
@@ -5481,8 +5481,10 @@ panic's own stack in its notifier, so that the next run names the function.
   first.
 - Still through `pm_dark_detail()` from the panic's notifier; nothing else changed. If the PMU doesn't take
   the record, or the stack doesn't say, the crumb with the panic's bit stays as before.
-- 191 checks in `tests/dark_crumbs_test.py`; no second adversarial pass for it (the write path and the place
-  it is written from are the reviewed ones; Pullfrog reads it on the PR).
+- 192 checks in `tests/dark_crumbs_test.py`; no second adversarial pass for it (the write path and the place
+  it is written from are the reviewed ones; Pullfrog reads it on the PR). Pullfrog's two points, both taken:
+  a panic in a trace whose first crumb wasn't written yet gets its record too, with no device; and the
+  times above, where the firmware request had been put after the resume's end.
 
 ### The PR's head under the lid: the charger's wake is on record as dark, and the kernel panics in the suspend after it; a third build to name what panics (2026-12-04, afternoon)
 
