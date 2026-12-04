@@ -24,9 +24,12 @@ used to sit in CLAUDE.md, entry for entry):
   a time from 2; the detail records before a panic and the reader's list of panic messages). Those are the
   first layout's (`decode --old`), with the rows of 2026-12-04 as a restart left them. For
   `results/hd-20261204/kernel-head-dark-wake.patch` its suspend.c part must be the first patch's but for one
-  line, and its own PMU writer (`drivers/soc/apple/sleep.c`'s part) is compiled over an array and read back in
-  the same boot and as after a restart: a reset or an unanswered write at each of a record's eight writes, the
-  panic bit, the steps, the detail records with the value a restart takes, and the wake's reason at 0x6008.
+  line and what the third build added, and its own PMU writer (`drivers/soc/apple/sleep.c`'s part) is compiled
+  over an array and read back in the same boot and as after a restart: a reset or an unanswered write at each
+  of a record's eight writes, the panic bit, the steps, the detail records with the value a restart takes, and
+  the wake's reason at 0x6008. The third build's two records run the patch's own code over a stack given as
+  names: the watchdog's stuck callback (0x38..0x3d: each kind of wait, a task that runs, a stack with nothing
+  on it, level 0) and an oops in a trace (0x37), each decoded with a `--names` and a `--syms` file.
 - `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
   against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
   is the one diffed.

@@ -1,0 +1,10 @@
+Dec 04 12:34:57.459863 kernel: apple-sleep 28e080000.sleep-controller: local debug: dark wake crumbs at PMU 0x6009..0x600e (layout 2), the wake's reason at 0x6008, SPMI controller 2920a1300.spmi
+Dec 04 12:34:57.459926 kernel: apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+Dec 04 12:34:58.319287 kernel: apple_sep 396400000.sep: SEP platform profile: T6000/J316s
+Dec 04 12:34:58.335873 kernel: apple_sep 396400000.sep: xART: APFS-resolved .gl extent (base 0x4d4000); 170 slots, 12 live records, max revision 17040, 0 malformed, 0 duplicate, 0 repaired; writes ENABLED
+Dec 04 12:35:01.867294 kernel: apple_sep 396400000.sep: ready in 3531 ms: 12 endpoints (cntl sbio scrd sse hdcp xars sks xarm hibe pnon skdl stac), key store open
+Dec 04 12:35:02.716867 kernel: apple_sep 396400000.sep: matching unavailable this boot: cold-match preparation, SCRD credential, Catacomb restore, or identity proof did not complete; template state is unproven
+Dec 04 12:39:05.448773 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 04 12:39:05.448871 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 04 12:39:05.449123 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 04 12:39:05.449213 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ

@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-03. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-04. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,32 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-04, afternoon: on the head the charger's wake is recorded as dark and the next suspend ends in a
+panic; `s2rhd`'s third build says what panics** (RESEARCH.md, "The PR's head under the lid"). The first run
+on `s2rhd` (level 1): 0x6008 reads 0xea (dark, USB-C_plug alone), the record is a suspend-phase crumb with the
+panic's bit, and the Mac restarted by itself. What panicked (the 60 s watchdog, an oops, another panic) the
+record can't say. The third build adds the watchdog's own record (the stuck device, the function its task
+waits in) and an oops's (the function it is in). Next:
+- **Install the third build.** Corey's prompt: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd`
+  (the package by its recorded hash, the kernel selected for the next boot), then a restart.
+- **In that boot:** `direct/dark-crumbs names > names-boot2.txt` and `direct/dark-crumbs syms > syms-boot2.txt`
+  (in `~/.local/share/sleep-drain/hd-20261204/`), `sleep-test notes`, **`sleep-test trace 2`**, `go 30` (level
+  2's dry run), the rows saved.
+- **Then Corey's run**, as before, with one thing more: the time the charger goes in, to the second if it is
+  easy (a phone's clock). On battery, lid closed, charger in about 60 s later, three minutes, lid opened.
+  If the screen is dark: caps lock, a short press of the power key, then the long one.
+- **Reading it** (`decode --names ... --syms ...`): 0xb8..0xbd, the watchdog: the device and the function
+  its callback waits in, and that is where to read the head's source. 0xb7, an oops: the function. 0xa2
+  again: another panic, with the callback that was running (level 2). 0x2f with the Mac awake: it worked at
+  level 2, and the failure needs the devices side by side (repeat at level 1 on this build).
+- **Then:** a fix in the driver the record names, tried here first (a change to the kernel patch: rebuild,
+  hash, one review), and upstream what the record shows about the head's re-entry on a J314s, with Corey's OK
+  for the post and no AI attribution.
+- **Open:** why the Mac restarts after that panic with `PANIC_TIMEOUT` 0; `speakersafetyd` failing and the
+  fingerprint matching unavailable in s2rhd's boot (the bundle's trees aren't this head's: a bundle with its
+  own is the first thing to try for those); which of level 3's crumbs ends the enclave's sleep.
+- **After the tests:** `sleep-test restore`.
 
 **2026-12-04: the hang is the Bluetooth driver's, upstream's head has it fixed; the kernel `s2rhd` is built**
 (RESEARCH.md, "A charger under the lid: the re-entry hangs in the Bluetooth driver's suspend"). Two runs on

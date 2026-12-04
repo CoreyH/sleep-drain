@@ -10,9 +10,13 @@ restart.
   dark-crumbs names [SYSFS] > FILE   every device name under /sys/devices, one a line: taken in a
                                      boot of the kernel under test, before the run (the names
                                      differ from boot to boot: input4 in one is input2 in the next)
-  dark-crumbs decode [--old] [--names FILE] BYTE...   the row's 16 bytes (0x6000..0x600f, hex), or
-                                     the whole "0x6000: ..." line of `sleep-test notes` as
-                                     arguments; --old for a row the s2rdw kernel wrote
+  dark-crumbs syms [KALLSYMS] > FILE   every symbol name of /proc/kallsyms, one a line: taken in
+                                     the same boot, with the drivers loaded (a module's symbols
+                                     are only there while it is)
+  dark-crumbs decode [--old] [--names FILE] [--syms FILE] BYTE...   the row's 16 bytes
+                                     (0x6000..0x600f, hex), or the whole "0x6000: ..." line of
+                                     `sleep-test notes` as arguments; --old for a row the s2rdw
+                                     kernel wrote
 
 Nothing here touches hardware. The record is kernel/power/suspend.c's in the patch, +0 to +5:
   +0  phase; bit 6: a dry run (a deep sleep traced from its start, when asked for); bit 7: the
@@ -46,6 +50,18 @@ kernel writes one right before a panic that would leave nothing else: 0x31 and 0
 sleep request, 0x3e (with the message's crc16, length and first character) for any other panic
 while a sleep is under way and nothing is traced. A restart takes the value at 0x600d: the fourth
 in s2rdw's order, the second in s2rhd's, which puts the one it can do without there.
+
+s2rhd's third build has two more, both with crc16 of a function's name (as /proc/kallsyms has it)
+in the last two values, which a restart leaves, and crc16 of a device's name in the first two, of
+which it leaves the low byte:
+  0x38..0x3d  the PM core's watchdog found a device's callback stuck for 60 s, at any level: that
+      device, and the function its task waits in: the first on its stack that isn't the
+      scheduler's or a lock's. 0x38: it waits in that function itself (a lock, a completion, a
+      timeout); 0x39: in a flush of a work item that function called; 0x3a: in a cancel of one;
+      0x3b: in msleep(); 0x3c: in a flush or drain of a workqueue; 0x3d: it wasn't waiting (it
+      runs, or its stack gave nothing), and there is no function
+  0x37  an oops while a trace runs: the last crumb's device, and the function the oops is in
+Any other panic while a trace runs leaves the last crumb with bit 7, as before.
 
 The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
 the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
@@ -196,7 +212,56 @@ def lost_text(v: int | None, fmt: str = "{:#04x}") -> str:
     return "lost in the restart" if v is None else fmt.format(v)
 
 
-def decode_detail(rec: list[int | None], old: bool) -> list[str]:
+STUCK = {0x38: "it waits in that function itself (a lock, a completion, a timeout)",
+         0x39: "it waits in a flush of a work item that this function called (flush_work() and the like): the work "
+               "never runs or never ends",
+         0x3A: "it waits in a cancel of a work item that this function called (cancel_work_sync() and the like): the "
+               "work is running and never ends",
+         0x3B: "it sleeps in msleep(), called from this function: a loop that polls for something that doesn't come",
+         0x3C: "it waits in a flush or a drain of a workqueue that this function called"}
+
+
+def symbol_names(kallsyms: str) -> list[str]:
+    """The names of a /proc/kallsyms, each once: its third column."""
+    names = set()
+    with open(kallsyms, encoding="utf-8", errors="surrogateescape") as f:
+        for line in f:
+            cols = line.split()
+            if len(cols) >= 3:
+                names.add(cols[2])
+    return sorted(names)
+
+
+def crc_hits(lo: int, hi: int | None, names: list[str]) -> list[str]:
+    return [n for n in names if (crc16(n.encode()) & 0xFF == lo if hi is None else crc16(n.encode()) == lo | hi << 8)]
+
+
+def detail_device(lo: int, hi: int | None, names: list[str] | None) -> str:
+    crc = f"a crc16 that ends in {lo:#04x} (its high byte was lost in the restart)" if hi is None else f"crc16 {lo | hi << 8:#06x}"
+    if names is None:
+        return f"its name has {crc}; no --names file: the device isn't named"
+    hits = crc_hits(lo, hi, names)
+    if not hits:
+        return f"its name has {crc}; none of the {len(names)} names in the file has that"
+    if hi is None:
+        return f"its name has {crc}: one of " + ", ".join(hits)
+    return ", ".join(hits) + (" (more than one name has that crc16)" if len(hits) > 1 else "")
+
+
+def detail_function(lo: int, hi: int, syms: list[str] | None) -> str:
+    crc = lo | hi << 8
+    if syms is None:
+        return f"a function whose name has crc16 {crc:#06x}; no --syms file: it isn't named"
+    hits = crc_hits(lo, hi, syms)
+    if not hits:
+        return (f"a function whose name has crc16 {crc:#06x}; none of the {len(syms)} names in the file has that (a "
+                "module that wasn't loaded when the list was taken, or an address without a symbol, which the kernel "
+                "writes as 0x...)")
+    return ", ".join(hits) + (f" (the {len(hits)} names of {len(syms)} with crc16 {crc:#06x}: the one that fits the device is it)"
+                              if len(hits) > 1 else f" (crc16 {crc:#06x})")
+
+
+def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = None, syms: list[str] | None = None) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
     if rec[0] & 0x80:
@@ -230,6 +295,24 @@ def decode_detail(rec: list[int | None], old: bool) -> list[str]:
                    "none of the messages known here fits (PANICS in this file): look for one of that length in the kernel's source. "
                    "The PM core's watchdog, which s2rhd has, panics with \"<driver> <device>: unrecoverable failure\" for a "
                    "callback that hung for 60 s")
+    elif not old and 0x38 <= phase <= 0x3D:
+        out.append(f"detail {phase:#04x}: the PM core's watchdog found a device's callback STUCK for 60 s (its panic is "
+                   "\"<driver> <device>: unrecoverable failure\"). The device: " + detail_device(p[0], p[1], names))
+        if phase == 0x3D:
+            out.append("Its task wasn't waiting when the watchdog looked (it was running: a loop that never ends, or one "
+                       "that had just woken), or its stack gave no function: none is recorded"
+                       + ("" if not (p[2] or p[3]) else f" (the two bytes read {p[2]:02x} {p[3]:02x}, which the kernel doesn't write here)"))
+        else:
+            out.append("Where its task waits: " + detail_function(p[2], p[3], syms))
+            out.append(f"How: {STUCK[phase]}. The function is the first on the task's stack that isn't the scheduler's or "
+                       "a lock's own, past the work and sleep helpers: a callback of the device, or something it called.")
+        out.append("The watchdog covers a device's suspend and resume callbacks and the wait for its lock, not the late, "
+                   "noirq and early phases.")
+    elif not old and phase == 0x37:
+        out.append("detail 0x37: an OOPS while a trace ran (which makes it a panic), in " + detail_function(p[2], p[3], syms))
+        out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
+                   + ". (If the last crumb was a step's, these are its two values instead.) At level 1 the devices are "
+                   "handled side by side: the oops needn't be in that device's callback.")
     else:
         out.append(f"detail {phase:#04x}: not one the kernel writes; the four values: "
                    + " ".join(lost_text(x, "{:02x}") for x in p))
@@ -237,7 +320,7 @@ def decode_detail(rec: list[int | None], old: bool) -> list[str]:
     return out
 
 
-def decode(row: list[int], names: list[str] | None, old: bool = False) -> list[str]:
+def decode(row: list[int], names: list[str] | None, old: bool = False, syms: list[str] | None = None) -> list[str]:
     rec: list[int | None] = list(logical(row, old))
     out = [] if old else decode_reason(row[8])
     if not any(row[9:15]):
@@ -275,13 +358,15 @@ def decode(row: list[int], names: list[str] | None, old: bool = False) -> list[s
                            "was being written (the loader's values have that bit too)")
             return out
     if rec[0] & 0x70 == 0x30:
-        return out + decode_detail(rec, old)
+        return out + decode_detail(rec, old, names, syms)
     dry = bool(rec[0] & 0x40)
     phase = rec[0] & 0x3F
     a, b = rec[3], rec[4]
     seq = f"crumb {rec[1] | rec[2] << 8}" if rec[2] is not None else f"a crumb whose number ends in {rec[1]:#04x} ({rec[1]}; the high byte was lost in the restart)"
     if rec[0] & 0x80:
-        out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte):")
+        out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte)"
+                   + (":" if old else ", and it was neither the PM core's watchdog nor an oops, if this is s2rhd's third "
+                      "build: those leave a detail record (0x38..0x3d, 0x37) in this one's place:"))
     if dry:
         out.append("in a dry run (bit 6): a deep sleep traced from its start whether its wake was dark or not")
     if phase in RESUME_PHASES or phase in SUSPEND_PHASES:
@@ -334,16 +419,24 @@ def main(argv: list[str]) -> int:
         for name in device_names(argv[2] if len(argv) == 3 else "/sys"):
             print(name)
         return 0
+    if len(argv) >= 2 and argv[1] == "syms" and len(argv) <= 3:
+        for name in symbol_names(argv[2] if len(argv) == 3 else "/proc/kallsyms"):
+            print(name)
+        return 0
     if len(argv) >= 3 and argv[1] == "decode":
-        args, names, old = argv[2:], None, False
+        args, names, syms, old = argv[2:], None, None, False
         if args[0] == "--old":
             old, args = True, args[1:]
-        if args and args[0] == "--names":
+        while args and args[0] in ("--names", "--syms"):
             if len(args) < 3:
                 print(__doc__, file=sys.stderr)
                 return 2
             with open(args[1], encoding="utf-8", errors="surrogateescape") as f:
-                names = [line.rstrip("\n") for line in f if line.strip()]
+                lines = [line.rstrip("\n") for line in f if line.strip()]
+            if args[0] == "--names":
+                names = lines
+            else:
+                syms = lines
             args = args[2:]
         try:
             # A pasted line arrives as one argument or as many.
@@ -351,7 +444,7 @@ def main(argv: list[str]) -> int:
         except ValueError as e:
             print(f"dark-crumbs: {e}", file=sys.stderr)
             return 2
-        print("\n".join(decode(row, names, old)))
+        print("\n".join(decode(row, names, old, syms)))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

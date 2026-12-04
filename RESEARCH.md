@@ -5426,6 +5426,80 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The PR's head under the lid: the charger's wake is on record as dark, and the kernel panics in the suspend after it; a third build to name what panics (2026-12-04, afternoon)
+
+`7.3.0-s2rhd` (the second build, package 168c24a1) booted at 12:34 on the bundle of 12-03, whose device
+trees are the PR's of 11-30 and not this head's own. Rows and journal lines: `results/hd-20261204/lid-20261204/`.
+
+**The boot and the dry run.** The kernel boots and the session is usable. Two things differ from what the
+other kernels' boots were seen to do, neither compared further: `speakersafetyd` fails until systemd gives up
+(start-limit-hit), and the enclave driver logs "matching unavailable this boot" for the fingerprint sensor
+(its profile line reads "T6000/J316s" on this J314s). `sleep-test trace 1`, then `go 30` at 12:38:33: woke
+after 32 s, "boot object resumes 0 -> 1", wake source NUB.SPMISw3IRQ, 1071 crumbs and none unwritten (the
+same count as on s2rdw), the row `bf 6f 2f 00 00 04 9e` (0xbf: a full wake with no bit in the SMC's record,
+the alarm's; a 0x6f record, the dry run over), notes `a5 7e 03 01 80`, and "Bluetooth: hci0: firmware booted
+again after the sleep" after the wake.
+
+**The lid run (trace level 1).** On battery, the lid closed at 12:42:00.5, the journal's last line
+("Performing sleep operation 'suspend'") at 12:42:02.07, the charger in about a minute later (Corey; not
+timed). Corey opened the lid to the disk's password prompt: the Mac had restarted by itself, into the
+regular kernel, whose `uptime -s` reads 12:44:03. The rows there:
+
+    0x6000: 00 30 00 30 00 00 00 00 ea a2 29 c7 f3 00 00 00
+    0x8308: a5 7e 03 02 80
+
+- **0x6008 = 0xea: the wake was found dark, and the SMC's record had bit 42 alone, USB-C_plug.** The
+  charger's wake is on record now; until today it was inferred (12-03, 17:00: "a wake whose source isn't
+  recorded").
+- **The record, 0xa2: a crumb of the suspend phase (0x22), with the panic's bit.** The kernel panicked
+  while the devices of the sleep after the dark wake were being suspended. No 0x28 record followed: the
+  suspend phase never finished. Not the enclave's two panics, which leave 0x31 or 0x32.
+- **The crumb's device: crc16 0xf3c7, `28e080000.power-management:power-controller@248`** in that boot's
+  list, the PMGR's power domain `c0_usb31drd`. At level 1 the devices are handled side by side, so this is
+  the last callback that was started and says little about which one stopped the sleep. Its count ends in
+  0x29. With the dry run's 1071 and its four phases of 267 crumbs each, that would be crumb 2089, the 216th
+  of the first re-entry's suspend phase (arithmetic; the count's high byte is lost in the restart).
+- **The notes: attempt 2, step 0x7e.** The first sleep reached the platform's `.wake`; the sleep after it
+  never reached `.prepare`.
+
+**What that shows, and what it doesn't.**
+- With the head's Bluetooth fix the failure moved: s2rdw hung for good with a dark screen (twice), this
+  kernel panicked and the Mac came back by itself, within 2 min 3 s of the lid closing.
+- **What panicked isn't recorded.** A panic in a trace only adds its bit to the last crumb. It can be the
+  PM core's watchdog (a callback stuck for 60 s: possible by the times only if the charger went in by about
+  12:42:50, and it wasn't timed), an oops (a panic while a trace runs), or another `panic()`.
+- **Why the Mac restarted isn't shown either.** `CONFIG_PANIC_TIMEOUT` is 0 in this build: the kernel
+  itself doesn't restart after a panic. Something else did (a watchdog of the SoC's that nobody feeds any
+  more would fit; not looked at).
+- Read in the head's source, as leads and no more: its `bcm4377_suspend()` no longer waits for the firmware
+  boot the resume queued; it cancels it and does it in place (`bcm4377_recover_power_lost(bcm4377, true)`:
+  a close and an open of the HCI device under its request lock, with a PCI reset). And the USB-C side, which
+  is what a charger's plug event runs through, queues its work on the freezable queue that a dark wake
+  leaves frozen (`tipd`'s `resume_work`, `update_work` and `rearm_work`, dwc3's `drd_work`, the PHY's
+  `usb3_port_work`). Which of them a suspend callback waits for, if any, isn't shown.
+
+**The third build of s2rhd: the watchdog's and an oops's own records** (`results/hd-20261204/`, package
+5d054b0f). So that the next run says which of the three it was, and where:
+- **0x38..0x3d, from the PM core's watchdog, right before its panic, at any level:** crc16 of the stuck
+  device's name, and crc16 of the name of the function its task waits in, which is the first on its stack
+  that isn't the scheduler's or a lock's (the kernel's own rule for a task's wait channel), looked for past
+  the work and sleep helpers. The phase says which helper: 0x38 none (the function waits itself: a lock, a
+  completion, a timeout), 0x39 a flush of a work item, 0x3a a cancel of one, 0x3b `msleep()`, 0x3c a flush or
+  drain of a workqueue, 0x3d the task wasn't waiting at all. The function's two bytes are in the bytes that
+  outlast a restart; the device's crc keeps its low byte.
+- **0x37, from an oops while a trace runs:** the last crumb's two values and crc16 of the name of the
+  function the oops is in.
+- Any other panic in a trace leaves the last crumb with its bit, as before: a 0xa2 from this build is
+  neither the watchdog nor an oops.
+- `direct/dark-crumbs syms > FILE`, taken in the test boot beside `names`, is the list the function's crc is
+  looked up in (`decode --syms FILE`); it stays outside the repo like the names.
+- No new write path: both go through `pm_dark_detail()`, the detail records' writer, to the same six bytes.
+  `tests/dark_crumbs_test.py` runs the patch's own code over stacks given as names (176 checks).
+
+**Next:** the same run on the third build at trace level 2, where the devices are handled one at a time:
+the watchdog's record names the stuck device and where it waits; an oops's names the function; a plain
+0xa2 names the callback that was running when something else panicked. PLAN.md has the steps.
+
 ### A charger under the lid: the re-entry hangs in the Bluetooth driver's suspend, 2 in 2; upstream's head already has that fix (2026-12-04)
 
 **Upstream first** (aurora-silicon/linux#3534, read in the morning at Corey's request). The head is now
