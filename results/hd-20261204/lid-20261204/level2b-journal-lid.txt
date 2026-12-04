@@ -1,0 +1,11 @@
+Dec 04 14:11:30.623690 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 14:11:31.309695 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 686 ms held, valid floor 0 published
+Dec 04 14:11:38.378501 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 04 14:11:38.374862 systemd-logind[953]: Lid closed.
+Dec 04 14:11:38.430599 systemd-logind[953]: Suspending...
+Dec 04 14:11:38.440809 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=200% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 14:11:39.176760 systemd-sleep[8758]: Successfully froze unit 'user.slice'.
+Dec 04 14:11:39.185393 systemd-sleep[8762]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 04 14:11:39.797678 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1357 ms held, valid floor 0 published
+Dec 04 14:11:39.883805 systemd-sleep[8758]: Performing sleep operation 'suspend'...
+Dec 04 14:11:39.884662 kernel: PM: suspend entry (deep)

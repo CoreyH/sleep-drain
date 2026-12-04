@@ -59,6 +59,31 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-04, 14:45: it is an SError inside a faulting access; a fix to try in the WiFi driver's suspend is
+built** (RESEARCH.md, "The panic is an SError"). The record of 14:12 reads 0xb5 with `el1_abort`: a kernel
+access to a device faulted in the suspend after the dark wake, at the WiFi function's turn. The kernel patch
+now has (a) the fix candidate: the WiFi function's prepare callback waits up to 5 s for the probe its resume
+started after a deep sleep, and refuses the sleep if that isn't done (in the prepare phase, since the probe
+registers devices: the adversarial review); (b) record 0x34, which names the function whose
+access faulted. Next:
+- **Install the build** (Corey's password): `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd`,
+  then a restart.
+- **In that boot:** `dark-crumbs names > names-boot4.txt`, `dark-crumbs syms > syms-boot4.txt`, `notes`,
+  `sleep-test trace 2`, `go 30`, the rows saved. Then Corey's run as before, the charger's time noted, the
+  lid opened three minutes after it.
+- **Reading it.** Awake at the lid with a wake in the journal, "suspend during a probe: the probe is done
+  after N ms" and "the trace over after N re-entries": the fix works at level 2; then level 1, level 0
+  (`trace 0`: no crumbs, as a user has it), the lid-and-charger sequence a few times, a night. "... the sleep
+  is refused" and the Mac awake under the lid: the probe can't finish while user space is frozen; the fix
+  then has to keep the resume from probing in a dark wake, or do it in place as Bluetooth's does. 0xb4: the
+  function whose access faulted, and it isn't cured by the wait. 0xb8..0xbd: something is stuck in a
+  suspend or resume callback (the watchdog's record names it). A panic's mark on a crumb of the prepare
+  phase, or a sleep with no end: not read as the wait (it ends by itself after 5 s with a refusal in the log,
+  and a crumb says the phase and the device, no more); look at the device and the record.
+- **If it works, upstream** (Corey's OK for the post, no AI attribution): the three records and the change,
+  as a report on #3534 for the J314s with a patch its author can take or redo. One post, not three.
+- **After the tests:** `sleep-test restore`.
+
 **2026-12-04, 14:00: at level 2 the panic comes with the WiFi function's suspend running, and it is neither
 the watchdog nor an oops; the next build records every panic in a trace** (RESEARCH.md, "Level 2 on the
 third build"). The lead: an SError from an access to the WiFi function while its probe after the deep sleep

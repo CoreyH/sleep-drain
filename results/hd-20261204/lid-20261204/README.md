@@ -25,3 +25,13 @@ after the Mac had restarted by itself (`uptime -s`: 13:31:35). `level2-*`, named
 `ea a2 07 96 49 00 00`: dark, USB-C_plug; a panic after the suspend-phase crumb of crc16 0x4996,
 `0000:01:00.0`, the WiFi function, and no watchdog's or oops's record in its place. The line with the
 Bluetooth address is taken out of `level2-journal-go30.txt`.
+
+## Level 2 again, with a record for every panic (13:57 to 14:11)
+
+RESEARCH.md, "The panic is an SError". A boot of the build with records 0x35 and 0x36 (package 1f18a9c0):
+`go 30` at 14:09 (woke), Corey's run with the lid closed at 14:11:38 and the charger in at 14:12, the rows
+after the Mac had restarted by itself (`uptime -s`: 14:13:36). `level2b-*`. The row after the restart,
+`ea b5 96 0b a9 00 00`: dark, USB-C_plug; the record of a panic out of an SError, which interrupted the
+function with crc16 0xa90b (`el1_abort`, the handler of a synchronous abort in the kernel); the last crumb's
+device has a crc16 that ends in 0x96 (`0000:01:00.0` is one of ten). The lines with the Bluetooth address
+are taken out of the journals.

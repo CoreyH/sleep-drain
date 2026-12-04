@@ -167,7 +167,7 @@ static unsigned int stack_trace_save_tsk(struct task_struct *t, unsigned long *e
 	unsigned int i;
 
 	for (i = 0; i < stack_n && i < size; i++)
-		e[i] = 16 * (i + 2) - (i && !strcmp(stack[i - 1], "el1h_64_error") ? 8 : 0);
+		e[i] = 16 * (i + 2) - (i && (!strcmp(stack[i - 1], "el1h_64_error") || !strcmp(stack[i - 1], "el1h_64_sync")) ? 8 : 0);
 	return i;
 }
 static unsigned int stack_trace_save(unsigned long *e, unsigned int size, unsigned int skip)
@@ -661,6 +661,21 @@ def stuck_checks(tmp, written, hrow):
           "s2rhd: a panic out of an SError in a trace: 0x35 with the function it interrupted, in the panic's own write", ([f"{x:02x}" for x in seven], n))
     check("out of an SError" in later and "crc16 " + f"{f:#06x}" in later and f"one of {devs[0]}, {twin}" in later and "PANICKED" in later,
           "s2rhd: the SError's record after a restart: the function's crc16 (not in this list), the device to its low byte", later)
+    # the run of 12-04, 14:12: the SError arrived inside the handling of a synchronous abort
+    inabort = serr + ["el1_abort", "el1h_64_sync_handler", "el1h_64_sync", "brcmf_pcie_read_tcm32 [brcmfmac]", "brcmf_pcie_send_mb_data [brcmfmac]"]
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(inabort)), *inabort, "p")
+    later = both(seven)[1]
+    f = crc("brcmf_pcie_read_tcm32")
+    check(seven[1] == 0x34 | 0x80 and seven[3] | seven[4] << 8 == f and "inside the handling of a synchronous abort" in later and f"crc16 {f:#06x}" in later,
+          "s2rhd: an SError inside a synchronous abort's handling: 0x34 with the function whose access faulted", (seven, later))
+    other = serr + ["el1_abort", "some_driver_function", "el1h_64_sync", "an_older_fault"]
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(other)), *other, "p")
+    check(seven[1] == 0x35 | 0x80 and seven[3] | seven[4] << 8 == crc("el1_abort"),
+          "s2rhd: with anything but the abort's own handlers between the two entries it stays 0x35 and what the SError interrupted", seven)
+    cut = inabort[:-2]
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(cut)), *cut, "p")
+    check(seven[1] == 0x35 | 0x80 and seven[3] | seven[4] << 8 == crc("el1_abort"),
+          "s2rhd: a stack that ends at the abort's entry has nothing past it: 0x35 and what the SError interrupted", seven)
     seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top) + 2), *top, "hci_dev_close_sync [bluetooth]", "bcm4377_recover_power_lost", "p")
     later = both(seven)[1]
     check(seven[1] == 0x36 | 0x80 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and "panic() called from hci_dev_close_sync (crc16" in later

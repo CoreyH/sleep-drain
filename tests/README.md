@@ -29,8 +29,8 @@ used to sit in CLAUDE.md, entry for entry):
   of a record's eight writes, the panic bit, the steps, the detail records with the value a restart takes, and
   the wake's reason at 0x6008. The third build's two records run the patch's own code over a stack given as
   names: the watchdog's stuck callback (0x38..0x3d: each kind of wait, a task that runs, a stack with nothing
-  on it, level 0), an oops in a trace (0x37) and any other panic in one (0x35 out of an SError, 0x36 with
-  `panic()`'s caller), each decoded with a `--names` and a `--syms` file. The harness's symbol lookup gives the
+  on it, level 0), an oops in a trace (0x37) and any other panic in one (0x35 out of an SError, 0x34 where that SError
+  arrived inside a synchronous abort's handling, 0x36 with `panic()`'s caller), each decoded with a `--names` and a `--syms` file. The harness's symbol lookup gives the
   next function's name for a return address that isn't asked for less 1.
 - `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
   against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
