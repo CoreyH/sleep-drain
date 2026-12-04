@@ -110,8 +110,9 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
 - **Done 12-03, 16:53-17:00 (RESEARCH.md, "The second build, untraced"):** step 2 woke (32 s, untraced).
   Step 3 ended dark, its wake's source not recorded: a first lid sleep was ended by the lid at 58 s, a second
   began at 17:00:03 and the Mac was restarted with the power key; the notes read attempt 3, step 0x7e (back
-  from the sleep, no next `.prepare`), and no panic record. Whether the charger went in before the end is
-  asked of Corey: only then does it count as a run of the SMC change. **Next is step 4**, with Corey, in the morning: **the Mac as left** has the
+  from the sleep, no next `.prepare`), and no panic record. Whether the charger went in while the Mac was
+  still asleep under the closed lid, the lid and the keys untouched until after, is asked of Corey: only
+  then does it count as a run of the SMC change. In the next run the time of the plug is noted. **Next is step 4**, with Corey, in the morning: **the Mac as left** has the
   regular kernel running, the bundle live and `aurora-test-s2rdw` selected for the next start. In that
   boot: `sleep-test trace 1`, `go 30` (the dry run of level 1), the rows saved, then the lid, the charger
   60 s later, two minutes, the lid. Ask what was done at 16:59 (the lid opened at 58 s: on purpose?).

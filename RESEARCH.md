@@ -5458,8 +5458,11 @@ on battery at 77%, `radios-off` and `off-after` set (not armed: deep).
 the platform's `.wake` and the next sleep's `.prepare`: in that wake's device resume, or in the next sleep's
 device prepare and suspend (the SMC's guard is in there). **What woke it isn't recorded**: 0x7e says the
 platform woke, not why; the journal stops at the suspend, with `ac=0`; whether and when the charger went in
-is Corey's to say (asked). Until then this isn't a failed test of the SMC change: it is one if the charger
-went in under the closed lid, and something else if the lid or a key ended that sleep. Whether a re-entry
+is Corey's to say (asked). Until then this isn't a failed test of the SMC change. It is one only if the charger
+went in while the Mac was still asleep under the closed lid, with the lid and the keys untouched until
+after: a charger put into a Mac that had already woken and hung, or a sleep ended by the lid or a key,
+is something else. Nothing recorded can tell these apart: the next run has to (the time of the plug noted,
+and the charger's own light or the keyboard's looked at before the lid is touched). Whether a re-entry
 was tried at all is what the crumbs are for (level 1, then 2).
 
 ### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
