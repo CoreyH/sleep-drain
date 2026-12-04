@@ -5479,7 +5479,7 @@ regular kernel, whose `uptime -s` reads 12:44:03. The rows there:
   `usb3_port_work`). Which of them a suspend callback waits for, if any, isn't shown.
 
 **The third build of s2rhd: the watchdog's and an oops's own records** (`results/hd-20261204/`, package
-5d054b0f). So that the next run says which of the three it was, and where:
+907e3605). So that the next run says which of the three it was, and where:
 - **0x38..0x3d, from the PM core's watchdog, right before its panic, at any level:** crc16 of the stuck
   device's name, and crc16 of the name of the function its task waits in, which is the first on its stack
   that isn't the scheduler's or a lock's (the kernel's own rule for a task's wait channel), looked for past
@@ -5494,7 +5494,28 @@ regular kernel, whose `uptime -s` reads 12:44:03. The rows there:
 - `direct/dark-crumbs syms > FILE`, taken in the test boot beside `names`, is the list the function's crc is
   looked up in (`decode --syms FILE`); it stays outside the repo like the names.
 - No new write path: both go through `pm_dark_detail()`, the detail records' writer, to the same six bytes.
-  `tests/dark_crumbs_test.py` runs the patch's own code over stacks given as names (176 checks).
+  `tests/dark_crumbs_test.py` runs the patch's own code over stacks given as names (182 checks).
+- **What the review of the change found** (one adversarial pass, all five taken before anything was
+  installed; the package was built again after them):
+  - A cancel was recorded as a flush: `__cancel_work_sync()` waits in `__flush_work()`, and the first
+    helper on the stack won. The outermost one does now; `disable_work_sync()` and its delayed twin are in
+    the list.
+  - Two watchdogs can fire in the same jiffy on two CPUs (two devices stuck on one cause; a 60 s timer's
+    slot is seconds wide) and would have shared the buffers and the writer: only the first writes.
+  - At level 1 a crumb from a device still being handled on another CPU could replace the record before the
+    panic stopped that CPU, and the panic's bit would then sit on an unrelated crumb: after a watchdog's
+    record, or an oops's that comes with a panic, no crumb is written any more.
+  - A stuck task that the watchdog's timer itself interrupted isn't walked (0x3d): the walk would start in
+    the handler.
+  - An oops at a pc outside the kernel's text (a call through a bad pointer) records its caller, from the
+    link register; an address without a symbol records 0.
+  - Left as they are: two writes that really coincide on two CPUs can still interleave on the SPMI
+    controller (the detail records take no lock, as before); the device's crc keeps only its low byte across
+    a restart (about seven names of 1757 share one); a 0x37 record no longer has the last crumb's phase.
+  - Checked and fine: the stack walk from the timer (as `show_stack()` there), the symbol's name being
+    column 3 of /proc/kallsyms in this build (no LTO, no CFI), `die()` calling the notifier with its
+    registers before it decides to panic, and a sleep without a watchdog or an oops behaving as in the second
+    build.
 
 **Next:** the same run on the third build at trace level 2, where the devices are handled one at a time:
 the watchdog's record names the stuck device and where it waits; an oops's names the function; a plain

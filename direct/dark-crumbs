@@ -60,8 +60,11 @@ which it leaves the low byte:
       timeout); 0x39: in a flush of a work item that function called; 0x3a: in a cancel of one;
       0x3b: in msleep(); 0x3c: in a flush or drain of a workqueue; 0x3d: it wasn't waiting (it
       runs, or its stack gave nothing), and there is no function
-  0x37  an oops while a trace runs: the last crumb's device, and the function the oops is in
-Any other panic while a trace runs leaves the last crumb with bit 7, as before.
+  0x37  an oops while a trace runs: the last crumb's device, and the function the oops is in (its
+      caller, where the pc isn't in the kernel's text: a call through a bad pointer)
+The function's bytes read 0 where the kernel has no symbol for the address. Any other panic while
+a trace runs leaves the last crumb with bit 7, as before. After a watchdog's record, or an oops's
+that comes with a panic, the kernel writes no crumb any more: the record stays the last one.
 
 The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
 the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
@@ -250,6 +253,8 @@ def detail_device(lo: int, hi: int | None, names: list[str] | None) -> str:
 
 def detail_function(lo: int, hi: int, syms: list[str] | None) -> str:
     crc = lo | hi << 8
+    if not crc:
+        return "an address the kernel has no symbol for (the two bytes read 0)"
     if syms is None:
         return f"a function whose name has crc16 {crc:#06x}; no --syms file: it isn't named"
     hits = crc_hits(lo, hi, syms)

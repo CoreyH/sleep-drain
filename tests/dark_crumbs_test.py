@@ -90,7 +90,9 @@ def kernel_die():
 
 def without_stuck(writer):
     """s2rhd's writer less what its third build added: the last crumb's values kept, the stuck-callback record."""
-    out = writer.replace("static u8 dark_last[2];\t/* the last crumb's two values: a device's crc16, for most */\n", "", 1)
+    out = writer.replace("static u8 dark_last[2];\t/* the last crumb's two values: a device's crc16, for most */\n"
+                         "static bool dark_dying;\t/* a record of what the coming panic is stays the last one */\n", "", 1)
+    out = out.replace("\tif (READ_ONCE(dark_dying)) {\n\t\tmutex_unlock(&dark_crumb_lock);\n\t\treturn;\n\t}\n", "", 1)
     out = out.replace("\tif (fn(rec, sizeof(rec), false)) {\n\t\tWRITE_ONCE(dark_phase, phase);\n\t\tWRITE_ONCE(dark_last[0], a);\n"
                       "\t\tWRITE_ONCE(dark_last[1], b);\n\t} else {\n\t\tdark_skipped++;\n\t}\n",
                       "\tif (fn(rec, sizeof(rec), false))\n\t\tWRITE_ONCE(dark_phase, phase);\n\telse\n\t\tdark_skipped++;\n", 1)
@@ -159,12 +161,15 @@ static unsigned int stack_trace_save_tsk(struct task_struct *t, unsigned long *e
 }
 static int in_sched_functions(unsigned long a) { return !strncmp(stack[a - 1], "sched:", 6); }
 static int sprint_symbol_no_offset(char *buf, unsigned long a) { return sprintf(buf, "%%s", stack[a - 1]); }
-struct pt_regs { unsigned long pc; };
+struct pt_regs { unsigned long regs[31]; unsigned long pc; };
 struct die_args { struct pt_regs *regs; };
 #define DIE_OOPS 1
 #define instruction_pointer(r) ((r)->pc)
+/* address 1 is the oops's function, 2 its caller; a name that starts with "bad:" isn't in the kernel's text */
+static int __kernel_text_address(unsigned long a) { return strncmp(stack[a - 1], "bad:", 4) != 0; }
 typedef int atomic_t;
 static int atomic_xchg(atomic_t *v, int n) { int o = *v; *v = n; return o; }
+static struct task_struct *current;
 %s
 /* lib/crc16.c's: CRC-16/ARC, bit by bit */
 static u16 crc16(u16 crc, const void *p, size_t len)
@@ -271,22 +276,25 @@ int main(int argc, char **argv)
 			i += 1;
 		} else if (kind == 'U') {	/* a wake whose SMC record wasn't read */
 			apple_sleep_dark_reason(0, false);
-		} else if (kind == 'T') {	/* "T DEVICE RUNNING N FRAME...": the watchdog finds DEVICE's callback stuck */
-			struct task_struct t = { strtol(argv[i + 2], NULL, 0) };
+		} else if (kind == 'T') {	/* "T DEVICE RUNNING N FRAME...": the watchdog finds DEVICE's callback stuck;
+						 * RUNNING 2: its task is the one the timer interrupted */
+			struct task_struct t = { strtol(argv[i + 2], NULL, 0) == 1 };
 
+			current = strtol(argv[i + 2], NULL, 0) == 2 ? &t : NULL;
 			stack_n = strtoul(argv[i + 3], NULL, 0);
 			for (unsigned int k = 0; k < stack_n; k++)
 				stack[k] = argv[i + 4 + k];
 			pm_dark_stuck(argv[i + 1], &t);
 			i += 3 + stack_n;
-		} else if (kind == 'O') {	/* "O FUNCTION": an oops in FUNCTION */
-			struct pt_regs regs = { 1 };
+		} else if (kind == 'O') {	/* "O FUNCTION CALLER": an oops in FUNCTION, called from CALLER */
+			struct pt_regs regs = { .pc = 1, .regs[30] = 2 };
 			struct die_args args = { &regs };
 
 			stack[0] = argv[i + 1];
-			stack_n = 1;
+			stack[1] = argv[i + 2];
+			stack_n = 2;
 			dark_die(NULL, DIE_OOPS, &args);
-			i += 1;
+			i += 2;
 #endif
 		}
 	}
@@ -553,16 +561,18 @@ def stuck_checks(tmp, written, hrow):
     for frames, phase, fn, what in (
             (sched + ["hci_dev_close_sync [bluetooth]", "bcm4377_recover_power_lost [hci_bcm4377]"], 0x38, "hci_dev_close_sync", "itself"),
             (["sched:__schedule", "sched:mutex_lock", "device_suspend"], 0x38, "device_suspend", "itself"),
-            (sched + ["__cancel_work_sync", "cancel_work_sync", "bcm4377_suspend [hci_bcm4377]"], 0x3A, "bcm4377_suspend", "cancel of a work item"),
+            (sched + ["__flush_work", "__cancel_work_sync", "cancel_work_sync", "bcm4377_suspend [hci_bcm4377]"], 0x3A, "bcm4377_suspend", "cancel of a work item"),
+            (sched + ["__flush_work", "__cancel_work_sync", "disable_delayed_work_sync", "bcm4377_suspend [hci_bcm4377]"], 0x3A, "bcm4377_suspend", "cancel of a work item"),
             (sched + ["cancel_delayed_work_sync", "dwc3_apple_sleep_prepare_work [dwc3_apple]"], 0x3A, "dwc3_apple_sleep_prepare_work", "cancel of a work item"),
             (sched + ["msleep", "atcphy_poll [phy_apple_atc]"], 0x3B, "atcphy_poll", "msleep()"),
             (sched + ["__flush_workqueue", "drain_workqueue", "hci_dev_close_sync [bluetooth]"], 0x3C, "hci_dev_close_sync", "flush or a drain of a workqueue"),
-            (sched + ["msleep", "__flush_work", "bcm4377_suspend"], 0x3B, "bcm4377_suspend", "msleep()")):
+            (sched + ["__flush_work", "msleep", "bcm4377_suspend"], 0x3B, "bcm4377_suspend", "msleep()")):
         seven, n = stuck(devs[1], frames)
         later = both(seven)[1]
         check(seven[1] == phase | 0x80 and seven[3] | seven[4] << 8 == crc(fn) and f"Where its task waits: {fn} (crc16" in later and what in later,
               f"s2rhd: a callback stuck in {frames[-1].split()[0]} below {frames[-2] if len(frames) > 1 else 'nothing'}: {phase:#04x}, {fn}", (seven, later))
     for frames, running, why in ((sched + ["bcm4377_suspend"], 1, "the task runs"), ([], 0, "no stack"),
+                                 (["pm_dark_stuck", "dpm_watchdog_handler", "bcm4377_suspend"], 2, "the task the timer interrupted"),
                                  (["sched:__schedule", "sched:schedule"], 0, "only the scheduler's functions"),
                                  (sched + ["__flush_work", "flush_work"], 0, "a flush and nothing above it")):
         seven, n = stuck(devs[2], frames, running)
@@ -579,20 +589,32 @@ def stuck_checks(tmp, written, hrow):
     check("no --syms file" in out and f"crc16 {crc('bcm4377_suspend'):#06x}" in out, "s2rhd: without --syms the function's crc16 is given", out)
 
     # an oops while a trace runs
-    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "dwc3_apple_sleep_prepare_work [dwc3_apple]", "p")
+    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "dwc3_apple_sleep_prepare_work [dwc3_apple]", "device_suspend", "p")
     now, later = both(seven)
     d, f = crc(devs[1]), crc("dwc3_apple_sleep_prepare_work")
     check(seven[1:6] == [0x37 | 0x80, d & 0xFF, f & 0xFF, f >> 8, d >> 8] and "an OOPS while a trace ran" in now
           and "in dwc3_apple_sleep_prepare_work (crc16" in now and f"whose {devs[1]}" in now and "in dwc3_apple_sleep_prepare_work (crc16" in later
           and "PANICKED" in later, "s2rhd: an oops in a trace: 0x37, the last crumb's device, the function it is in", (seven, now, later))
-    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "O", "second_one", "p")
+    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "x", "O", "second_one", "x", "p")
     check(seven[3] | seven[4] << 8 == crc("first_one"), "s2rhd: a second oops doesn't replace the first one's record", seven)
-    seven, n = written("l", "1", "q", "O", "first_one")
+    seven, n = written("l", "1", "q", "O", "first_one", "x")
     check(n == 0, "s2rhd: an oops outside a trace writes nothing", (seven, n))
-    seven, n = written("l", "0", "O", "first_one")
+    seven, n = written("l", "0", "O", "first_one", "x")
     check(n == 0, "s2rhd: an oops at level 0 writes nothing", (seven, n))
-    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("O", "first_one", "p"))
+    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("O", "first_one", "x", "p"))
     check(seven[1] == 0x39 | 0x80 and seven[3] | seven[4] << 8 == crc("bcm4377_suspend"), "s2rhd: an oops after the watchdog's record leaves it", seven)
+    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "bad:0x0", "bcm4377_suspend [hci_bcm4377]", "p")
+    check(seven[1] == 0x37 | 0x80 and seven[3] | seven[4] << 8 == crc("bcm4377_suspend") and "in bcm4377_suspend (crc16" in both(seven)[1],
+          "s2rhd: an oops at a pc outside the kernel's text records the caller", (seven, both(seven)[1]))
+    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "0xffff800012345678", "x", "p")
+    check(seven[1] == 0x37 | 0x80 and seven[3] == seven[4] == 0 and "no symbol" in both(seven)[1],
+          "s2rhd: an oops where kallsyms has no symbol records 0, and the decoder says so", (seven, both(seven)[1]))
+    seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "x", "d", "0x22", devs[2], "s", "0x28", "0", "0", "p")
+    check(seven[1] == 0x37 | 0x80 and seven[3] | seven[4] << 8 == crc("first_one") and n == 6 * 8 + 8 + 1,
+          "s2rhd: after an oops's record no later crumb or step replaces it", (seven, n))
+    seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("d", "0x22", devs[2], "T", devs[1], "0", "2", "msleep", "atcphy_poll", "p"))
+    check(seven[1] == 0x39 | 0x80 and seven[2] == crc(devs[0]) & 0xFF and seven[3] | seven[4] << 8 == crc("bcm4377_suspend"),
+          "s2rhd: after the watchdog's record neither a crumb nor a second watchdog replaces it", seven)
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "p")
     later = both(seven)[1]
     check(seven[1] == 0x22 | 0x80 and "neither the PM core's watchdog nor an oops" in later and f"device: {devs[1]}\n" in later,
