@@ -104,20 +104,25 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
-  kernel's plain entry for the next boot), `trace LEVEL` (how much `s2rdw` traces, 0 to 3; 0 is its default,
+  kernel's plain entry for the next boot), `trace LEVEL` (how much `s2rdw` or `s2rhd` traces, 0 to 3; 0 is its default,
   and above 0 the next deep sleep is a dry run of that level), `notes`, `status`, `restore` (the
   stock loader back, nothing selected). The experimental kernels are a fixed
   list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
-  branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`):
-  a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw`
-  leaves in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
+  branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`;
+  `s2rhd`, the PR's head of 12-03 with that patch carried over, `results/hd-20261204/`):
+  a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw` and `s2rhd`
+  leave in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
   after it, once a level asks for them (the full trace, level 3, ended a sleep
-  in a panic on 12-03: step up from 1), and the detail record it leaves before
-  a panic in a sleep at any level: `names` in the test boot before a run, `decode` with `notes`' 0x6000
-  row after the restart. The disk is writable in such a boot: a
+  in a panic on 12-03: step up from 1), and the detail record they leave before
+  a panic in a sleep at any level: `names` in the test boot before a run (the names change from boot to boot),
+  `decode` with `notes`' 0x6000 row after the restart, `decode --old` for a row `s2rdw` wrote.
+  **0x600d and 0x600e don't outlast a restart**: `s2rdw`'s records lose the crc's high byte and the
+  check byte to it; `s2rhd` puts the count's high byte and the check byte there, and keeps each wake's
+  reason at 0x6008. `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
+  panic. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
-  (`pkexec bash .../direct/install-direct.sh [NAME]`: the helper and the rule,
-  that kernel reinstalled, the aura bundle if it isn't the live one, and the
+  (`pkexec bash .../direct/install-direct.sh [NAME [--remove OTHER]]`: the helper and the rule,
+  another experimental kernel off `/boot` first if asked (it holds two), that kernel reinstalled, the aura bundle if it isn't the live one, and the
   kernel selected last; it stops at the first step that fails, with that
   step's status, and its transcript goes to `/var/log/sleep-drain/`), not by
   `install.sh`. `arm` needs the bundle as the live second stage, and neither it

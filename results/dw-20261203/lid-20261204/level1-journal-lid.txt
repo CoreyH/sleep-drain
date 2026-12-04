@@ -1,0 +1,8 @@
+Dec 04 11:00:56.228555 systemd-logind[952]: Lid closed.
+Dec 04 11:00:56.275361 systemd-logind[952]: Suspending...
+Dec 04 11:00:56.292948 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=97% sum=188% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 11:00:57.051301 systemd-sleep[32100]: Successfully froze unit 'user.slice'.
+Dec 04 11:00:57.061209 systemd-sleep[32104]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 04 11:00:57.704928 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1411 ms held, valid floor 0 published
+Dec 04 11:00:57.755078 systemd-sleep[32100]: Performing sleep operation 'suspend'...
+Dec 04 11:00:57.755914 kernel: PM: suspend entry (deep)

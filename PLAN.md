@@ -59,6 +59,35 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-04: the hang is the Bluetooth driver's, upstream's head has it fixed; the kernel `s2rhd` is built**
+(RESEARCH.md, "A charger under the lid: the re-entry hangs in the Bluetooth driver's suspend"). Two runs on
+`s2rdw` with crumbs, at trace levels 1 and 2: after the dark wake the kernel goes back to sleep (the SMC
+count's part) and hangs in `hci_bcm4377`'s suspend, which waits for a firmware boot queued on a work queue
+that a dark wake leaves frozen. The PR's head of 12-03, dea5e8b9, has that fixed through `main`. Next:
+- **`7.3.0-s2rhd`** (`results/hd-20261204/`): that head with our patch. Corey's prompt:
+  `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd --remove s2rcf` (the helper with the
+  new name, s2rcf off `/boot` for room, the kernel installed and selected; the bundle stays), then a restart.
+- **In that boot:** `direct/dark-crumbs names > FILE`, `sleep-test status` and `notes`; `sleep-test trace 1`;
+  `go 30` (the dry run; 0x6008 then reads 0xbf: a full wake, no bit in the SMC's record); the rows saved.
+  A kernel that doesn't boot, or a `go` that doesn't wake, is a result too: the head on this Mac, which
+  upstream asks for. Its trees aren't the bundle's: a boot problem that looks like the device tree's is the
+  cue for a bundle with its own.
+- **Then Corey's run**, as before: on battery, lid closed, charger in about 60 s later, two minutes, lid
+  opened. (a) It wakes at the lid: the journal has "wake record ... USB-C_plug", "dark wake N without a
+  sleep policy", the second sleep and "the trace over after N re-entries". (a') Awake under the closed lid
+  when it is opened (the screen on at once, no wake at the lid in the journal): the head took the dark wake
+  back for a second wakeup that was pending, and the journal says which. (b) Dark: wait until three
+  minutes after the charger went in (the watchdog's panic comes 60 s into a hang), look at caps lock, try
+  a short press of the power key, then the long one; the rows name the device with its whole crc16, and
+  0x6008 the wake's reason.
+- **If (a):** repeat it, and the lid closing during a sleep; an untraced run (`trace 0`); a night. Then
+  upstream, with Corey's OK for each post and no AI attribution: the exact-head J314s rows they ask for, the
+  SMC count as a patch (with a cap on dark wakes in a row without a policy and the reply-vector note), the
+  T6000 wake reasons as device tree properties, which is how that head wants them.
+- **Open:** which of level 3's crumbs ends the enclave's sleep (late, noirq or early: only if needed);
+  whether anything but the boot chain clears 0x600d and 0x600e; a bundle with the head's own device trees.
+- **After the tests:** `sleep-test restore`.
+
 **2026-12-03, evening: fixing the lid-and-charger failure ourselves; the kernel `s2rdw` is built**
 (RESEARCH.md, "Why the test branch stays awake under the lid"). Corey: "why not try to solve these things
 ourselves". The refusal's cause is read out of the source (the SMC driver counts a dark wake only on a board
