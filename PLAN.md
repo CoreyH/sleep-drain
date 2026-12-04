@@ -112,7 +112,9 @@ PMU's scratch through a dark wake and the sleep after it. Next, in order:
   began at 17:00:03 and the Mac was restarted with the power key; the notes read attempt 3, step 0x7e (back
   from the sleep, no next `.prepare`), and no panic record. Whether the charger went in while the Mac was
   still asleep under the closed lid, the lid and the keys untouched until after, is asked of Corey: only
-  then does it count as a run of the SMC change. In the next run the time of the plug is noted. **Next is step 4**, with Corey, in the morning: **the Mac as left** has the
+  then does it count as a run of the SMC change. The next run's own evidence is the crumb: a
+  record without the dry run's bit means the wake was dark (a port's, the lid closed); the dry run's record
+  still there means inconclusive. **Next is step 4**, with Corey, in the morning: **the Mac as left** has the
   regular kernel running, the bundle live and `aurora-test-s2rdw` selected for the next start. In that
   boot: `sleep-test trace 1`, `go 30` (the dry run of level 1), the rows saved, then the lid, the charger
   60 s later, two minutes, the lid. Ask what was done at 16:59 (the lid opened at 58 s: on purpose?).

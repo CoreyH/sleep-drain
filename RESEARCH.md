@@ -5461,8 +5461,13 @@ platform woke, not why; the journal stops at the suspend, with `ac=0`; whether a
 is Corey's to say (asked). Until then this isn't a failed test of the SMC change. It is one only if the charger
 went in while the Mac was still asleep under the closed lid, with the lid and the keys untouched until
 after: a charger put into a Mac that had already woken and hung, or a sleep ended by the lid or a key,
-is something else. Nothing recorded can tell these apart: the next run has to (the time of the plug noted,
-and the charger's own light or the keyboard's looked at before the lid is touched). Whether a re-entry
+is something else. Nothing recorded can tell these apart, and a noted time of the plug or a look at the lights wouldn't
+either. What does, in a traced run: the kernel writes a crumb without the dry run's bit only while a wake
+is dark (the sleep driver found a port's reasons alone with the lid closed) and through the sleep after it.
+So a record at 0x6009 that isn't the dry run's says the wake was a port's with the lid closed, and 0x20 or
+a suspend-side phase in it says the re-entry was reached. A row that still holds the dry run's last record
+(0x2f with bit 6) leaves the run inconclusive: no dark wake got as far as its first traced callback, or
+the wake wasn't dark. Whether a re-entry
 was tried at all is what the crumbs are for (level 1, then 2).
 
 ### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
