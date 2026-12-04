@@ -5426,7 +5426,7 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
-### The second build, untraced: a plain sleep wakes; a charger under the lid still ends dark, with the fix in (2026-12-03, 17:00)
+### The second build, untraced: a plain sleep wakes; a lid run ends dark after a wake whose source isn't recorded (2026-12-03, 17:00)
 
 `results/dw-20261203/lidrun1/`. The second boot of `7.3.0-s2rdw` (16:53, the second build, `trace: level 0`),
 on battery at 77%, `radios-off` and `off-after` set (not armed: deep).
@@ -5434,7 +5434,9 @@ on battery at 77%, `radios-off` and `off-after` set (not armed: deep).
 - **16:53:58, `sleep-test go 30`: woke after 32 s** (`boot object resumes 0 -> 1`, wake source
   `NUB.SPMISw3IRQ`, "the enclave is back from its sleep request"). Notes after it `a5 7e 03 01 80`; the row
   at 0x6009 unchanged. So this source with the SMC change and the idle hooks sleeps and wakes as `s2rcf`
-  does; the afternoon's panic belongs to the full trace (once each way: one sleep traced, one not).
+  does. Two sleeps, two things changed between them: the first build traced in full ended in the panic,
+  the second build untraced woke. The full trace is the suspect, not shown to be the cause: the second
+  build hasn't been run at level 3.
 - **16:58:35, the lid closed, a deep sleep through systemd; 16:59:35, awake again**: `wake source:
   SMC.OutboxNotEmpty`, "lid open ... at +57633 ms in sleep: wakeup", `boot object resumes 1 -> 2`. A full
   wake by the lid, 58 s in. No charger in it (`ac=0` before and after).
@@ -5452,12 +5454,13 @@ on battery at 77%, `radios-off` and `off-after` set (not armed: deep).
   panic was recorded between that wake and the end (an oops isn't a panic at level 0, and a hang or a reset
   leaves nothing).
 
-**What it shows and doesn't:** with the SMC change in, the Mac still ends dark after a wake under the lid,
-somewhere between the platform's `.wake` and the next sleep's `.prepare`: in the dark wake's device resume,
-or in the next sleep's device prepare and suspend (the SMC's guard, which now waits, is in there). The
-journal has nothing of it, as before. Whether the wake was the charger's isn't recorded either: the charger
-was to go in about 60 s after the lid, and the journal stops at the suspend. So the change didn't cure it,
-once; whether the re-entry was tried at all is what the crumbs are for (level 1, then 2).
+**What it shows and doesn't:** a lid run on the second build ended dark after a wake, somewhere between
+the platform's `.wake` and the next sleep's `.prepare`: in that wake's device resume, or in the next sleep's
+device prepare and suspend (the SMC's guard is in there). **What woke it isn't recorded**: 0x7e says the
+platform woke, not why; the journal stops at the suspend, with `ac=0`; whether and when the charger went in
+is Corey's to say (asked). Until then this isn't a failed test of the SMC change: it is one if the charger
+went in under the closed lid, and something else if the lid or a key ended that sleep. Whether a re-entry
+was tried at all is what the crumbs are for (level 1, then 2).
 
 ### The trace's dry run ended in a panic at the enclave's sleep request; the trace is off by default now, in levels (2026-12-03, 16:16)
 
