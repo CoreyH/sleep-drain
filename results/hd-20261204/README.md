@@ -17,6 +17,13 @@ is for.
     of each wake the SMC's driver gets to, from trace level 1.
   - `drivers/soc/apple/pm_shim.c`, `kernel/power/suspend.c`: the detail records' values in the order that
     puts the one a reader can do without where a restart takes it.
+  - The third build (12-04, afternoon; RESEARCH.md, "The PR's head under the lid"), in `kernel/power/suspend.c`
+    with one call in `drivers/base/power/main.c`'s watchdog: a detail record 0x38..0x3d for the
+    watchdog's panic (crc16 of the stuck device's name and of the name of the function its task waits in) and
+    0x37 at an oops that a running trace makes a panic (the last crumb's values and crc16 of the function's
+    name). Both are noted where they happen and written by the panic's notifier, when the other CPUs are
+    stopped, through `pm_dark_detail()` to the same six bytes.
+- `lid-20261204/`: the first lid-and-charger run on this kernel (its second build).
 - `build.sh`: how it was built (it refuses a tree that isn't dea5e8b9 with exactly that patch). The config
   is s2rdw's with `olddefconfig` and the PM core's watchdog on (`CONFIG_DPM_WATCHDOG`, 60 s): a device
   callback that hangs is a panic, and so a mark in the PMU, where the hang of 12-04 left only a dark screen.

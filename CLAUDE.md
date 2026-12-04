@@ -116,6 +116,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   in a panic on 12-03: step up from 1), and the detail record they leave before
   a panic in a sleep at any level: `names` in the test boot before a run (the names change from boot to boot),
   `decode` with `notes`' 0x6000 row after the restart, `decode --old` for a row `s2rdw` wrote.
+  `s2rhd`'s third build also names a function, by the crc16 of its name: where the task of a callback the
+  watchdog found stuck is waiting, or where an oops in a trace happened. For that, `dark-crumbs syms > FILE`
+  in the test boot too, and `decode --names FILE --syms FILE`.
   **0x600d and 0x600e don't outlast a restart**: `s2rdw`'s records lose the crc's high byte and the
   check byte to it; `s2rhd` puts the count's high byte and the check byte there, and keeps each wake's
   reason at 0x6008. `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a

@@ -1,5 +1,5 @@
 diff --git i/drivers/base/power/main.c w/drivers/base/power/main.c
-index fac092cb5588..422d2f0c49bc 100644
+index fac092cb5588..0fda066d5fda 100644
 --- i/drivers/base/power/main.c
 +++ w/drivers/base/power/main.c
 @@ -497,6 +497,20 @@ static void dpm_show_time(ktime_t starttime, pm_message_t state, int error,
@@ -34,7 +34,15 @@ index fac092cb5588..422d2f0c49bc 100644
  	calltime = initcall_debug_start(dev, cb);
  
  	pm_dev_dbg(dev, state, info);
-@@ -693,8 +711,10 @@ bool dev_pm_skip_resume(struct device *dev)
+@@ -609,6 +627,7 @@ static void dpm_watchdog_handler(struct timer_list *t)
+ 	if (wd->fatal) {
+ 		unsigned int this_cpu = smp_processor_id();
+ 
++		pm_dark_stuck(dev_name(wd->dev), wd->tsk);	/* local */
+ 		dev_emerg(wd->dev, "**** DPM device timeout ****\n");
+ 		show_stack(wd->tsk, NULL, KERN_EMERG);
+ 		if (dpm_watchdog_all_cpu_backtrace)
+@@ -693,8 +712,10 @@ bool dev_pm_skip_resume(struct device *dev)
  
  static bool is_async(struct device *dev)
  {
@@ -46,7 +54,7 @@ index fac092cb5588..422d2f0c49bc 100644
  }
  
  static bool __dpm_async(struct device *dev, async_func_t func)
-@@ -1308,6 +1328,7 @@ static void device_complete(struct device *dev, pm_message_t state)
+@@ -1308,6 +1329,7 @@ static void device_complete(struct device *dev, pm_message_t state)
  
  	if (callback) {
  		pm_dev_dbg(dev, state, info);
@@ -54,7 +62,7 @@ index fac092cb5588..422d2f0c49bc 100644
  		callback(dev);
  	}
  
-@@ -2240,8 +2261,10 @@ static int device_prepare(struct device *dev, pm_message_t state)
+@@ -2240,8 +2262,10 @@ static int device_prepare(struct device *dev, pm_message_t state)
  	if (!callback && dev->driver && dev->driver->pm)
  		callback = dev->driver->pm->prepare;
  
@@ -431,10 +439,10 @@ index 6e8c76922fde..75ff23fc3deb 100644
  {
  }
 diff --git i/include/linux/suspend.h w/include/linux/suspend.h
-index 2fcb35287822..eb4d4576043b 100644
+index 2fcb35287822..766631f11666 100644
 --- i/include/linux/suspend.h
 +++ w/include/linux/suspend.h
-@@ -275,6 +275,29 @@ static inline bool pm_dark_wake(void)
+@@ -275,6 +275,31 @@ static inline bool pm_dark_wake(void)
  	return !!(pm_suspend_global_flags & PM_SUSPEND_FLAG_DARK_WAKE);
  }
  
@@ -448,6 +456,8 @@ index 2fcb35287822..eb4d4576043b 100644
 +void pm_dark_crumb(u8 phase, const char *name);
 +void pm_dark_step(u8 phase, u8 a, u8 b);
 +void pm_dark_detail(u8 phase, u8 p0, u8 p1, u8 p2, u8 p3);
++struct task_struct;
++void pm_dark_stuck(const char *name, struct task_struct *tsk);
 +
 +/* Level 0, the default: nothing is traced, and every hook below does nothing. */
 +static inline bool pm_dark_tracing(void)
@@ -464,23 +474,25 @@ index 2fcb35287822..eb4d4576043b 100644
  /* Suspend-to-idle state machnine. */
  enum s2idle_states {
  	S2IDLE_STATE_NONE,      /* Not suspended/suspending. */
-@@ -329,6 +352,11 @@ static inline void pm_set_dark_wake_irq(unsigned int irq) {}
+@@ -329,6 +354,13 @@ static inline void pm_set_dark_wake_irq(unsigned int irq) {}
  static inline void pm_set_dark_wake(void) {}
  static inline void pm_consume_dark_wake(void) {}
  static inline bool pm_dark_wake(void) { return false; }
 +static inline void pm_dark_crumb(u8 phase, const char *name) {}
 +static inline void pm_dark_step(u8 phase, u8 a, u8 b) {}
 +static inline void pm_dark_detail(u8 phase, u8 p0, u8 p1, u8 p2, u8 p3) {}
++struct task_struct;
++static inline void pm_dark_stuck(const char *name, struct task_struct *tsk) {}
 +static inline bool pm_dark_tracing(void) { return false; }
 +static inline bool pm_dark_one_at_a_time(void) { return false; }
  static inline bool pm_suspend_default_s2idle(void) { return false; }
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index 93de42d73120..c65e6e979a13 100644
+index 93de42d73120..c5c24e92972a 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
-@@ -31,6 +31,10 @@
+@@ -31,6 +31,17 @@
  #include <linux/compiler.h>
  #include <linux/moduleparam.h>
  #include <linux/fs.h>
@@ -488,10 +500,17 @@ index 93de42d73120..c65e6e979a13 100644
 +#include <linux/mutex.h>
 +#include <linux/panic.h>
 +#include <linux/panic_notifier.h>
++#include <linux/kallsyms.h>
++#include <linux/kdebug.h>
++#include <linux/notifier.h>
++#include <linux/ptrace.h>
++#include <linux/sched.h>
++#include <linux/sched/debug.h>
++#include <linux/stacktrace.h>
  
  #include "power.h"
  
-@@ -548,9 +552,11 @@ int suspend_devices_and_enter(suspend_state_t state)
+@@ -548,9 +559,11 @@ int suspend_devices_and_enter(suspend_state_t state)
  	suspend_test_start();
  	error = dpm_suspend_start(PMSG_SUSPEND);
  	if (error) {
@@ -503,7 +522,7 @@ index 93de42d73120..c65e6e979a13 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -596,6 +602,208 @@ static void suspend_finish(void)
+@@ -596,6 +609,347 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -562,9 +581,25 @@ index 93de42d73120..c65e6e979a13 100644
 + *         out
 + *   0x32  the enclave didn't power-gate after its answer: the error, 0, bit 1 DEV_DISABLE,
 + *         the power word's low byte
++ *   0x37  an oops that a running trace makes a panic: crc16() of the last crumb's device, low
++ *         byte first, then crc16() of the name of the function it happened in (the symbol of
++ *         its pc, as /proc/kallsyms has it, without the module; of its caller, if the pc isn't
++ *         in the kernel's text; 0 if there is no symbol), low byte first
++ *   0x38..0x3d  the PM core's watchdog found a device's callback stuck (a panic follows), at
++ *         any level: crc16() of the device's name, low byte first, then crc16() of the name
++ *         of the function its task waits in, low byte first: the first on its stack that is
++ *         neither the scheduler's nor a lock's. The phase says how it waits there: 0x38 in
++ *         that function itself (a lock, a completion, a timeout, usleep_range()), 0x39 in a
++ *         flush of a work item it called, 0x3a in a cancel of one, 0x3b in msleep(), 0x3c in
++ *         a flush or drain of a workqueue; 0x3d: the task wasn't waiting at all (it runs, or
++ *         its stack gave nothing), and the function's bytes are 0
 + *   0x3e  any other panic while a sleep is under way and nothing is traced: the low byte of
 + *         crc16() of its message, its first character, the crc's high byte, its length (255 at
 + *         most)
++ * Both are only noted where they happen, where another CPU may be using the SPMI controller,
++ * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once. Any
++ * other panic while a trace runs leaves the last crumb, with bit 7; so does one of these two
++ * whose record the PMU didn't take.
 + */
 +bool pm_dark_trace;
 +int pm_dark_level;
@@ -575,6 +610,9 @@ index 93de42d73120..c65e6e979a13 100644
 +core_param(pm_dark_dry_run, pm_dark_dry_run, bool, 0644);
 +static unsigned int dark_seq, dark_reentries, dark_skipped;
 +static u8 dark_phase;	/* of the last record that was written */
++static u8 dark_last[2];	/* the last crumb's two values: a device's crc16, for most */
++static u8 dark_cause[5];	/* what the coming panic is: a detail record for its notifier to write */
++static atomic_t dark_cause_once;
 +static u8 dark_dry;	/* 0x40 while the dry run is traced */
 +static int dark_oops_was = -1;
 +
@@ -603,10 +641,13 @@ index 93de42d73120..c65e6e979a13 100644
 +	rec[3] = a;
 +	rec[4] = b;
 +	rec[5] = pm_dark_check(rec);
-+	if (fn(rec, sizeof(rec), false))
++	if (fn(rec, sizeof(rec), false)) {
 +		WRITE_ONCE(dark_phase, phase);
-+	else
++		WRITE_ONCE(dark_last[0], a);
++		WRITE_ONCE(dark_last[1], b);
++	} else {
 +		dark_skipped++;
++	}
 +	mutex_unlock(&dark_crumb_lock);
 +}
 +
@@ -649,6 +690,85 @@ index 93de42d73120..c65e6e979a13 100644
 +}
 +EXPORT_SYMBOL_GPL(pm_dark_detail);
 +
++/* The name kallsyms has for @addr, without offset and module, as crc16(); 0 if it has none. */
++static u16 dark_sym_crc(unsigned long addr, char *sym)
++{
++	char *end;
++
++	sprint_symbol_no_offset(sym, addr);
++	if (sym[0] == '0' && sym[1] == 'x')
++		return 0;
++	end = strchr(sym, ' ');
++	if (end)
++		*end = 0;
++	return crc16(0, sym, strlen(sym));
++}
++
++static const struct {
++	const char *name;
++	u8 how;		/* 0: not a wait of its own, looked past without a mark */
++} dark_waiters[] = {
++	{ "__switch_to", 0 }, { "cpu_switch_to", 0 },
++	{ "__flush_work", 1 }, { "flush_work", 1 }, { "flush_delayed_work", 1 },
++	{ "flush_rcu_work", 1 },
++	{ "__cancel_work_sync", 2 }, { "cancel_work_sync", 2 },
++	{ "cancel_delayed_work_sync", 2 },
++	{ "disable_work_sync", 2 }, { "disable_delayed_work_sync", 2 },
++	{ "msleep", 3 }, { "msleep_interruptible", 3 },
++	{ "__flush_workqueue", 4 }, { "drain_workqueue", 4 },
++};
++
++/*
++ * The PM core's watchdog, right before its panic: the device whose callback is stuck and
++ * where its task waits (0x38..0x3d above). From the watchdog's timer; the task's stack is
++ * read as the watchdog's own show_stack() reads it. Nothing is written here, where another
++ * CPU may be using the SPMI controller: the record is left for the panic's notifier. Only
++ * the first cause counts: two devices stuck on one time out in the same jiffy on two CPUs.
++ * Of the helpers on the stack the outermost says how it waits (a cancel waits in a flush of
++ * its own).
++ */
++void pm_dark_stuck(const char *name, struct task_struct *tsk)
++{
++	static unsigned long entries[32];
++	static char sym[KSYM_SYMBOL_LEN];
++	u16 dev = crc16(0, name, strlen(name)), fn = 0;
++	unsigned int i, k, n = 0;
++	u8 how = 5;
++
++	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
++		return;
++	if (tsk != current && !task_is_running(tsk))
++		n = stack_trace_save_tsk(tsk, entries, ARRAY_SIZE(entries), 0);
++	for (i = 0; i < n; i++) {
++		u16 crc;
++
++		if (in_sched_functions(entries[i]))
++			continue;
++		crc = dark_sym_crc(entries[i], sym);
++		for (k = 0; k < ARRAY_SIZE(dark_waiters); k++)
++			if (!strcmp(sym, dark_waiters[k].name))
++				break;
++		if (k < ARRAY_SIZE(dark_waiters)) {
++			if (dark_waiters[k].how)
++				how = dark_waiters[k].how;
++			continue;
++		}
++		fn = crc;
++		if (how == 5)
++			how = 0;
++		break;
++	}
++	if (i >= n) {
++		how = 5;
++		fn = 0;
++	}
++	dark_cause[1] = dev;
++	dark_cause[2] = dev >> 8;
++	dark_cause[3] = fn;
++	dark_cause[4] = fn >> 8;
++	WRITE_ONCE(dark_cause[0], 0x38 + how);
++}
++
 +/* A trace is over: said in the log, and an oops is what it was before. */
 +static void dark_trace_end(int error)
 +{
@@ -679,11 +799,17 @@ index 93de42d73120..c65e6e979a13 100644
 +static int dark_panic(struct notifier_block *nb, unsigned long action, void *data)
 +{
 +	bool (*fn)(const u8 *rec, unsigned int n, bool atomic) = READ_ONCE(pm_dark_crumb_fn);
-+	u8 phase = READ_ONCE(dark_phase);
++	u8 phase = READ_ONCE(dark_phase), cause = READ_ONCE(dark_cause[0]);
 +	const char *msg = data;
 +
 +	if (!fn)
 +		return NOTIFY_DONE;
++	/* The watchdog's or an oops's record, with bit 7 at once; not taken: the mark on what is there. */
++	if (cause) {
++		pm_dark_detail(cause | 0x80, dark_cause[1], dark_cause[2], dark_cause[3], dark_cause[4]);
++		if (READ_ONCE(dark_phase) == (cause | 0x80))
++			return NOTIFY_DONE;
++	}
 +	if (phase && (pm_dark_detail_phase(phase) || pm_dark_tracing())) {
 +		phase |= 0x80;
 +		fn(&phase, 1, true);
@@ -702,9 +828,41 @@ index 93de42d73120..c65e6e979a13 100644
 +	.priority = INT_MAX,
 +};
 +
++/*
++ * An oops while a trace runs and makes it a panic: where it happened (0x37 above), left for
++ * the panic's notifier to write, as the watchdog's.
++ */
++static int dark_die(struct notifier_block *nb, unsigned long action, void *data)
++{
++	static char sym[KSYM_SYMBOL_LEN];
++	struct die_args *args = data;
++	unsigned long pc;
++	u16 fn;
++
++	if (action != DIE_OOPS || !args || !args->regs || !pm_dark_tracing() ||
++	    !READ_ONCE(pm_dark_crumb_fn) || !panic_on_oops || atomic_xchg(&dark_cause_once, 1))
++		return NOTIFY_DONE;
++	/* A call through a bad pointer: the caller, from the link register. */
++	pc = instruction_pointer(args->regs);
++	if (!__kernel_text_address(pc))
++		pc = args->regs->regs[30];
++	fn = dark_sym_crc(pc, sym);
++	dark_cause[1] = READ_ONCE(dark_last[0]);
++	dark_cause[2] = READ_ONCE(dark_last[1]);
++	dark_cause[3] = fn;
++	dark_cause[4] = fn >> 8;
++	WRITE_ONCE(dark_cause[0], 0x37);
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block dark_die_nb = {
++	.notifier_call = dark_die,
++};
++
 +static int __init dark_panic_init(void)
 +{
 +	atomic_notifier_chain_register(&panic_notifier_list, &dark_panic_nb);
++	register_die_notifier(&dark_die_nb);
 +	return 0;
 +}
 +late_initcall(dark_panic_init);
@@ -712,7 +870,7 @@ index 93de42d73120..c65e6e979a13 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -649,16 +857,29 @@ static int enter_state(suspend_state_t state)
+@@ -649,16 +1003,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);
