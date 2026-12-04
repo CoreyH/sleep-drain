@@ -1,42 +1,58 @@
 #!/usr/bin/env python3
-"""dark-crumbs: read the crumbs the s2rdw kernel leaves in the PMU through a dark wake.
+"""dark-crumbs: read the crumbs the s2rhd and s2rdw kernels leave in the PMU through a dark wake.
 
 A dark wake (the kernel woke for something user space needn't see, such as a charger plugged in
 under a closed lid, and sleeps again) keeps user space frozen: a reset or a hang in it, or in the
-sleep after it, leaves nothing in the journal. The s2rdw kernel (results/dw-20261203/) writes
-six PMU scratch bytes instead, 0x6009..0x600e, and `sleep-test notes` shows them in its 0x6000
-row after the restart.
+sleep after it, leaves nothing in the journal. These kernels write a record of six PMU scratch
+bytes instead, 0x6009..0x600e, and `sleep-test notes` shows them in its 0x6000 row after the
+restart.
 
   dark-crumbs names [SYSFS] > FILE   every device name under /sys/devices, one a line: taken in a
-                                     boot of the kernel under test, before the run
-  dark-crumbs decode [--names FILE] BYTE...   the row's 16 bytes (0x6000..0x600f, hex), or the
-                                     whole "0x6000: ..." line of `sleep-test notes` as arguments
+                                     boot of the kernel under test, before the run (the names
+                                     differ from boot to boot: input4 in one is input2 in the next)
+  dark-crumbs decode [--old] [--names FILE] BYTE...   the row's 16 bytes (0x6000..0x600f, hex), or
+                                     the whole "0x6000: ..." line of `sleep-test notes` as
+                                     arguments; --old for a row the s2rdw kernel wrote
 
-Nothing here touches hardware. The layout is kernel/power/suspend.c's in the patch:
-  0x6009  phase; bit 6: a dry run (a deep sleep traced from its start, when asked for); bit 7:
-          the kernel panicked after the record was written
-  0x600a  0x600b  the count of crumbs so far in that boot, low byte first
-  0x600c  0x600d  a device's callback: crc16 of its name, low byte first; a step: two values
-  0x600e  a check byte over the other five, never 0; zeroed before a record is replaced and
-          written last, so a record cut short by a reset reads 0 there
+Nothing here touches hardware. The record is kernel/power/suspend.c's in the patch, +0 to +5:
+  +0  phase; bit 6: a dry run (a deep sleep traced from its start, when asked for); bit 7: the
+      kernel panicked after the record was written
+  +1 +2  the count of crumbs so far in that boot, low byte first
+  +3 +4  a device's callback: crc16 of its name, low byte first; a step: two values
+  +5  a check byte over the other five, never 0; zeroed before a record is replaced and written
+      last, so a record cut short reads 0 there
+
+0x600d and 0x600e don't outlast a restart: they take a write, read back in the same boot, and
+read 0 after any restart so far (the runs of November lost them three times; the records of
+2026-12-03 and 12-04 lost their last two bytes). So where the six bytes sit decides what a restart
+leaves:
+  s2rdw (results/dw-20261203/, --old): +0..+5 in order at 0x6009..0x600e. A restart takes the
+      crc's high byte and the check byte: the device is one of the names whose crc16 ends in the
+      low byte, and a whole record can't be told from one cut short.
+  s2rhd (results/hd-20261204/): +0 +1 +3 +4 at 0x6009..0x600c, then +2 and +5. A restart takes the
+      count's high byte and the check byte. The writer zeroes +5 and +0 first and writes +0 after
+      +1..+4: a first byte that isn't 0 says the bytes it stands for are whole. And 0x6008 holds
+      the reason of the last wake the SMC's driver read: bit 7 set, bit 6 the wake was found dark,
+      bits 0-5 the one bit set in the SMC's wake record (62: more than one, 63: none).
 
 How much the kernel traces is its pm_dark_level (`sleep-test trace LEVEL`; 0, the default, nothing):
 at 1 and 2 no crumb is written in the late, noirq and early phases, and only from 2 are the devices
 handled one at a time. The level isn't in the record: `sleep-test` logs it with each sleep.
 
-A detail record has 0x30..0x3f at 0x6009 and four values after it instead of a count and a crc. The
+A detail record has 0x30..0x3f in +0 and four values after it instead of a count and a crc. The
 kernel writes one right before a panic that would leave nothing else: 0x31 and 0x32 at the enclave's
 sleep request, 0x3e (with the message's crc16, length and first character) for any other panic
-while a sleep is under way and nothing is traced.
+while a sleep is under way and nothing is traced. A restart takes the value at 0x600d: the fourth
+in s2rdw's order, the second in s2rhd's, which puts the one it can do without there.
 
-The bytes outlast a restart and are only replaced by the next record: a record can be an earlier
-one's. Save the row in the test boot right before a run (after a dry run it ends in a 0x2f
-record); the same row after the restart means the run left no crumb, with one exception: a
-detail record has no count, so the same panic twice leaves the same bytes. A detail record that
-was already in the saved row is either that one kept or the same panic again, and these bytes
-can't tell which. The sleep driver's notes (the 0x8308 row: its step, and its attempt number,
-which counts a boot's sleeps) say how far this sleep got and no more: a sleep that hung at the
-same step without a panic leaves the old record too.
+The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
+the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
+row after the restart, less the two bytes a restart takes, means the run left no crumb, with one
+exception: a detail record has no count, so the same panic twice leaves the same bytes. A detail
+record that was already in the saved row is either that one kept or the same panic again, and
+these bytes can't tell which. The sleep driver's notes (the 0x8308 row: its step, and its attempt
+number, which counts a boot's sleeps) say how far this sleep got and no more: a sleep that hung at
+the same step without a panic leaves the old record too.
 """
 import os
 import sys
@@ -109,13 +125,13 @@ def errno(n: int) -> str:
     return f"-{n} ({ERRNO[n]})" if n in ERRNO else (f"-{n}" if n else "0")
 
 
-def panic_messages(crc: int, length: int, first: int) -> list[str]:
-    """The known messages a 0x3e record's three values fit."""
+def panic_messages(crc: int, length: int, first: int | None) -> list[str]:
+    """The known messages a 0x3e record's three values fit (two, if the first character was lost)."""
     hits = []
     for t in PANICS:
         for m in ([t.replace("%d", str(e)) for e in range(-200, 201)] if "%d" in t else [t]):
             b = m.encode()
-            if crc16(b) == crc and min(len(b), 255) == length and b[0] == first:
+            if crc16(b) == crc and min(len(b), 255) == length and first in (None, b[0]):
                 hits.append(m)
     return hits
 
@@ -130,7 +146,47 @@ NO_COUNT = ("A detail record has no count: the same panic twice leaves the same 
             "the same step without a panic leaves the old record as well.")
 
 
-def decode_detail(rec: list[int]) -> list[str]:
+# MBSW's bits on T6000, as the s2rhd kernel's table names them (Oliver Gregory's c02b26ef2581).
+REASONS = {0: "pwrbtn", 8: "lid", 9: "charger", 10: "codec", 11: "wifibt", 12: "trackpadkeyboard", 14: "sdconn",
+           40: "acattach", 41: "acdetach", 42: "USB-C_plug", 43: "USB2_plug", 44: "USB2_wake", 45: "aupo", 48: "rtc"}
+# The record's bytes (+0..+5, as kernel/power/suspend.c numbers them) that sit at 0x600d and 0x600e, which read 0
+# after a restart: by layout, the first of the two (the other is the check byte, +5, in both).
+LOST = {"old": 4, "new": 2}
+RESTART = ("0x600d and 0x600e read 0: they take a write and read back in the same boot and are lost in a restart "
+           "(the runs of November; the records of 2026-12-03 and 12-04).")
+
+
+def logical(row: list[int], old: bool) -> list[int]:
+    """The record as the kernel numbers its bytes, from the PMU's 0x6009..0x600e."""
+    r = row[9:15]
+    return r if old else [r[0], r[1], r[4], r[2], r[3], r[5]]
+
+
+def decode_reason(byte: int) -> list[str]:
+    """0x6008, the s2rhd kernel's: the reason of the last wake its SMC driver read, at trace level 1 or more."""
+    if byte == 0xA0:
+        return ["0x6008 reads 0xa0: the mark an earlier loader left there. No wake's reason has been written since "
+                "(the kernel writes one at each wake from trace level 1; as a reason 0xa0 would be bit 32 alone, "
+                "which has no name)."]
+    if not byte & 0x80:
+        return [f"0x6008 reads {byte:#04x}: not a wake's reason (bit 7 clear)"]
+    code = byte & 0x3F
+    if code == 63:
+        what = "no bit of the SMC's wake record was set (the PMU's alarm wakes like that)"
+    elif code == 62:
+        what = "more than one bit of the SMC's wake record was set"
+    else:
+        what = f"the SMC's wake record had bit {code} alone" + (f": {REASONS[code]}" if code in REASONS else ", which has no name here")
+    return [f"0x6008 reads {byte:#04x}: the last wake whose reason the kernel kept was {'DARK' if byte & 0x40 else 'a full one'}; {what}.",
+            "It is replaced at each wake: it is the reason of the wake the crumbs below follow only if no later wake "
+            "was reached. A wake found dark only after the SMC's driver read it would still read full here."]
+
+
+def lost_text(v: int | None, fmt: str = "{:#04x}") -> str:
+    return "lost in the restart" if v is None else fmt.format(v)
+
+
+def decode_detail(rec: list[int | None], old: bool) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
     if rec[0] & 0x80:
@@ -138,63 +194,83 @@ def decode_detail(rec: list[int]) -> list[str]:
     else:
         out.append("no panic mark (bit 7 of the first byte) though this record is only written right before one:")
     if phase == 0x31:
-        flags = [w for bit, w in ((1, "the enclave answered"), (2, "its power word has DEV_DISABLE"), (4, "the wait for the answer ran out")) if p[2] & bit]
-        if not p[2] & 1:
+        # s2rdw: the error, the reply's result, the flags, the power word; s2rhd: the error, the power word, the result, the flags
+        err, result, fl, word = (p[0], p[1], p[2], p[3]) if old else (p[0], p[2], p[3], p[1])
+        flags = [w for bit, w in ((1, "the enclave answered"), (2, "its power word has DEV_DISABLE"), (4, "the wait for the answer ran out")) if fl & bit]
+        if not fl & 1:
             flags.insert(0, "no answer was read")
-        out.append(f"detail 0x31: the enclave's sleep request FAILED after it was sent, error {errno(p[0])}; "
-                   f"the reply's result reads {p[1]:#04x}{' (0xff: none came)' if p[1] == 0xFF else ''}; " + ", ".join(flags) + "; " + power_word(p[3]))
+        out.append(f"detail 0x31: the enclave's sleep request FAILED after it was sent, error {errno(err)}; "
+                   f"the reply's result reads {result:#04x}{' (0xff: none came)' if result == 0xFF else ''}; " + ", ".join(flags) + "; "
+                   + (power_word(word) if word is not None else "the power word's low byte was lost in the restart"))
         out.append("That is pm_shim.c's sep_pm_commit_stop(), called from the sleep driver's .enter after its note 0x29: every "
                    "device was suspended, and the request is the entry's commit decision.")
     elif phase == 0x32:
         out.append(f"detail 0x32: the enclave answered its sleep request but did NOT power-gate, error {errno(p[0])}; "
-                   f"{'its power word has DEV_DISABLE; ' if p[2] & 2 else ''}" + power_word(p[3]))
+                   f"{'its power word has DEV_DISABLE; ' if p[2] & 2 else ''}"
+                   + (power_word(p[3]) if p[3] is not None else "the power word's low byte was lost in the restart"))
     elif phase == 0x3E:
-        crc = p[0] | p[1] << 8
+        # s2rdw: crc low, crc high, length, first character; s2rhd: crc low, first character, crc high, length
+        lo, hi, length, first = (p[0], p[1], p[2], p[3]) if old else (p[0], p[2], p[3], p[1])
+        crc = lo | hi << 8
         out.append(f"detail 0x3e: a panic while a sleep was under way and nothing was traced; its message has crc16 {crc:#06x}, "
-                   f"{'255 characters or more' if p[2] == 255 else str(p[2]) + ' characters'}, and starts with {chr(p[3])!r}")
-        hits = panic_messages(crc, p[2], p[3])
+                   f"{'255 characters or more' if length == 255 else str(length) + ' characters'}, and "
+                   + (f"starts with {chr(first)!r}" if first is not None else "its first character was lost in the restart"))
+        hits = panic_messages(crc, length, first)
         out.append("of the messages known here, that fits: " + "; ".join(repr(h) for h in hits) if hits else
                    "none of the messages known here fits (PANICS in this file): look for one of that length in the kernel's source")
     else:
-        out.append(f"detail {phase:#04x}: not one the kernel writes, though the check byte passes; the four values: "
-                   + " ".join(f"{x:02x}" for x in p))
+        out.append(f"detail {phase:#04x}: not one the kernel writes; the four values: "
+                   + " ".join(lost_text(x, "{:02x}") for x in p))
     out.append(NO_COUNT)
     return out
 
 
-def decode(row: list[int], names: list[str] | None) -> list[str]:
-    rec = row[9:15]
-    phase, seq = rec[0] & 0x7F, rec[1] | rec[2] << 8
-    a, b = rec[3], rec[4]
-    out = []
-    if not any(rec):
-        return ["no crumbs: 0x6009..0x600e read 0 (no dark wake since they were last cleared, or a kernel without them)"]
+def decode(row: list[int], names: list[str] | None, old: bool = False) -> list[str]:
+    rec: list[int | None] = list(logical(row, old))
+    out = [] if old else decode_reason(row[8])
+    if not any(row[9:15]):
+        return out + ["no crumbs: 0x6009..0x600e read 0 (no dark wake since they were last cleared, or a kernel without them)"]
+    raw = "the bytes at 0x6009..0x600e: " + " ".join(f"{x:02x}" for x in row[9:15])
+    other = LOST["old" if old else "new"]
     if rec[5] != check_byte(rec):
-        if rec[5] == 0:
+        loader = "the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c"
+        if rec[5] == 0 and rec[other] == 0 and (old or rec[0]):
+            # As every row read after a restart: the two bytes at 0x600d and 0x600e gone.
+            out.append(RESTART + (" Read as a record that lost them. This layout can't tell that from a record cut short "
+                                  "as it was written (a reset, or a PMU that didn't answer: then the bytes are a mix of "
+                                  f"that callback's and the one before it), nor from another writer's bytes ({loader})." if old else
+                                  " Read as a record that lost them: this layout writes the first byte after the three it "
+                                  "stands for, so with a first byte that isn't 0 those are whole."))
+            rec[other] = rec[5] = None
+        elif rec[5] == 0 and not old and rec[0]:
+            out.append("the check byte reads 0 and 0x600d doesn't: read in the boot that wrote it (a restart would have "
+                       "taken 0x600d too). Either this record's last write didn't happen, or the next record's first one, "
+                       "which zeroes the check byte, was its only one: the other bytes are one record's either way.")
+        elif rec[5] == 0:
             why = ("Incomplete or not the kernel's. One cause: a reset (or a PMU that didn't answer) cut a record "
-                   "short as it was written, since the writer zeroes the check byte first and writes it last; the "
-                   "other bytes are then a mix of that callback's and the one before it. Another: something else "
-                   "wrote here and left 0 at 0x600e (the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, "
-                   "e1, ee at 0x6009..0x600c).")
+                   "short as it was written: the writer zeroes the check byte" + ("" if old else " and the first byte")
+                   + " before anything else and writes " + ("it last" if old else "them last") + ". Another: something "
+                   f"else wrote here ({loader}).")
+            out += [f"not a whole record: the check byte reads 00{'' if old else ' and the first byte ' + format(rec[0], '02x')}.", why, raw]
+            return out
         else:
-            why = ("These aren't a record of the kernel's: something else wrote here (the loader's own crumbs, if it "
-                   "has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c).")
-        out = [f"not a whole record: the check byte reads {rec[5]:02x}, the other five give {check_byte(rec):02x}.", why,
-               "the bytes: " + " ".join(f"{x:02x}" for x in rec)]
-        if rec[0] & 0x80:
-            out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "
-                       "was being written (the loader's values have that bit too)")
-        return out
+            out += [f"not a whole record: the check byte reads {rec[5]:02x}, the other five give {check_byte(rec):02x}.",
+                    f"These aren't a record of the kernel's: something else wrote here ({loader}).", raw]
+            if rec[0] & 0x80:
+                out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "
+                           "was being written (the loader's values have that bit too)")
+            return out
     if rec[0] & 0x70 == 0x30:
-        return decode_detail(rec)
+        return out + decode_detail(rec, old)
     dry = bool(rec[0] & 0x40)
-    phase &= 0x3F
+    phase = rec[0] & 0x3F
+    a, b = rec[3], rec[4]
+    seq = f"crumb {rec[1] | rec[2] << 8}" if rec[2] is not None else f"a crumb whose number ends in {rec[1]:#04x} ({rec[1]}; the high byte was lost in the restart)"
     if rec[0] & 0x80:
         out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte):")
     if dry:
         out.append("in a dry run (bit 6): a deep sleep traced from its start whether its wake was dark or not")
     if phase in RESUME_PHASES or phase in SUSPEND_PHASES:
-        crc = a | b << 8
         if phase in RESUME_PHASES:
             what = (f"the resume, {RESUME_PHASES[phase]} phase" if dry else
                     f"a resume, {RESUME_PHASES[phase]} phase: the dark wake's, or the one after the sleep that followed it")
@@ -202,33 +278,40 @@ def decode(row: list[int], names: list[str] | None) -> list[str]:
             what = (f"the suspend, {SUSPEND_PHASES[phase]} phase" if dry else
                     f"the suspend, {SUSPEND_PHASES[phase]} phase, of the sleep after the dark wake")
         out.append(f"phase {phase:#04x}: {what}")
-        out.append(f"crumb {seq} of that boot, written before the callback of the device whose name has crc16 {crc:#06x}")
+        if b is None:
+            out.append(f"{seq} of that boot, written before the callback of a device whose name's crc16 ends in {a:#04x} (its high byte was lost in the restart)")
+        else:
+            out.append(f"{seq} of that boot, written before the callback of the device whose name has crc16 {a | b << 8:#06x}")
         if names is None:
             out.append("no --names file: the device isn't named")
         else:
-            hits = [n for n in names if crc16(n.encode()) == crc]
-            if hits:
-                out.append("device: " + ", ".join(hits) + (" (more than one name has that crc16)" if len(hits) > 1 else ""))
-            else:
+            hits = [n for n in names if (crc16(n.encode()) & 0xFF == a if b is None else crc16(n.encode()) == a | b << 8)]
+            if not hits:
                 out.append(f"device: none of the {len(names)} names in the file has that crc16 (a device that appeared "
                            "after the list was taken, such as a charger's, isn't in it)")
+            elif b is None:
+                out.append("device: one of " + ", ".join(hits) + " (the names whose crc16 ends in that byte; only one "
+                           "with a callback in that phase can be it)")
+            else:
+                out.append("device: " + ", ".join(hits) + (" (more than one name has that crc16)" if len(hits) > 1 else ""))
         out.append(STARTED)
         if phase == 0x11 and not dry:
             out.append(ASYNC_NOIRQ)
     elif phase == 0x20:
-        out.append(f"phase 0x20: \"dark wake: suspending again\" was reached, re-entry {a}; no device callback of the sleep after it had started (crumb {seq})")
+        out.append(f"phase 0x20: \"dark wake: suspending again\" was reached, re-entry {a}; no device callback of the sleep after it had started ({seq})")
     elif phase == 0x28:
-        out.append(f"phase 0x28: the devices' prepare and suspend callbacks were done (crumb {seq}), and no late or noirq callback had started; the platform's .prepare comes next, with the sleep driver's own notes at 0x8308")
+        out.append(f"phase 0x28: the devices' prepare and suspend callbacks were done ({seq}), and no late or noirq callback had started; the platform's .prepare comes next, with the sleep driver's own notes at 0x8308")
     elif phase == 0x2A:
-        out.append(f"phase 0x2a: the dry run had started, and no device callback of it had (crumb {seq})")
+        out.append(f"phase 0x2a: the dry run had started, and no device callback of it had ({seq})")
     elif phase == 0x2E:
-        out.append(f"phase 0x2e: the devices' suspend failed with error -{a} (crumb {seq})")
+        out.append(f"phase 0x2e: the devices' suspend failed with error -{a} ({seq})")
     elif phase == 0x2F:
-        out.append(f"phase 0x2f: a traced sleep was over, result {'-' + str(a) if a else '0'}; its wake was {'dark' if b else 'a full one'} (crumb {seq})")
+        wake = "whether its wake was dark was lost in the restart" if b is None else f"its wake was {'dark' if b else 'a full one'}"
+        out.append(f"phase 0x2f: a traced sleep was over, result {'-' + str(a) if a else '0'}; {wake} ({seq})")
         out.append("Nothing was being traced when the Mac last stopped, unless a dark wake died before its first crumb "
                    "(before the SMC's noirq resume): compare with the row saved before the run.")
     else:
-        out.append(f"phase {phase:#04x}: not one the kernel writes, though the check byte passes (crumb {seq})")
+        out.append(f"phase {phase:#04x}: not one the kernel writes ({seq})")
     return out
 
 
@@ -238,8 +321,10 @@ def main(argv: list[str]) -> int:
             print(name)
         return 0
     if len(argv) >= 3 and argv[1] == "decode":
-        args, names = argv[2:], None
-        if args[0] == "--names":
+        args, names, old = argv[2:], None, False
+        if args[0] == "--old":
+            old, args = True, args[1:]
+        if args and args[0] == "--names":
             if len(args) < 3:
                 print(__doc__, file=sys.stderr)
                 return 2
@@ -252,7 +337,7 @@ def main(argv: list[str]) -> int:
         except ValueError as e:
             print(f"dark-crumbs: {e}", file=sys.stderr)
             return 2
-        print("\n".join(decode(row, names)))
+        print("\n".join(decode(row, names, old)))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

@@ -5426,6 +5426,89 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A charger under the lid: the re-entry hangs in the Bluetooth driver's suspend, 2 in 2; upstream's head already has that fix (2026-12-04)
+
+**Upstream first** (aurora-silicon/linux#3534, read in the morning at Corey's request). The head is now
+dea5e8b9: `main` merged into the branch twice on 12-03 by DjDeveloperr, who lists what is still owed
+(exact-head J314s and J316s rows, our closed-lid charger hang, a Stage 2 device tree row, a J313 row).
+RyanTheTide's J316s resets on its first committed deep sleep, 2 in 2, on system firmware 26.2; he asked
+both of us for our firmware and how the notes are read after a reset. olivergreg hasn't answered; his test
+branch is still c02b26ef. Answered with Corey's OK ("you are free to post your reply when its ready"):
+issuecomment-7407303662, this Mac's firmware (26.6.2 / 13.5), the two lines that turn the notes on and the
+`dd` that reads them, and one thing read out of dea5e8b9 and not run: it has no T6000 wake reason map (the
+test branch's c02b26ef does), its t600x device trees have no `apple,wake-reasons`, so `apple_smc_probe()`
+falls back to T8140's table, with "lid" at bit 10 and "wifibt" at 23.
+
+**The runs** (`results/dw-20261203/lid-20261204/`), both on `7.3.0-s2rdw`, the second build, on battery:
+
+| | trace | the dry run (`go 30`) | Corey's run | the rows after the restart |
+|---|---|---|---|---|
+| boot 3 | level 1 | 10:21:53, woke after 32 s, 1071 crumbs, 0 not written | lid closed 11:00:56, charger about a minute later, lid opened: dark, power key | `22 05 07 cd 00 00`; notes `a5 7e 03 02 80` |
+| boot 4 | level 2 | 11:27:51, woke after 33 s, 1071 crumbs, 0 not written | lid closed 11:50:52, the same: dark, power key | `22 0d 07 57 00 00`; notes `a5 7e 03 02 80` |
+
+Corey didn't time the charger or look at caps lock: "crashed again the same way".
+
+**What the rows say.** Both records have phase 0x22 without the dry run's bit: a device's suspend
+callback in the sleep after a dark wake. So the lid sleep woke dark, the kernel went through "suspending
+again" and the prepare phase, and stopped among the suspend callbacks. The notes agree: attempt 2 (the
+dry run was 1), step 0x7e, no `.prepare` of a third. Crumb 1797 at level 1, 1805 at level 2.
+
+**0x600d and 0x600e were lost again, and that is now the reading.** Both records end `00 00` where the
+crc's high byte and the check byte were written, as the record of 12-03 did (`e4 46 04 9c 00 00`); each
+boot's dry-run record read back whole in that boot (`... 00 9e`). No device name has a crc16 of 0x00cd,
+0x0057 or 0x009c. The November runs lost the same two bytes three times and left it open whether a raw
+write after the commit didn't take or the boot chain clears them ("0x600d and 0x600e were lost a third
+time"); these three were written through the kernel's exchange while it ran. They don't outlast a restart.
+I laid the record out over them on 12-03 without looking that up. It also closes 12-03's open question
+(the PMU "didn't answer for a crumb's fifth byte"): it answered, and the restart took the byte. What it
+costs these two runs: the device is known by the low byte of its crc and by elimination, and a whole
+record can't be told from one cut short.
+
+**The device.** Of the names in each boot's list whose crc16 ends in the byte that is left, one has a
+callback in the suspend phase:
+- level 2 (one device at a time, so the last crumb is the callback the PM core was in): `0000:01:00.1`,
+  `dma1chan14`, `genpd:1:384000000.isp`. The PCI function is the BCM4387's Bluetooth, `hci_bcm4377`.
+- level 1: ten names, among them three PMGR power controllers (late and noirq callbacks only) and `input4`,
+  the trackpad's "Force Click" input device, whose suspend takes a lock and returns. At level 1 the PCI
+  devices suspend asynchronously, so their crumbs come early and the main thread goes on until it reaches a
+  device that waits for them: consistent with the same hang, by inference.
+
+**The cause, read in c02b26ef's `drivers/bluetooth/hci_bcm4377.c`.** After a deep sleep the function has
+lost its power; `bcm4377_resume()` queues `power_lost_work` (the firmware's boot) on `system_freezable_wq`.
+`bcm4377_suspend()` begins with `flush_work(&bcm4377->power_lost_work)`. In a dark wake nothing is thawed
+between the resume and the next suspend (`thaw_workqueues()` is in `thaw_processes()`, after the dark-wake
+loop), so the work never runs and the flush never returns. A hang with the kernel alive, not a reset: a dark
+screen for good. Nothing in it depends on the charger: any dark wake after a deep sleep does it.
+
+**Upstream's head has it fixed**, which is the confirmation: dea5e8b9's `bcm4377_suspend()` reads "A dark
+wake suspends again with workqueues still frozen, so the firmware boot queued by the last resume cannot
+run. Waiting for it would block forever: finish it here", and does `cancel_work_sync()` and the recovery
+in place. It came with `main`. The PR's kernel of 12-03 (305ef36c) and the test branch don't have it: the
+"dies, 2 in 2" of 12-03 midday and the lid run of 12-03 17:00 left the same notes (step 0x7e, no next
+`.prepare`) and are the same hang as far as the notes can say.
+
+**Not shown:** that the port that woke it was the charger's (Corey plugged it in about a minute after the
+lid; the record says a dark wake, not whose); that the Mac was hung and not off (nobody looked; the code
+says hung); that the SMC count does what it was written for (the re-entry was tried instead of refused,
+which is what it is for, but the wait itself was in a journal that never reached the disk).
+
+**The trace's levels.** Level 1 and level 2 each ran a dry run that woke. The full trace's panic of 12-03
+is then down to what only level 3 adds, crumbs in the late, noirq and early phases: one sleep each way.
+
+**The next kernel, `7.3.0-s2rhd`** (`results/hd-20261204/`): the PR's head, dea5e8b9, with our patch
+carried over (three conflicts: the SMC's wake call now takes an interrupt number; `sleep_notes_on()` asks
+for `derived` where it asked for `untested`; the probe's ops line). Still needed there: the SMC's count
+(the head's `apple_smc_dark_wake()` counts a dark wake, and is still only called with a sleep policy).
+Added: T6000's wake reason bits; the record laid out for what a restart takes (the phase, the count's low
+byte and the whole crc16 at 0x6009-0x600c; the count's high byte and the check byte at 0x600d-0x600e; the
+phase zeroed first and written after the rest, so that a record cut short reads 0 there without a check
+byte); the reason of each wake at 0x6008 (the byte the 11-16 OK covers that nothing used: bit 7, bit 6
+dark, the one bit of the SMC's wake record), written from level 1 in the SMC's noirq resume, the trace's only
+PMU write in that phase below level 3; and the PM core's watchdog at 60 s, so that a callback that hangs is a
+panic with its crumb. Its device trees differ from the bundle's (main's CPU tables and PMP nodes) and it
+runs on the bundle's. `direct/dark-crumbs decode` reads the new layout, `--old` the first; the test
+compiles the patch's own PMU writer and reads its records back as after a restart.
+
 ### The second build, untraced: a plain sleep wakes; a lid run ends dark after a wake whose source isn't recorded (2026-12-03, 17:00)
 
 `results/dw-20261203/lidrun1/`. The second boot of `7.3.0-s2rdw` (16:53, the second build, `trace: level 0`),

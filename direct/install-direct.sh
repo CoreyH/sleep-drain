@@ -1,9 +1,10 @@
 #!/bin/bash
-# As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME]): the sleep-test helper and its polkit rule
-# installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf or s2rdw: sleep-test's header says
-# what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the second stage swapped for
-# the unmodified aura bundle, unless the live one already is that file. The kernel packages and the bundle are local
-# builds, outside the repo (below).
+# As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME [--remove OTHER]]): the sleep-test helper and
+# its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw or s2rhd:
+# sleep-test's header says what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the
+# second stage swapped for the unmodified aura bundle, unless the live one already is that file. The kernel packages and
+# the bundle are local builds, outside the repo (below). --remove OTHER takes another experimental kernel off /boot
+# first, if it is installed: the partition (499 MiB) holds two of them, at about 75 MiB each, beside what is there.
 #
 # Everything it prints also goes to a new file in /var/log/sleep-drain, which only root can write and anyone can read.
 # The first required step that fails ends it, with that step's status, and nothing after it is tried. The order is
@@ -22,11 +23,30 @@ case $NAME in
 s2rpr) PKG=$L/pr3534-20261130/linux-s2rpr-7.3.0-s2rpr.pkg.tar.zst ;;
 s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
 s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
-*) echo "install-direct: NAME is s2rpr, s2rcf or s2rdw" >&2; exit 2 ;;
+s2rhd) PKG=$L/hd-20261204/linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst ;;
+*) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw or s2rhd" >&2; exit 2 ;;
 esac
-(($# <= 1)) || { echo "install-direct: one NAME at most" >&2; exit 2; }
-# One bundle for all: the t600x device trees of the kernels are the same files (checked when s2rcf and s2rdw were
-# built: each build.sh compares them with the PR's). Since 2026-12-03 it is the bundle of 11-30 built again on the
+# The packages the repo records by hash: results/<directory>/package.sha256.
+case $NAME in
+s2rdw) REC=dw-20261203 ;;
+s2rhd) REC=hd-20261204 ;;
+*) REC= ;;
+esac
+OTHER=
+if (($# == 3)) && [[ $2 == --remove ]]; then
+  OTHER=$3
+  case $OTHER in
+  s2rpr | s2rcf | s2rdw | s2rhd) ;;
+  *) echo "install-direct: --remove takes s2rpr, s2rcf, s2rdw or s2rhd" >&2; exit 2 ;;
+  esac
+  [[ $OTHER != "$NAME" ]] || { echo "install-direct: --remove $OTHER is the kernel to install" >&2; exit 2; }
+  [[ $(uname -r) != "7.3.0-$OTHER" ]] || { echo "install-direct: --remove $OTHER is the running kernel" >&2; exit 2; }
+elif (($# > 1)); then
+  echo "install-direct: [NAME [--remove OTHER]]" >&2; exit 2
+fi
+# One bundle for all: the t600x device trees of s2rpr, s2rcf and s2rdw are the same files (checked when s2rcf and
+# s2rdw were built: each build.sh compares them with the PR's). s2rhd's own differ (main's CPU frequency and PMP
+# tables, nothing of the sleep controller's) and it runs on the bundle's all the same: one variable, the kernel. Since 2026-12-03 it is the bundle of 11-30 built again on the
 # updated system (`ref-loader build`): the same aura binary (the first 4063232 bytes of boot.bin.aura, 26c1a85
 # unmodified) and the same six device trees, byte for byte up to where U-Boot starts, then the U-Boot installed now
 # (uboot-aurora 2026.07.aurora12). ref-loader refuses a bundle that doesn't end with the installed U-Boot.
@@ -55,12 +75,12 @@ main() {
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
-  # s2rdw's package is the one the repo records: a build older than the archived patch reads as nothing done here,
+  # The package is the one the repo records: a build older than the archived patch reads as nothing done here,
   # not as crumbs the reader can't take (found in review, 2026-12-03: the package on disk was the build before).
-  if [[ $NAME == s2rdw ]]; then
-    want=$(tr -d '[:space:]' < "$HERE/../results/dw-20261203/package.sha256") || return 1
+  if [[ -n $REC ]]; then
+    want=$(tr -d '[:space:]' < "$HERE/../results/$REC/package.sha256") || return 1
     [[ ${#want} == 64 && $(sha256sum < "$PKG" | cut -d' ' -f1) == "$want" ]] ||
-      { echo "install-direct: $PKG isn't the package results/dw-20261203/package.sha256 names: nothing done"; return 1; }
+      { echo "install-direct: $PKG isn't the package results/$REC/package.sha256 names: nothing done"; return 1; }
     echo "the package is the recorded one (sha256 $want)"
   fi
   step install -d -o root -g root -m 755 /usr/local/lib/sleep-drain || return
@@ -71,6 +91,14 @@ main() {
   # The kernel: one of that name that is installed goes first (its entries are rewritten). The running kernel can't be
   # removed: in a boot of NAME itself the kernel is left as it is, and the rest (the helper, the loader, the selection)
   # is still done.
+  if [[ -n $OTHER ]]; then
+    # Room first. test-kernel remove takes back a selection of that kernel for the next boot with it.
+    if [[ -e /var/lib/sleep-drain/test-kernels/$OTHER ]]; then
+      step "$T" remove "$OTHER" || return
+    else
+      echo "$OTHER isn't installed: nothing to remove"
+    fi
+  fi
   if [[ $(uname -r) == "7.3.0-$NAME" ]]; then
     echo "this boot is $NAME itself: the kernel is left as installed"
     [[ -f /usr/lib/modules/7.3.0-$NAME/modules.dep ]] || { echo "install-direct: its modules aren't there"; return 1; }

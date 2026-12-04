@@ -1,0 +1,25 @@
+# The PR's head with our patch, 7.3.0-s2rhd (2026-12-04)
+
+RESEARCH.md, "A charger under the lid: the re-entry hangs in the Bluetooth driver's suspend", says what it
+is for.
+
+- `kernel-head-dark-wake.patch`: everything changed against aurora-silicon/linux#3534's head of 2026-12-03,
+  dea5e8b9 (the PR with `main` merged twice). `results/dw-20261203/kernel-dark-wake.patch` carried over
+  (three conflicts, none in substance), and:
+  - `drivers/mfd/macsmc.c`: T6000's wake reason bits, as Oliver Gregory's c02b26ef2581 has them. That head
+    takes a board's numbering from its device tree, the t600x trees have none, and it falls back to T8140's:
+    "lid" at bit 10 (the codec's on T6000), "wifibt" at 23.
+  - `drivers/soc/apple/sleep.c`: the record's six bytes in another order at 0x6009..0x600e, so that the two a
+    restart takes (0x600d, 0x600e) are the count's high byte and the check byte; the first byte is zeroed
+    with the check byte and written after the bytes it stands for. And `apple_sleep_dark_reason()`: one byte
+    at 0x6008 for the reason of each wake the SMC's driver reads, from trace level 1.
+  - `drivers/soc/apple/pm_shim.c`, `kernel/power/suspend.c`: the detail records' values in the order that
+    puts the one a reader can do without where a restart takes it.
+- `build.sh`: how it was built (it refuses a tree that isn't dea5e8b9 with exactly that patch). The config
+  is s2rdw's with `olddefconfig` and the PM core's watchdog on (`CONFIG_DPM_WATCHDOG`, 60 s): a device
+  callback that hangs is a panic, and so a mark in the PMU, where the hang of 12-04 left only a dark screen.
+- `package.sha256`: of the package it made (`linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst`, local);
+  `direct/install-direct.sh` installs no other under that name.
+- Its t600x device trees are **not** the bundle's: `main` changed the CPU frequency tables and the PMP's
+  nodes (nothing of the sleep controller's). The kernel runs on the bundle of 11-30 all the same, so that a
+  run changes the kernel and nothing else; a bundle with its own trees is a later step.

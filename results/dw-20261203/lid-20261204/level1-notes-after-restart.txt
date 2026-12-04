@@ -1,0 +1,2 @@
+0x6000: 00 30 00 30 00 00 00 00 a0 22 05 07 cd 00 00 00 
+0x8308: a5 7e 03 02 80   (magic, last step, detail, attempt, incomplete|0x80)

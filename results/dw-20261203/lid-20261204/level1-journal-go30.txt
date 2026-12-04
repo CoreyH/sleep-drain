@@ -1,0 +1,11 @@
+Dec 04 10:21:53.370687 kernel: PM: suspend entry (deep)
+Dec 04 10:22:25.803271 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 04 10:22:25.803355 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 04 10:22:25.803555 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 04 10:22:25.803635 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 04 10:22:25.803704 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 04 10:22:25.806598 kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+Dec 04 10:22:25.812600 kernel: nvme-apple 393cc0000.nvme: ANS: on after the sleep
+Dec 04 10:22:25.816662 kernel: PM: dark wake: the dry run over after 0 re-entries, the last sleep's result 0, level 1, 1071 crumbs so far (0 not written, the SPMI controller busy)
+Dec 04 10:22:25.817924 kernel: PM: suspend exit
+Dec 04 10:22:26.500296 kernel: Bluetooth: hci0: firmware booted again after the sleep
