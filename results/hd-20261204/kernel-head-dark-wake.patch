@@ -489,7 +489,7 @@ index 2fcb35287822..766631f11666 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index 93de42d73120..c5c24e92972a 100644
+index 93de42d73120..42e38e17eabf 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,17 @@
@@ -522,7 +522,7 @@ index 93de42d73120..c5c24e92972a 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -596,6 +609,347 @@ static void suspend_finish(void)
+@@ -596,6 +609,389 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -581,6 +581,11 @@ index 93de42d73120..c5c24e92972a 100644
 + *         out
 + *   0x32  the enclave didn't power-gate after its answer: the error, 0, bit 1 DEV_DISABLE,
 + *         the power word's low byte
++ *   0x35  a panic out of an SError while a trace runs (an access to a device that has no
++ *         power or doesn't answer is one): crc16() of the last crumb's device, low byte first,
++ *         then crc16() of the name of the function the SError interrupted, low byte first
++ *   0x36  any other panic while a trace runs, but for the two below: the same, with the
++ *         function that called panic()
 + *   0x37  an oops that a running trace makes a panic: crc16() of the last crumb's device, low
 + *         byte first, then crc16() of the name of the function it happened in (the symbol of
 + *         its pc, as /proc/kallsyms has it, without the module; of its caller, if the pc isn't
@@ -597,9 +602,9 @@ index 93de42d73120..c5c24e92972a 100644
 + *         crc16() of its message, its first character, the crc's high byte, its length (255 at
 + *         most)
 + * Both are only noted where they happen, where another CPU may be using the SPMI controller,
-+ * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once. Any
-+ * other panic while a trace runs leaves the last crumb, with bit 7; so does one of these two
-+ * whose record the PMU didn't take.
++ * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once; 0x35
++ * and 0x36 are read off the panic's own stack there. A panic while a trace runs whose record
++ * the PMU didn't take, or whose stack didn't say, leaves the last crumb, with bit 7.
 + */
 +bool pm_dark_trace;
 +int pm_dark_level;
@@ -690,7 +695,11 @@ index 93de42d73120..c5c24e92972a 100644
 +}
 +EXPORT_SYMBOL_GPL(pm_dark_detail);
 +
-+/* The name kallsyms has for @addr, without offset and module, as crc16(); 0 if it has none. */
++/*
++ * The name kallsyms has for @addr, without offset and module, as crc16(); 0 if it has none.
++ * A return address is asked for less 1: after a call that doesn't return (panic() is one),
++ * it can be the first address of the next function.
++ */
 +static u16 dark_sym_crc(unsigned long addr, char *sym)
 +{
 +	char *end;
@@ -744,7 +753,7 @@ index 93de42d73120..c5c24e92972a 100644
 +
 +		if (in_sched_functions(entries[i]))
 +			continue;
-+		crc = dark_sym_crc(entries[i], sym);
++		crc = dark_sym_crc(entries[i] - 1, sym);
 +		for (k = 0; k < ARRAY_SIZE(dark_waiters); k++)
 +			if (!strcmp(sym, dark_waiters[k].name))
 +				break;
@@ -767,6 +776,37 @@ index 93de42d73120..c5c24e92972a 100644
 +	dark_cause[3] = fn;
 +	dark_cause[4] = fn >> 8;
 +	WRITE_ONCE(dark_cause[0], 0x38 + how);
++}
++
++/*
++ * Any other panic while a trace runs: where it comes from, read off the panic's own stack in
++ * its notifier (0x35 and 0x36 above). Returns the record's phase, 0 if the stack doesn't say.
++ */
++static u8 dark_panic_where(void)
++{
++	static unsigned long entries[32];
++	static char sym[KSYM_SYMBOL_LEN];
++	unsigned int i, n, from = 0, serror = 0;
++	u16 fn;
++
++	n = stack_trace_save(entries, ARRAY_SIZE(entries), 0);
++	for (i = 0; i < n; i++) {
++		dark_sym_crc(entries[i] - 1, sym);
++		if (!strcmp(sym, "el1h_64_error"))
++			serror = i + 1;
++		else if (!strcmp(sym, "panic") || !strcmp(sym, "vpanic") || !strcmp(sym, "nmi_panic"))
++			from = i + 1;
++	}
++	i = serror ? serror : from;
++	if (!i || i >= n)
++		return 0;
++	/* What an SError interrupted is a pc of its own, not a return address. */
++	fn = dark_sym_crc(serror ? entries[i] : entries[i] - 1, sym);
++	dark_cause[1] = READ_ONCE(dark_last[0]);
++	dark_cause[2] = READ_ONCE(dark_last[1]);
++	dark_cause[3] = fn;
++	dark_cause[4] = fn >> 8;
++	return serror ? 0x35 : 0x36;
 +}
 +
 +/* A trace is over: said in the log, and an oops is what it was before. */
@@ -804,6 +844,8 @@ index 93de42d73120..c5c24e92972a 100644
 +
 +	if (!fn)
 +		return NOTIFY_DONE;
++	if (!cause && phase && !pm_dark_detail_phase(phase) && pm_dark_tracing())
++		cause = dark_panic_where();
 +	/* The watchdog's or an oops's record, with bit 7 at once; not taken: the mark on what is there. */
 +	if (cause) {
 +		pm_dark_detail(cause | 0x80, dark_cause[1], dark_cause[2], dark_cause[3], dark_cause[4]);
@@ -845,7 +887,7 @@ index 93de42d73120..c5c24e92972a 100644
 +	/* A call through a bad pointer: the caller, from the link register. */
 +	pc = instruction_pointer(args->regs);
 +	if (!__kernel_text_address(pc))
-+		pc = args->regs->regs[30];
++		pc = args->regs->regs[30] - 1;
 +	fn = dark_sym_crc(pc, sym);
 +	dark_cause[1] = READ_ONCE(dark_last[0]);
 +	dark_cause[2] = READ_ONCE(dark_last[1]);
@@ -870,7 +912,7 @@ index 93de42d73120..c5c24e92972a 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -649,16 +1003,29 @@ static int enter_state(suspend_state_t state)
+@@ -649,16 +1045,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

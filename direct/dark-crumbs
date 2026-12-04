@@ -62,11 +62,14 @@ which it leaves the low byte:
       runs, or its stack gave nothing), and there is no function
   0x37  an oops while a trace runs: the last crumb's device, and the function the oops is in (its
       caller, where the pc isn't in the kernel's text: a call through a bad pointer)
+  0x35  (the build of 12-04, 13:50) a panic out of an SError while a trace runs: the last crumb's
+      device, and the function the SError interrupted
+  0x36  (the same build) any other panic while a trace runs: the last crumb's device, and the
+      function that called panic()
 The function's bytes read 0 where the kernel has no symbol for the address. Both are noted where
 they happen and written by the panic's notifier, when the other CPUs are stopped, over whatever
-crumb is there by then. Any other panic while a trace runs leaves the last crumb with bit 7, as
-before; so does one of these two whose record the PMU didn't take, so a crumb with bit 7 doesn't
-rule them out for good.
+crumb is there by then. A crumb with bit 7 is what stays when the PMU doesn't take such a record
+(or, from the build before 0x35 and 0x36, for any other panic), so it rules nothing out for good.
 
 The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
 the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
@@ -315,6 +318,20 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                        "a lock's own, past the work and sleep helpers: a callback of the device, or something it called.")
         out.append("The watchdog covers a device's suspend and resume callbacks and the wait for its lock, not the late, "
                    "noirq and early phases.")
+    elif not old and phase in (0x35, 0x36):
+        if phase == 0x35:
+            out.append("detail 0x35: a panic out of an SError while a trace ran (\"Asynchronous SError Interrupt\": an access "
+                       "to a device that has no power or doesn't answer is the usual one). It interrupted "
+                       + detail_function(p[2], p[3], syms))
+            out.append("An SError isn't exact: it can arrive a few instructions after the access that caused it, in the "
+                       "same function or in the one it returned to.")
+        else:
+            out.append("detail 0x36: a panic while a trace ran that was neither the watchdog's nor an oops nor an SError: "
+                       "panic() called from " + detail_function(p[2], p[3], syms))
+        out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
+                   + ". (If the last crumb was a step's, these are its two values instead.) From level 2 the devices are "
+                   "handled one at a time: that device's callback was the one running, unless the panic came from an "
+                   "interrupt or another thread.")
     elif not old and phase == 0x37:
         out.append("detail 0x37: an OOPS while a trace ran (which makes it a panic), in " + detail_function(p[2], p[3], syms))
         out.append("The last crumb before it was a device's whose " + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
@@ -372,9 +389,11 @@ def decode(row: list[int], names: list[str] | None, old: bool = False, syms: lis
     seq = f"crumb {rec[1] | rec[2] << 8}" if rec[2] is not None else f"a crumb whose number ends in {rec[1]:#04x} ({rec[1]}; the high byte was lost in the restart)"
     if rec[0] & 0x80:
         out.append("the kernel PANICKED after this record was written (bit 7 of the phase byte)"
-                   + (":" if old else ". From s2rhd's third build that means no record of the PM core's watchdog or of an "
-                      "oops took this one's place (0x38..0x3d, 0x37): it was another panic, or the PMU didn't take that "
-                      "record's first write:"))
+                   + (":" if old else ". s2rhd's third build left no record of what panicked in this one's place. Its "
+                      "first form (installed 12-04, 13:23) has one for the PM core's watchdog and for an oops (0x38..0x3d, "
+                      "0x37): from it this is another panic, or the PMU didn't take that record's first write. Its second "
+                      "form has one for every panic in a trace (0x35, 0x36 too): from it the PMU didn't take the record, or "
+                      "the panic's stack didn't say where it came from:"))
     if dry:
         out.append("in a dry run (bit 6): a deep sleep traced from its start whether its wake was dark or not")
     if phase in RESUME_PHASES or phase in SUSPEND_PHASES:

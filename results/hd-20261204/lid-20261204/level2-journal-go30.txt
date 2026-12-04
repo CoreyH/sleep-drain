@@ -1,0 +1,172 @@
+Dec 04 13:27:31.538002 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=91% sum=91% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 04 13:27:32.068811 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 528 ms held, valid floor 0 published
+Dec 04 13:27:43.292967 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=97% sum=97% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:27:44.378970 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1085 ms held, valid floor 0 published
+Dec 04 13:27:46.533958 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:27:47.060974 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 04 13:27:49.314978 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=89% sum=149% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:27:54.103971 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 4789 ms held, valid floor 0 published
+Dec 04 13:27:54.376109 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=80% sum=112% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:28:07.484950 kernel: PM: suspend entry (deep)
+Dec 04 13:28:07.485242 kernel: Filesystems sync: 0.000 seconds
+Dec 04 13:28:39.911783 kernel: Freezing user space processes
+Dec 04 13:28:39.912916 kernel: Freezing user space processes completed (elapsed 0.002 seconds)
+Dec 04 13:28:39.913720 kernel: OOM killer disabled.
+Dec 04 13:28:39.914257 kernel: Freezing remaining freezable tasks
+Dec 04 13:28:39.914401 kernel: Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+Dec 04 13:28:39.914499 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 04 13:28:39.914555 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: BrightnessLCD.cpp:803: [AFK]nitsToDBV: iDAC out of range
+Dec 04 13:28:39.914935 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 4 -> 1
+Dec 04 13:28:39.915281 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 04 13:28:39.915446 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:150: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): request mode ch
+Dec 04 13:28:39.915565 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:162: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): disabling M3
+Dec 04 13:28:39.915662 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 0
+Dec 04 13:28:39.915765 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:3300: Quiescing callback
+Dec 04 13:28:39.915862 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:433: IOMFB: VideoInterfaceIOAV::did_power_off: m_power_ctrl->setPower( 0 )
+Dec 04 13:28:39.915962 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:146: IOMFB: IOAVVideoInterface terminated
+Dec 04 13:28:39.916058 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: oInterfaceIOAV.cpp:1094: void VideoInterfaceIOAV::unplug_gated(IOAVVideoInterface *): display HPD removed
+Dec 04 13:28:39.916159 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 1, requested state: 0
+Dec 04 13:28:39.916433 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 04 13:28:39.916547 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8254: NVMe shutdown start seg->lba: 0, seg->size: 0
+Dec 04 13:28:39.916661 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8282: seg->lba 0 saveCtx 1 took 107 ms - clog 25617817
+Dec 04 13:28:39.916793 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (suspend) after 13570 ms held, valid floor 0 published
+Dec 04 13:28:39.916925 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:156: PDMDev<pdm0> sleep notification. Prev AP state 1
+Dec 04 13:28:39.917041 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> xi0 ->pll , 2400000->2400000 AP state 0
+Dec 04 13:28:39.917133 kernel: Disabling non-boot CPUs ...
+Dec 04 13:28:39.917164 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 04 13:28:39.917314 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 04 13:28:39.917427 kernel: Enabling non-boot CPUs ...
+Dec 04 13:28:39.917574 kernel: Detected VIPT I-cache on CPU1
+Dec 04 13:28:39.917586 kernel: CPU1: Booted secondary processor 0x0000000001 [0x612f0240]
+Dec 04 13:28:39.917597 kernel: CPU1 is up
+Dec 04 13:28:39.917607 kernel: Detected VIPT I-cache on CPU2
+Dec 04 13:28:39.917613 kernel: CPU2: Booted secondary processor 0x0000010100 [0x612f0250]
+Dec 04 13:28:39.917619 kernel: CPU2 is up
+Dec 04 13:28:39.917628 kernel: Detected VIPT I-cache on CPU3
+Dec 04 13:28:39.917634 kernel: CPU3: Booted secondary processor 0x0000010101 [0x612f0250]
+Dec 04 13:28:39.917643 kernel: CPU3 is up
+Dec 04 13:28:39.917649 kernel: Detected VIPT I-cache on CPU4
+Dec 04 13:28:39.917658 kernel: CPU4: Booted secondary processor 0x0000010102 [0x612f0250]
+Dec 04 13:28:39.917666 kernel: CPU4 is up
+Dec 04 13:28:39.917676 kernel: Detected VIPT I-cache on CPU5
+Dec 04 13:28:39.917683 kernel: CPU5: Booted secondary processor 0x0000010200 [0x612f0250]
+Dec 04 13:28:39.917688 kernel: CPU5 is up
+Dec 04 13:28:39.917695 kernel: Detected VIPT I-cache on CPU6
+Dec 04 13:28:39.917701 kernel: CPU6: Booted secondary processor 0x0000010201 [0x612f0250]
+Dec 04 13:28:39.917707 kernel: CPU6 is up
+Dec 04 13:28:39.917716 kernel: Detected VIPT I-cache on CPU7
+Dec 04 13:28:39.917725 kernel: CPU7: Booted secondary processor 0x0000010202 [0x612f0250]
+Dec 04 13:28:39.917731 kernel: CPU7 is up
+Dec 04 13:28:39.917740 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+Dec 04 13:28:39.917834 kernel: apple-sleep 28e080000.sleep-controller: wake source: NUB.SPMISw3IRQ
+Dec 04 13:28:39.917923 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x2000000
+Dec 04 13:28:39.918017 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:400001
+Dec 04 13:28:39.918095 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8000000
+Dec 04 13:28:39.918628 kernel: macsmc 290400000.smc: wake record: MBSE 0x10630, MBSW 00 00 00 00 00 00 00 00
+Dec 04 13:28:39.918914 kernel: macsmc 290400000.smc: RTKit: syslog message: drv_t5078.cpp:1052: Unsupported IRQ Number to read PMU DVC Status
+Dec 04 13:28:39.919355 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 lost its link, setting it up again
+Dec 04 13:28:39.919473 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 lost its link, setting it up again
+Dec 04 13:28:39.919574 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 04 13:28:39.919810 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+Dec 04 13:28:39.919945 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 04 13:28:39.920072 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 04 13:28:39.920169 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+Dec 04 13:28:39.920558 kernel: apple_pmp 28e700000.pmp: RTKit: sleep return: ASC control 0x0, setting RUN
+Dec 04 13:28:39.920656 kernel: apple_pmp 28e700000.pmp: RTKit: Initializing (protocol version 12)
+Dec 04 13:28:39.920738 kernel: apple-sio 39bc00000.sio: RTKit: sleep return: ASC control 0x0, setting RUN
+Dec 04 13:28:39.920820 kernel: apple-sio 39bc00000.sio: RTKit: Initializing (protocol version 12)
+Dec 04 13:28:39.920890 kernel: aurora 406400000.gpu: RTKit: Initializing (protocol version 12)
+Dec 04 13:28:39.920982 kernel: apple-display-crossbar 130304c000.mux: Switched dpphy to dispext0,0
+Dec 04 13:28:39.921072 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:150: PDMDev<pdm0> wake notification. Prev AP state 0
+Dec 04 13:28:39.921153 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> pll ->xi0 , 2400000->2400000 AP state 1
+Dec 04 13:28:39.921227 kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+Dec 04 13:28:39.921317 kernel: apple-dcp 38bc00000.dcp: RTKit: Initializing (protocol version 12)
+Dec 04 13:28:39.921404 kernel: nvme-apple 393cc0000.nvme: RTKit: Initializing (protocol version 12)
+Dec 04 13:28:39.921488 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[0]: PMU=Ocarina, PWR=1
+Dec 04 13:28:39.921565 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[1]: PMU=Ocarina, PWR=1
+Dec 04 13:28:39.921644 kernel: nvme-apple 393cc0000.nvme: ANS: on after the sleep
+Dec 04 13:28:39.921738 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:6546:  boot mode normal
+Dec 04 13:28:39.921832 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 link back, PWREN and PERST# cycled as at probe
+Dec 04 13:28:39.921915 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 link back, PWREN and PERST# cycled as at probe
+Dec 04 13:28:39.921991 kernel: pcieport 0000:00:00.0: S2R: bridge configuration restored (buses 0x010100, command 0x406)
+Dec 04 13:28:39.922143 kernel: pcieport 0000:00:01.0: S2R: bridge configuration restored (buses 0x020200, command 0x406)
+Dec 04 13:28:39.922840 kernel: brcmfmac 0000:01:00.0: S2R: L1.2 off on the link set up again
+Dec 04 13:28:39.924192 kernel: sdhci-pci 0000:02:00.0: S2R: L1.2 off on the link set up again
+Dec 04 13:28:39.924358 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:400001
+Dec 04 13:28:39.924490 kernel: brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac4387c2-pcie for chip BCM4387/7
+Dec 04 13:28:39.924498 kernel: hci_bcm4377 0000:01:00.1: post-sleep before reset: bootstage 0, RTI 0
+Dec 04 13:28:39.924645 kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+Dec 04 13:28:39.924787 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 0, requested state: 1
+Dec 04 13:28:39.924985 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 0 -> 1
+Dec 04 13:28:39.925072 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_Tunables_v1.cpp:651: IOMFB: Writing tunables with target 1
+Dec 04 13:28:39.925181 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_Config_H13P.cpp:1771: program_frame_size: pixel_clock 804560000, vid0 402280000, 00019247 000000a3
+Dec 04 13:28:39.925275 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 IMem : size 0x7b88
+Dec 04 13:28:39.925381 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 DMem : size 0x102e0
+Dec 04 13:28:39.925483 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_PCC2DLTM_v4.cpp:324: IOMFBStatus IOMFB::UPBlock_PCC2DLTM_v4::set_mcpu_power(IOMFB::AppleRegisterStream *, bool) Loading M3 Hal
+Dec 04 13:28:39.925595 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 IMem : size 0x73b4
+Dec 04 13:28:39.925705 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 DMem : size 0xd194
+Dec 04 13:28:39.925806 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:4938: [set_lts_buffer] buffer 0x1f001680000 Add_lo = 0x1680000, Add_hi = 0x1f0, size 0x2500 stride 0x100
+Dec 04 13:28:39.929949 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 2
+Dec 04 13:28:39.930141 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:237: bool VideoInterfaceIOAV::open_ioav_gated(): IOAVVideoInterface open failed
+Dec 04 13:28:39.930284 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:296: IOMFB: VideoInterfaceIOAV::power_on: m_power_ctrl->setPower( 1 )
+Dec 04 13:28:39.930390 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x863f88
+Dec 04 13:28:39.930491 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x864108
+Dec 04 13:28:39.930566 kernel: apple-dcp 38bc00000.dcp: dcp_set_power_state_req returned, 9967 ms remaining
+Dec 04 13:28:39.930682 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode(color:1 timing:2) "3024x1964": 120 804560 3024 3032 3064 3104 1964 2066 2074 2160 0x48 0x5
+Dec 04 13:28:39.930755 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode() color mode depth:8 format:0 colorimetry:16 eotf:0 range:0 vrr:1
+Dec 04 13:28:39.930828 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FramebufferDCP.cpp:5931: IOMFBParameter_adaptive_sync Req minRR = 0x0, mediaTargetRate = 0x0, Fractional Rate = 0
+Dec 04 13:28:39.930914 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7462: set_digital_out_mode: Modeset requested for colorID: 1, timingID: 2
+Dec 04 13:28:39.931026 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:18011: Dual pipe disabled offset 0
+Dec 04 13:28:39.931112 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7465: set_digital_out_mode returned 8000000a
+Dec 04 13:28:39.931201 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode finished:8500
+Dec 04 13:28:39.931318 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ileCDIDPDisplay.cpp:119: [AFK]SAC enable: DP=1 CDI=1
+Dec 04 13:28:39.931512 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDP13Service.cpp:60: [AFK]version: 14
+Dec 04 13:28:39.931685 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDPService.cpp:76: [AFK]version: 14
+Dec 04 13:28:39.931805 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:135: IOMFB: IOAVVideoInterface published
+Dec 04 13:28:39.931915 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:714: IOMFBStatus VideoInterfaceIOAV::plug_gated(IOAVVideoInterface *, bool): display HPD asserted
+Dec 04 13:28:39.932028 kernel: apple-dcp 38bc00000.dcp: dcp_hotplug() connected:1 valid_mode:1 nr_modes:12
+Dec 04 13:28:39.932136 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 IMem : size 0x7598
+Dec 04 13:28:39.932240 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 DMem : size 0xaf5c
+Dec 04 13:28:39.932335 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FBPropertyManager.h:189: value_t<P> IOMFB::PropMgr::getVal(IOMFB::RuntimeProperty) [P = IOMFB::RuntimePropertyType::boolean]: WARNING - type mismatch on
+Dec 04 13:28:39.932409 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 2 -> 4
+Dec 04 13:28:39.932479 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 04 13:28:39.932553 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 IMem : size 0x7960
+Dec 04 13:28:39.932630 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 DMem : size 0x70ac
+Dec 04 13:28:39.932704 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: CAHandler.cpp:188: IOMFB load_ca_data: Unrecognized data version 0 (expected 1 or 2)
+Dec 04 13:28:39.932775 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:14085: IOMFB Int RTBandwidth: program_M3_rt_config: Using Dashboard 28e3d0988
+Dec 04 13:28:39.932870 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:133: IOMFB: clearing M3 reset
+Dec 04 13:28:39.932945 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQ_Hal_v1.cpp:349: IOMFB: timebase_offset = 4
+Dec 04 13:28:39.933013 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:105: IOMFB: switch to normal mode succeeded
+Dec 04 13:28:39.933607 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: MMailboxHandler.cpp:214: pcc firmware: MailBox Printf is enabled in BLM Pipe Line Init
+Dec 04 13:28:39.933697 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:17179: handle_stage1_enable blm_en 1 ltm_en 0
+Dec 04 13:28:39.933772 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 04 13:28:39.933816 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+Dec 04 13:28:39.935738 kernel: PM: dark wake: the dry run over after 0 re-entries, the last sleep's result 0, level 2, 1071 crumbs so far (0 not written, the SPMI controller busy)
+Dec 04 13:28:39.936496 kernel: OOM killer enabled.
+Dec 04 13:28:39.936526 kernel: Restarting tasks: Starting
+Dec 04 13:28:39.936547 kernel: hci_bcm4377 0000:01:00.1: device marked for reset, reinitializing hardware before open
+Dec 04 13:28:39.936789 kernel: hci_bcm4377 0000:01:00.1: performing hardware reset recovery
+Dec 04 13:28:39.936905 kernel: Restarting tasks: Done
+Dec 04 13:28:39.936916 kernel: efivarfs: resyncing variable state
+Dec 04 13:28:39.936941 kernel: apple-dcp 38bc00000.dcp: using firmware-derived EDID metadata for connection 0
+Dec 04 13:28:39.937055 kernel: efivarfs: finished resyncing variable state
+Dec 04 13:28:39.937065 kernel: random: crng reseeded on system resumption
+Dec 04 13:28:39.937078 kernel: PM: suspend exit
+Dec 04 13:28:39.991308 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=114% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:28:40.324332 kernel: hci_bcm4377 0000:01:00.1: hardware reset recovery completed successfully
+Dec 04 13:28:40.413340 kernel: hci_bcm4377 0000:01:00.1: controller ACL MTU 2586 exceeds the ACL ring's 1024, using 1024
+Dec 04 13:28:40.414331 kernel: hci_bcm4377 0000:01:00.1: reloading calibration and PTB after hardware reset
+Dec 04 13:28:40.471311 kernel: brcmfmac 0000:01:00.0: using bidirectional receive DMA
+Dec 04 13:28:40.556355 kernel: brcmfmac: brcmf_c_process_txcap_blob: TxCap blob found, loading
+Dec 04 13:28:40.559328 kernel: brcmfmac: brcmf_c_process_cal_blob: Calibration blob provided by platform, loading
+Dec 04 13:28:40.578747 kernel: brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4387/7 wl0: May 27 2023 01:34:59 version 20.96.31.0.8.7.148 FWID 01-126f2c4c
+Dec 04 13:28:40.611491 kernel: Bluetooth: hci0: firmware booted again after the sleep
+Dec 04 13:28:41.831310 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 04 13:28:41.831603 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+Dec 04 13:28:43.556332 kernel: brcmfmac: brcmf_cfg80211_update_country: country DK set in firmware (DK rev 0)
+Dec 04 13:28:45.347815 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 5355 ms held, valid floor 0 published
+Dec 04 13:28:45.490277 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=300% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 04 13:28:45.863322 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 04 13:28:45.863660 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+Dec 04 13:28:49.834337 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 4344 ms held, valid floor 0 published
+Dec 04 13:28:50.944431 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=73% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001

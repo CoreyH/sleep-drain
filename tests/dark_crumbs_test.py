@@ -101,7 +101,8 @@ def without_stuck(writer):
     out = out.replace("\tif (fn(rec, sizeof(rec), false)) {\n\t\tWRITE_ONCE(dark_phase, phase);\n\t\tWRITE_ONCE(dark_last[0], a);\n"
                       "\t\tWRITE_ONCE(dark_last[1], b);\n\t} else {\n\t\tdark_skipped++;\n\t}\n",
                       "\tif (fn(rec, sizeof(rec), false))\n\t\tWRITE_ONCE(dark_phase, phase);\n\telse\n\t\tdark_skipped++;\n", 1)
-    return re.sub(r"^/\* The name kallsyms has for @addr.*?^void pm_dark_stuck\(.*?^\}\n\n", "", out, count=1, flags=re.S | re.M)
+    out = out.replace("\tif (!cause && phase && !pm_dark_detail_phase(phase) && pm_dark_tracing())\n\t\tcause = dark_panic_where();\n", "", 1)
+    return re.sub(r"^/\*\n \* The name kallsyms has for @addr.*?^static u8 dark_panic_where\(.*?^\}\n\n", "", out, count=1, flags=re.S | re.M)
 
 
 def kernel_switches(patch=PATCH):
@@ -156,22 +157,33 @@ struct task_struct { int running; };
 #define task_is_running(t) ((t)->running)
 static const char *stack[40];
 static unsigned int stack_n;
+/* Frame i's function is the addresses 16 * (i + 1) + 1 .. 16 * (i + 2); a stack has its return address, which is the
+ * last of them and, to the symbol lookup, the next function's first: a lookup that doesn't take 1 off gets the wrong
+ * name. What an SError interrupted is a pc in the middle of its function. */
+static const char *sym_at(unsigned long a) { return stack[(a - 1) / 16 - 1]; }
 static unsigned int stack_trace_save_tsk(struct task_struct *t, unsigned long *e, unsigned int size, unsigned int skip)
 {
 	unsigned int i;
 
 	for (i = 0; i < stack_n && i < size; i++)
-		e[i] = i + 1;
+		e[i] = 16 * (i + 2) - (i && !strcmp(stack[i - 1], "el1h_64_error") ? 8 : 0);
 	return i;
 }
-static int in_sched_functions(unsigned long a) { return !strncmp(stack[a - 1], "sched:", 6); }
-static int sprint_symbol_no_offset(char *buf, unsigned long a) { return sprintf(buf, "%%s", stack[a - 1]); }
+static unsigned int stack_trace_save(unsigned long *e, unsigned int size, unsigned int skip)
+{
+	return stack_trace_save_tsk(NULL, e, size, skip);
+}
+static int in_sched_functions(unsigned long a) { return !strncmp(sym_at(a), "sched:", 6); }
+static int sprint_symbol_no_offset(char *buf, unsigned long a)
+{
+	return sprintf(buf, "%%s", a %% 16 ? sym_at(a) : "the_next_function");
+}
 struct pt_regs { unsigned long regs[31]; unsigned long pc; };
 struct die_args { struct pt_regs *regs; };
 #define DIE_OOPS 1
 #define instruction_pointer(r) ((r)->pc)
 /* address 1 is the oops's function, 2 its caller; a name that starts with "bad:" isn't in the kernel's text */
-static int __kernel_text_address(unsigned long a) { return strncmp(stack[a - 1], "bad:", 4) != 0; }
+static int __kernel_text_address(unsigned long a) { return strncmp(sym_at(a), "bad:", 4) != 0; }
 typedef int atomic_t;
 static int atomic_xchg(atomic_t *v, int n) { int o = *v; *v = n; return o; }
 static struct task_struct *current;
@@ -293,8 +305,13 @@ int main(int argc, char **argv)
 				stack[k] = argv[i + 4 + k];
 			pm_dark_stuck(argv[i + 1], &t);
 			i += 3 + stack_n;
+		} else if (kind == 'W') {	/* "W N FRAME...": the stack the next panic's notifier finds, innermost first */
+			stack_n = strtoul(argv[i + 1], NULL, 0);
+			for (unsigned int k = 0; k < stack_n; k++)
+				stack[k] = argv[i + 2 + k];
+			i += 1 + stack_n;
 		} else if (kind == 'O') {	/* "O FUNCTION CALLER": an oops in FUNCTION, called from CALLER */
-			struct pt_regs regs = { .pc = 1, .regs[30] = 2 };
+			struct pt_regs regs = { .pc = 16 * 2 - 8, .regs[30] = 16 * 3 };
 			struct die_args args = { &regs };
 
 			stack[0] = argv[i + 1];
@@ -596,7 +613,7 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x39 | 0x80 and n == 8, "s2rhd: the watchdog's record is written at level 0 and outside a trace too, with the panic's bit at once", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "1", "f", "5", "d", "0x22", devs[1]), after=("N", "p"))
     later = both(seven)[1]
-    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1 and f"device: {devs[1]}\n" in later and "or the PMU didn't take" in later,
+    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1 and f"device: {devs[1]}\n" in later and "or the PMU didn't take" in later and "no record of what panicked" in later,
           "s2rhd: a watchdog's record the PMU doesn't take leaves the last crumb with the panic's bit, and the decoder doesn't rule the watchdog out", (seven, n, later))
     seven, n = stuck(devs[0], sched + ["__flush_work", "nobody_knows_me"])
     check("none of the 8 names in the file has that" in both(seven)[1], "s2rhd: a function that isn't in the symbol list is said so", both(seven)[1])
@@ -633,9 +650,32 @@ def stuck_checks(tmp, written, hrow):
     seven, n = written("l", "1", "O", "first_one", "x", "f", "5", "d", "0x22", devs[1], "p")
     check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1,
           "s2rhd: an oops before the trace's first crumb (not a panic yet) leaves no record for a later panic to write", (seven, n))
+    # any other panic in a trace: where it came from, off the panic's own stack
+    top = ["dark_panic", "notifier_call_chain", "atomic_notifier_call_chain", "vpanic", "panic"]
+    serr = top + ["nmi_panic", "arm64_serror_panic", "do_serror", "el1h_64_error_handler", "el1h_64_error"]
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(serr) + 2), *serr, "brcmf_pcie_read_reg32 [brcmfmac]", "brcmf_pcie_pm_enter_D3 [brcmfmac]", "p")
+    now, later = both(seven)
+    d, f = crc(devs[0]), crc("brcmf_pcie_read_reg32")
+    check(seven[1:6] == [0x35 | 0x80, d & 0xFF, f & 0xFF, f >> 8, d >> 8] and n == 6 * 8 + 8,
+          "s2rhd: a panic out of an SError in a trace: 0x35 with the function it interrupted, in the panic's own write", ([f"{x:02x}" for x in seven], n))
+    check("out of an SError" in later and "crc16 " + f"{f:#06x}" in later and f"one of {devs[0]}, {twin}" in later and "PANICKED" in later,
+          "s2rhd: the SError's record after a restart: the function's crc16 (not in this list), the device to its low byte", later)
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top) + 2), *top, "hci_dev_close_sync [bluetooth]", "bcm4377_recover_power_lost", "p")
+    later = both(seven)[1]
+    check(seven[1] == 0x36 | 0x80 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and "panic() called from hci_dev_close_sync (crc16" in later
+          and f"whose {devs[1]}" not in later and "name has" in later,
+          "s2rhd: any other panic in a trace: 0x36 with the function that called panic(), looked up one byte before its return address", (seven, later))
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top)), *top, "p")
+    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1, "s2rhd: a panic whose stack ends at panic() leaves the last crumb with its bit", (seven, n))
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top) + 1), *top, "hci_dev_close_sync", "N", "p")
+    check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1, "s2rhd: a panic's record the PMU doesn't take leaves the last crumb with its bit", (seven, n))
+    seven, n = written("l", "2", "q", "S", "W", str(len(top) + 1), *top, "hci_dev_close_sync", "P", "some message")
+    check(seven[1] == 0x3E | 0x80, "s2rhd: outside a trace a panic in a sleep is still the 0x3e record of its message", seven)
+    seven, n = stuck(devs[0], ["__switch_to", "sched:__schedule", "sched:schedule", "the_caller_of_a_noreturn"], after=("p",))
+    check(seven[3] | seven[4] << 8 == crc("the_caller_of_a_noreturn"), "s2rhd: the stuck task's frames are looked up one byte before their return addresses", seven)
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "p")
     later = both(seven)[1]
-    check(seven[1] == 0x22 | 0x80 and "no record of the PM core's watchdog or of an oops" in later and "or the PMU didn't take" in later
+    check(seven[1] == 0x22 | 0x80 and "no record of what panicked" in later and "or the PMU didn't take" in later
           and f"device: {devs[1]}\n" in later,
           "s2rhd: any other panic in a trace leaves the last crumb with its bit, and the decoder says what that does and doesn't rule out", later)
 
