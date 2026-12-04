@@ -62,8 +62,9 @@ this section where they differ.
 **2026-12-04, 14:45: it is an SError inside a faulting access; a fix to try in the WiFi driver's suspend is
 built** (RESEARCH.md, "The panic is an SError"). The record of 14:12 reads 0xb5 with `el1_abort`: a kernel
 access to a device faulted in the suspend after the dark wake, at the WiFi function's turn. The kernel patch
-now has (a) the fix candidate: the WiFi driver's suspend waits up to 5 s for the probe its resume started
-after a deep sleep, and refuses the sleep if that isn't done; (b) record 0x34, which names the function whose
+now has (a) the fix candidate: the WiFi function's prepare callback waits up to 5 s for the probe its resume
+started after a deep sleep, and refuses the sleep if that isn't done (in the prepare phase, since the probe
+registers devices: the adversarial review); (b) record 0x34, which names the function whose
 access faulted. Next:
 - **Install the build** (Corey's password): `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd`,
   then a restart.
@@ -75,8 +76,9 @@ access faulted. Next:
   (`trace 0`: no crumbs, as a user has it), the lid-and-charger sequence a few times, a night. "... the sleep
   is refused" and the Mac awake under the lid: the probe can't finish while user space is frozen; the fix
   then has to keep the resume from probing in a dark wake, or do it in place as Bluetooth's does. 0xb4: the
-  function whose access faulted, and it isn't cured by the wait. 0xb8..0xbd: the wait or something else is
-  stuck (the watchdog's record names it).
+  function whose access faulted, and it isn't cured by the wait. 0xb8..0xbd: something is stuck in a
+  suspend or resume callback (the watchdog's record names it). A panic's mark on a crumb of the prepare
+  phase, or no end at all: the wait itself, which no watchdog covers.
 - **If it works, upstream** (Corey's OK for the post, no AI attribution): the three records and the change,
   as a report on #3534 for the J314s with a patch its author can take or redo. One post, not three.
 - **After the tests:** `sleep-test restore`.

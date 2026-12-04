@@ -141,7 +141,7 @@ index b5558827ef53..f57a0e7e7a56 100644
  			return ret; /* Do not replace a quarantined policy with NULL. */
  	}
 diff --git i/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c w/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
-index 04d998744d6a..7bcf3e35c219 100644
+index 04d998744d6a..09fa6c10c062 100644
 --- i/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 +++ w/drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c
 @@ -417,6 +417,7 @@ struct brcmf_pciedev_info {
@@ -160,7 +160,23 @@ index 04d998744d6a..7bcf3e35c219 100644
  	devinfo->state = BRCMFMAC_PCIE_STATE_DOWN;
  	brcmf_pcie_intr_disable(devinfo);
  	if (devinfo->irq_allocated)
-@@ -2997,6 +2999,7 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+@@ -2112,6 +2114,7 @@ static int brcmf_pcie_reset(struct device *dev)
+ 	fwreq = brcmf_pcie_prepare_fw_request(devinfo);
+ 	if (!fwreq) {
+ 		dev_err(dev, "Failed to prepare FW request\n");
++		complete_all(&devinfo->setup_done);	/* local: no setup will follow, a sleep needn't wait */
+ 		return -ENOMEM;
+ 	}
+ 
+@@ -2119,6 +2122,7 @@ static int brcmf_pcie_reset(struct device *dev)
+ 	if (err) {
+ 		dev_err(dev, "Failed to prepare FW request\n");
+ 		kfree(fwreq);
++		complete_all(&devinfo->setup_done);	/* local */
+ 	}
+ 
+ 	return err;
+@@ -2997,6 +3001,7 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
  	brcmf_pcie_fwcon_timer(devinfo, true);
  	/* Publish completed firmware setup before suspend admission. */
  	smp_store_release(&devinfo->setup_complete, true);
@@ -168,16 +184,16 @@ index 04d998744d6a..7bcf3e35c219 100644
  
  	return;
  
-@@ -3004,6 +3007,8 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
+@@ -3004,6 +3009,8 @@ static void brcmf_pcie_setup(struct device *dev, int ret,
  	brcmf_err(bus, "Dongle setup failed\n");
  	brcmf_pcie_bus_console_read(devinfo, true);
  	brcmf_fw_crashed(dev);
-+	/* local: before the unbind, which waits for the device's lock: a suspend that waits here holds it */
++	/* local: before the unbind, which waits for the device's lock: a sleep's prepare phase that waits for this holds it */
 +	complete_all(&devinfo->setup_done);
  	device_release_driver(dev);
  }
  
-@@ -3287,6 +3292,7 @@ brcmf_pcie_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+@@ -3287,6 +3294,7 @@ brcmf_pcie_probe(struct pci_dev *pdev, const struct pci_device_id *id)
  		return ret;
  
  	devinfo->pdev = pdev;
@@ -185,17 +201,16 @@ index 04d998744d6a..7bcf3e35c219 100644
  	pcie_bus_dev = NULL;
  	devinfo->ci = brcmf_chip_attach(devinfo, pdev->device,
  					&brcmf_pcie_buscore_ops);
-@@ -3600,6 +3606,9 @@ static int brcmf_pcie_s2idle_sleep(struct device *dev)
- 	return 0;
- }
- 
-+/* local: how long a suspend waits for a probe that is under way */
-+#define BRCMF_PCIE_SETUP_SLEEP_WAIT	msecs_to_jiffies(5000)
-+
- static int brcmf_pcie_pm_enter_D3(struct device *dev)
- {
- 	struct brcmf_pciedev_info *devinfo;
-@@ -3610,6 +3619,9 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
+@@ -3391,6 +3399,8 @@ brcmf_pcie_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+ fail_brcmf:
+ 	brcmf_free(&devinfo->pdev->dev);
+ fail_bus:
++	/* local: a probe from the resume has no driver core to clear this, and the PM callbacks read it */
++	dev_set_drvdata(&pdev->dev, NULL);
+ 	kfree(bus->msgbuf);
+ 	kfree(bus);
+ fail:
+@@ -3610,6 +3620,9 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
  	brcmf_dbg(PCIE, "Enter\n");
  
  	bus = dev_get_drvdata(dev);
@@ -205,18 +220,66 @@ index 04d998744d6a..7bcf3e35c219 100644
  	devinfo = bus->bus_priv.pcie->devinfo;
  
  	if (devinfo->wowl_irq && devinfo->wowl_enabled &&
-@@ -3631,6 +3643,27 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
+@@ -3631,6 +3644,15 @@ static int brcmf_pcie_pm_enter_D3(struct device *dev)
  			return -EBUSY;
  	}
  
 +	/*
++	 * local: the prepare phase waits for a probe that is under way. One that began after
++	 * it: no sleep on a chip in that state.
++	 */
++	if (!smp_load_acquire(&devinfo->setup_complete)) {
++		dev_info(dev, "suspend during a probe: it began after the prepare phase, the sleep is refused\n");
++		return -EBUSY;
++	}
++
+ 	/* Stop new packets and drain ndo_start_xmit before taking the bus down.
+ 	 * The BUS reason prevents completion flow control from waking the queue.
+ 	 */
+@@ -3685,6 +3707,16 @@ static int brcmf_pcie_pm_leave_D3(struct device *dev)
+ 	brcmf_dbg(PCIE, "Enter\n");
+ 
+ 	bus = dev_get_drvdata(dev);
++	/*
++	 * local: the function a failed probe left bound with nothing behind it, which the
++	 * suspend passed over: probe it again, as the resume that failed did.
++	 */
++	if (!bus) {
++		err = brcmf_pcie_probe(to_pci_dev(dev), NULL);
++		if (err)
++			__brcmf_err(NULL, __func__, "probe after resume failed again, err=%d\n", err);
++		return err;
++	}
+ 	devinfo = bus->bus_priv.pcie->devinfo;
+ 	brcmf_dbg(PCIE, "Enter, dev=%p, bus=%p\n", dev, bus);
+ 
+@@ -3756,6 +3788,9 @@ static int brcmf_pcie_pm_leave_D3(struct device *dev)
+  * prepare() through complete() so runtime ASPM L1/L1SS savings remain active
+  * while awake.
+  */
++/* local: how long a sleep's prepare phase waits for a probe that is under way */
++#define BRCMF_PCIE_SETUP_SLEEP_WAIT	msecs_to_jiffies(5000)
++
+ static int brcmf_pcie_pm_prepare(struct device *dev)
+ {
+ 	struct brcmf_bus *bus = dev_get_drvdata(dev);
+@@ -3766,6 +3801,32 @@ static int brcmf_pcie_pm_prepare(struct device *dev)
+ 		return 0;
+ 
+ 	devinfo = bus->bus_priv.pcie->devinfo;
++
++	/*
 +	 * local: a probe that isn't through yet. The resume after a deep sleep finds the chip
 +	 * without its firmware and probes it again, and that goes on in a worker for most of a
 +	 * second after the resume has returned. A dark wake suspends again before it is done:
-+	 * going on from here would send the D3 message through a shared area that hasn't been
-+	 * read yet and put the function to sleep under the firmware's download (on a J314s a
-+	 * panic out of an SError, 2026-12-04). So wait for the probe, and without it in time
-+	 * refuse this sleep rather than try it on a chip in that state.
++	 * the suspend would send the D3 message through a shared area that hasn't been read
++	 * yet and put the function to sleep under the firmware's download (on a J314s a panic
++	 * out of an SError, 2026-12-04). So wait for the probe, and without it in time refuse
++	 * this sleep rather than try it on a chip in that state. Here and not in the suspend
++	 * callback: the probe ends by registering the wiphy and the interface under this
++	 * device, and only the prepare phase takes in a device that appears while it runs (one
++	 * that appears later is in no phase's list, and the late and noirq phases wait for it
++	 * for good). -EBUSY, since the PM core takes -EAGAIN from here as "skip this device".
 +	 */
 +	if (!smp_load_acquire(&devinfo->setup_complete)) {
 +		unsigned long left = wait_for_completion_timeout(&devinfo->setup_done,
@@ -230,9 +293,9 @@ index 04d998744d6a..7bcf3e35c219 100644
 +			return -EBUSY;
 +	}
 +
- 	/* Stop new packets and drain ndo_start_xmit before taking the bus down.
- 	 * The BUS reason prevents completion flow control from waking the queue.
- 	 */
+ 	if (!devinfo->fwseed ||
+ 	    devinfo->pdev->device != BRCM_PCIE_4378_DEVICE_ID ||
+ 	    pm_suspend_target_state != PM_SUSPEND_TO_IDLE)
 diff --git i/drivers/soc/apple/pm_shim.c w/drivers/soc/apple/pm_shim.c
 index b4e622a885a3..13a4ae285934 100644
 --- i/drivers/soc/apple/pm_shim.c
@@ -582,7 +645,7 @@ index 2fcb35287822..766631f11666 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index 93de42d73120..7b224f2f85a5 100644
+index 93de42d73120..c6591da218f8 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,17 @@
@@ -615,7 +678,7 @@ index 93de42d73120..7b224f2f85a5 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -596,6 +609,410 @@ static void suspend_finish(void)
+@@ -596,6 +609,413 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -910,6 +973,9 @@ index 93de42d73120..7b224f2f85a5 100644
 +				sync = 0;
 +		}
 +	}
++	/* A trace that ends at the abort's entry has nothing past it: the SError's own record then. */
++	if (sync >= n)
++		sync = 0;
 +	i = serror ? (sync ? sync : serror) : from;
 +	if (!i || i >= n)
 +		return 0;
@@ -1026,7 +1092,7 @@ index 93de42d73120..7b224f2f85a5 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -649,16 +1066,29 @@ static int enter_state(suspend_state_t state)
+@@ -649,16 +1069,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

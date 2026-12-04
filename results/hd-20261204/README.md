@@ -27,9 +27,9 @@ is for.
     every other panic in a trace, read off the panic's own stack in the notifier (the function an SError
     interrupted, or the one that called `panic()`); symbols for return addresses looked up one byte before.
   - **The fix candidate** (12-04, 14:45; RESEARCH.md, "The panic is an SError"), in
-    `drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c`, every line marked local: the suspend waits up
-    to 5 s for a probe that is under way (the one its resume starts after a deep sleep) and refuses the sleep
-    if it isn't done. With it, record 0x34 in `kernel/power/suspend.c`: an SError inside a synchronous
+    `drivers/net/wireless/broadcom/brcm80211/brcmfmac/pcie.c`, every line marked local: the prepare callback
+    waits up to 5 s for a probe that is under way (the one its resume starts after a deep sleep) and refuses
+    the sleep if it isn't done; the callbacks pass over a function a failed probe left without driver data. With it, record 0x34 in `kernel/power/suspend.c`: an SError inside a synchronous
     abort's handling names the function whose access faulted.
 - `lid-20261204/`: the lid-and-charger runs on this kernel: `level1-*` on its second build, `level2-*` on the
   third (its first form, package 98a44ca4), `level2b-*` on its second form (package 1f18a9c0).

@@ -5473,14 +5473,30 @@ runs. **Not shown:** which function made the access, and that it is the WiFi dri
 - A dark wake is the one path that suspends again within that 0.64 s: user space stays frozen and the
   re-entry starts at once.
 
-**The fix to try** (in the kernel patch, marked local; package c6a9850b): `brcmf_pcie_pm_enter_D3()` waits
-for a probe that is under way, up to 5 s, on a completion `brcmf_pcie_setup()` signals whichever way it
-ends; if the probe isn't done by then the sleep is refused (-EBUSY) rather than tried on a chip in that
-state; and a function left without driver data by a probe that failed in the resume is passed over. It
-logs "suspend during a probe: ..." with the time it waited, which reaches the journal if the Mac wakes.
-What isn't known: whether the firmware request can finish while user space is frozen (its files come from
-the loader's cache during a sleep; a name the cache doesn't have goes to the filesystem), and what the
-head's dark-wake loop does with a refused sleep.
+**The fix to try** (in the kernel patch, marked local; package 2ded1b79): the WiFi function's **prepare**
+callback waits for a probe that is under way, up to 5 s, on a completion `brcmf_pcie_setup()` signals
+whichever way it ends; if the probe isn't done by then the sleep is refused (-EBUSY) rather than tried on a
+chip in that state. It logs "suspend during a probe: ..." with the time it waited, which reaches the journal
+if the Mac wakes. The suspend callback itself only refuses, without waiting, a probe that began after the
+prepare phase.
+- **Why the prepare phase** (the adversarial review's finding, checked in `drivers/base/power/main.c`): the
+  probe ends by registering the wiphy and `wlan0` under the function. A device that appears after
+  `dpm_prepare()` is in no phase's list; its completion starts with one token (`device_pm_sleep_init()`:
+  `complete()`, not `complete_all()`), the late phase's wait for the function's children takes it, and the
+  noirq phase's wait then never returns. No watchdog covers that wait. A first form of this fix waited in
+  the suspend callback and would have traded the panic for that hang (built as package c6a9850b, never
+  installed). `dpm_prepare()` goes on until its list is empty, so children that appear during the wait are
+  prepared like any other.
+- **With it**, from the two reviews: a function left without driver data by a probe that failed in the
+  resume is passed over by the suspend and probed again by the next resume (the head dereferences the null
+  pointer in both); the probe's failure exits clear the driver data they set (called from the resume, no
+  driver core does); a reset that fails before it asks for the firmware signals the completion, so that a
+  sleep is refused at once and not after 5 s.
+- **Not known:** whether the firmware request can finish while user space is frozen (the firmware cache
+  holds the names the device asked for before the sleep; a name it doesn't hold goes to the filesystem,
+  which is awake in the prepare phase), and how a refused sleep looks from outside: by the source the
+  dark-wake loop ends with a full resume and the write to `/sys/power/state` returns EBUSY, with no retry
+  in the kernel.
 
 **And the record, one step further** (same package): **0x34**, as 0x35 where the SError arrived inside a
 synchronous abort's handling: the function past that abort's own entry, the one whose access faulted. If

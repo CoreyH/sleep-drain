@@ -672,6 +672,10 @@ def stuck_checks(tmp, written, hrow):
     seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(other)), *other, "p")
     check(seven[1] == 0x35 | 0x80 and seven[3] | seven[4] << 8 == crc("el1_abort"),
           "s2rhd: with anything but the abort's own handlers between the two entries it stays 0x35 and what the SError interrupted", seven)
+    cut = inabort[:-2]
+    seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(cut)), *cut, "p")
+    check(seven[1] == 0x35 | 0x80 and seven[3] | seven[4] << 8 == crc("el1_abort"),
+          "s2rhd: a stack that ends at the abort's entry has nothing past it: 0x35 and what the SError interrupted", seven)
     seven, n = written("l", "2", "f", "5", "d", "0x22", devs[1], "W", str(len(top) + 2), *top, "hci_dev_close_sync [bluetooth]", "bcm4377_recover_power_lost", "p")
     later = both(seven)[1]
     check(seven[1] == 0x36 | 0x80 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and "panic() called from hci_dev_close_sync (crc16" in later
