@@ -253,7 +253,7 @@ idle port out of the wakeup path. A docked, lid-closed setup with a USB keyboard
 still wakes the Mac; an empty port powers down. Tonight's number decides how
 much it's worth, and it goes in the patch or issue.
 
-Local policy on corey-mbp14-omarchy (Corey doesn't wake from USB at all):
+Local policy on this Mac (Corey doesn't wake from USB at all):
 disable wakeup on the dwc3-apple controllers permanently with a udev rule in
 dotfiles `system/`, instead of the experiment flag, once the result is in.
 Left to explain after that: the DCP domains (internal and dispext0 stay
