@@ -59,6 +59,26 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 13:00: the lid-and-charger sleep worked once untraced; the enclave's timeout is intermittent
+and not the trace's** (RESEARCH.md, "Untraced, one lid-and-charger sleep works";
+`results/hd-20261207/boot2-20261207/`). The block below is superseded where it blames the trace. `s2rhd` is
+rebuilt at the same head with the enclave's times logged, a 35 s wait and a stamp on the record. Next:
+- Install it (`pkexec bash .../direct/install-direct.sh s2rhd`, Corey's password), restart, `status`,
+  `names`, `syms`, `notes`.
+- **Sleeps in numbers, all untraced:** `go 30` in a row, ten or more, reading each wake's "local debug:
+  sleep request read after" line. The range of the answer's time is the first result: a tail toward
+  seconds says slow, a flat few milliseconds says the failures are another state.
+- A failure now does one of two things. It wakes with the LATE warning: the enclave was slow, by that much,
+  and the fix to propose upstream is about the limit and what the enclave is busy with. Or it panics after
+  35 s: `decode` the row; the stamp says whether the outbox was empty before the request and whether it
+  ever read empty.
+- Then lid closes by Corey, as many as they have patience for, since both lid failures were lid sleeps'
+  entries (one a re-entry) and `go` has failed only traced. One long idle before a close (30 min or more),
+  as before 12:11's, is a variable worth one try.
+- The PR is owed, with Corey's OK: this Mac's rows at the head (11 of 13 today; the lid-and-charger sleep
+  that worked; the two that ended at the enclave's request, with the record), RyanTheTide's two questions
+  answered. Not before the times are in: "slow or stuck" is what the author will ask.
+
 **2026-12-07, 11:30: untraced the head sleeps (3 of 3); traced at level 2 its fourth sleep ended at the
 enclave's request, unread** (RESEARCH.md, "The PR's head of 12-07 sleeps and wakes untraced";
 `results/hd-20261207/boot1-20261207/`). The trace is now the suspect for the enclave's timeouts, this

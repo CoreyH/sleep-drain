@@ -1,0 +1,7 @@
+Dec 07 11:38:26.995877 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 07 12:11:41.233108 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 12:11:41.233982 systemd-logind[961]: Lid closed.
+Dec 07 12:11:41.294032 systemd-logind[961]: Suspending...
+Dec 07 12:11:41.903953 systemd-sleep[22066]: Successfully froze unit 'user.slice'.
+Dec 07 12:11:41.912409 systemd-sleep[22083]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 07 12:11:42.582899 systemd-sleep[22066]: Performing sleep operation 'suspend'...
