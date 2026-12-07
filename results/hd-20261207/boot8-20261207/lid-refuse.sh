@@ -11,6 +11,8 @@
 #   .enter isn't reached at all.
 # Before and after: reads of 128 bytes from /dev/hwrng (rng_current apple-sep), 3 s allowed each. An alarm on
 # rtc1 at 90 s is armed first and cleared after, in case the entry isn't refused and sleeps.
+# It runs as root from the user's own directory, and so do the helper it calls (sep-mbox-peek, beside it): the
+# same boundary as `pkexec bash .../install.sh`, the owner's password for the owner's own files.
 if [ -z "$LIDREFUSE_INHIBITED" ]; then
   exec env LIDREFUSE_INHIBITED=1 systemd-inhibit --what=handle-lid-switch --who=sleep-drain \
     --why="a refused sleep entry under a closed lid" --mode=block bash "$0" "$@"
@@ -50,13 +52,26 @@ fi
 dead=0
 for how in "$@"; do
   if [ $when = lid ] && [ "$(lid)" != true ]; then echo "$(date +%T.%3N) the lid is open: stopping before $how"; break; fi
-  rtcwake -d rtc1 -m no -s 90 > /dev/null 2>&1; echo "$(date +%T.%3N) == $how: alarm on rtc1 in 90 s: status $?"
+  # Nothing is suspended unless the alarm is armed and the stop asked for reads back: without the stop the
+  # write below is a real deep sleep, and without the alarm nothing ends it. (Since #177's review; the runs
+  # of boots 7, 8 and 10 printed the three and went on.)
+  rtcwake -d rtc1 -m no -s 90 > /dev/null 2>&1; a=$?
+  echo "$(date +%T.%3N) == $how: alarm on rtc1 in 90 s: status $a"
   if [ $how = refuse_late ]; then
     echo 1 > /sys/module/apple_sleep/parameters/refuse_late
-    echo "$(date +%T.%3N) refuse_late reads $(cat /sys/module/apple_sleep/parameters/refuse_late)"
+    got=$(cat /sys/module/apple_sleep/parameters/refuse_late); want=Y
+    echo "$(date +%T.%3N) refuse_late reads $got"
   else
     echo $how > /sys/power/pm_test
-    echo "$(date +%T.%3N) pm_test reads $(cat /sys/power/pm_test)"
+    got=$(cat /sys/power/pm_test); want="*\\[$how\\]*"
+    echo "$(date +%T.%3N) pm_test reads $got"
+  fi
+  case $got in $want) set=1;; *) set=0;; esac
+  if [ $a != 0 ] || [ $set != 1 ] || [ "$(cat /sys/power/mem_sleep)" != "s2idle [deep]" ]; then
+    echo "$(date +%T.%3N) $how: not set up (alarm $a, the stop reads $got, mem_sleep $(cat /sys/power/mem_sleep)): nothing suspended"
+    echo none > /sys/power/pm_test; echo 0 > /sys/module/apple_sleep/parameters/refuse_late
+    rtcwake -d rtc1 -m disable > /dev/null 2>&1
+    break
   fi
   sync
   t0=$(date +%s%N)
