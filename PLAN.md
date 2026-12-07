@@ -66,10 +66,10 @@ about 14:10), everything untraced, each step said to Corey before it runs:
 - `status`, `names`, `syms`, `notes`.
 - **The radios, without the lid:** `rfkill block wlan; rfkill block bluetooth` as the user (`/dev/rfkill`
   has the ACL) around a `go 30`, unblocked after the wake. The gap matters and `go` isn't instant: in boot
-  3 its "writing mem" line came 35 to 57 ms after pkexec started and "PM: suspend entry" 33 to 43 ms after
-  that, while the hook's block at 13:27:42.278 is the journal's last line but one, a few ms before the
+  3's sixteen its "writing mem" line came 27 to 58 ms after pkexec started and "PM: suspend entry" 19 to
+  68 ms after that (`results/hd-20261207/boot3-20261207/timing-boot3.txt`), while the hook's block at 13:27:42.278 is the journal's last line but one, a few ms before the
   suspend. So the block goes in the background, timed to land inside the helper's run (`go` started, the
-  block 40 to 90 ms later, the offset stepped), and **each run's gap is read from the journal** (the
+  block 40 to 120 ms later, the offset stepped), and **each run's gap is read from the journal** (the
   rfkill line against "PM: suspend entry") before a clean run counts for anything. If no offset gets under
   about 10 ms, the helper gets a step for it (a change to `direct/sleep-test`, with its review). A failure
   here puts it on the radios' teardown racing the suspend, which a plain user can do to this kernel and

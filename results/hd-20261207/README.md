@@ -47,5 +47,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   (RESEARCH.md, "The enclave answers in 14 ms or not at all"). `go30-boot3-l0-{1..10}.out`,
   `journal-boot3-l0.txt`: ten timed sleeps; `go30-boot3-fp-{1..6}.out`, `journal-boot3-fp.txt`: six more,
   each 0.7 s after a `fprintd-verify` began. All woke; the "local debug: sleep request read after" lines
-  are the enclave's times. `journal-boot3-end.txt`, `notes-after-restart3.txt`: Corey's lid close of 13:27,
+  are the enclave's times. `timing-boot3.txt`: for
+  each of the sixteen, when pkexec started the helper, when it wrote `mem` and when the kernel's suspend
+  began. `journal-boot3-end.txt`, `notes-after-restart3.txt`: Corey's lid close of 13:27,
   which ended at the enclave's request: the record `b1 6e ff 84` with the stamp 0x11.
