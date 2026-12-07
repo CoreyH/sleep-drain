@@ -5426,6 +5426,74 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The refused sleep's account: the host sent the enclave nothing for 38 s before the request, and the enclave stayed deaf with the system awake and the lid open again (2026-12-07, 15:30-15:40)
+
+`s2rhd` in its fourth form (package 0cfba116), boot 6, on battery at 79%, nothing traced
+(`results/hd-20261207/boot6-20261207/`). One run: `lid-go.sh boot6 1.4`, Corey's lid close at 15:32:30.9
+(the SMC's event `03 01 00`), `go 30` started 1.4 s after logind saw it, logind's lid handling inhibited.
+
+**The refusal worked.** `PM: suspend entry (deep)` at 15:32:32.50, the request about 15:32:33.4, never
+read in 35 s, record 0x33 (`11 33 6e ff 84`, stamp 0x11: outbox empty before the request, never read),
+the sleep refused (`apple-sleep ...: refused before SEP SLEEP was sent: -110`, which is this refusal),
+`suspend exit` at 15:33:16.13. The helper's write came back after 44 s with ETIMEDOUT and the Mac stayed
+up; the notes read `a5 7e 00 01 80` afterwards. The sixth closed-lid sleep on this head, the fifth that
+didn't sleep: 1 of 6.
+
+**What the host and the enclave said before the request: nothing, for 38.67 s.** The table's 32 entries
+(`lid-go-boot6-postmortem-now.txt`) are sixteen entropy pairs (`tx 0x000000000036e700`,
+`rx 0x........0001e700`), messages 366 to 397, all between 38.683 s and 38.669 s before the request:
+about 15:31:54.7, 36 s before the lid closed. Fourteen were answered within 72 us, the other two after 3.4 and 8.0 ms. `ring()` is the only
+way a message from the Rust driver reaches the mailbox and `recv_message()` the only way one comes back
+(checked in the tree; the request itself goes out from `pm_shim.c`), so between that burst and the
+request the driver sent nothing and got nothing: not at the lid event, not from the lock or fprintd, not
+from any device's suspend. The lead from `rng_sleep_prepare()`'s comment (a host request sent with
+devices suspended) is not what happens here, and neither is a Touch ID message that wedges the enclave.
+The table can't say when in those 38.67 s the enclave stopped listening: before the close, at it, or in
+the suspend.
+
+**After the resume it never read the request.** Outbox empty 0 and power word `0x1f0003ff` at 10 ms,
+100 ms, 1 s, 5 s, 30 s and 120 s after the resume (the last at 15:35:19, the lid still shut). The kernel's
+entropy requests after the resume (messages 398 to 404, 43 s to 154 s after the request) got no answer:
+`hwrng: read produced nothing (ETIMEDOUT)` at 15:33:18. So a system that is fully awake under a closed
+lid doesn't bring it back.
+
+**Nor did opening the lid.** The lid opened at 15:35:34.7 (`03 00 01`), after the last sample. At 15:39:30,
+four minutes later, five root reads of `/dev/hwrng` (`hwrng-read.sh`, 128 bytes, 5 s allowed) each came
+back empty after 2.0 to 3.1 s (`hwrng-read-boot6-lidopen.log`); a healthy enclave answers in 20 ms
+(`lid-probe-regular.log`'s baseline on the regular kernel, earlier today). The driver's own view didn't
+notice: `diag/` read sensor online, touchid ready, stac online, sleep awake, 0 unhandled messages. What
+isn't known: whether the unread request still sat in the outbox then (the samples had ended), so "the
+enclave is deaf" and "everything queues behind a request it won't take" aren't told apart; for the rest
+of the boot they are the same thing.
+
+**The lock under the closed lid doesn't reach the enclave** (`lock-events-boot6.txt`): the lock's PAM
+session (`pam_fprintd.so` alone) ends 4 to 20 ms after it starts with "cannot retrieve authentication
+info", at the close and eight more times after the resume, with no kernel line and no entry in the table.
+With the lid open the same session gets as far as the driver ("verify: refusing before touching the
+sensor", 15:35:36 and 15:38:50), which then refuses on its own.
+
+**Upstream, the same hour** (aurora-silicon/linux#3534, issuecomment-7485419661): olivergreg ran what our
+comment asked for on an unmodified build of the exact head (8-core J314s, 16 GB, system firmware 26.5.2,
+OS firmware 13.5, aura 1.0.0b20, Fedora Aurora, gtklock and swayidle, on battery): 14 of 14 in one boot,
+among them four plain lid closes, a lock then a lid close, and three `rtc1` sleeps under a closed lid
+with `handle-lid-switch` inhibited. So an unmodified head sleeps under a closed lid on the same model,
+and the failure is this Mac's or this build's. Their one lead: Fedora's fprintd unit has
+`DeviceAllow=char-input r`, so libfprint follows the lid switch and cancels Touch ID at the close;
+Omarchy's unit doesn't have that line (`systemctl cat fprintd`, checked). But the table says nothing
+reached the enclave at the close here at all.
+
+**What is different between the two Macs, as far as either side has said:** the system firmware (26.6.2
+here, 26.5.2 there; the SMC's firmware, which owns the lid, is part of it, while the enclave's protocol
+reads `sepos13` in `diag/protocol`, the OS firmware's, the same on both); our debug patch (nothing in it
+reads the lid); the user space (Omarchy's Hyprland and its lock against sway and gtklock); 32 GB against
+16 GB. One more oddity here, not looked into: `diag/profile` reads `T6000/J316s` on this J314s.
+
+**Next:** the awake probe in a fresh `s2rhd` boot (`lid-probe.sh`: `/dev/hwrng` every half second through
+a lid close with no sleep). Deaf at the close puts it on the lid itself (the SMC, a rail, a pin), with no
+sleep code involved, and the same probe from a text console then says whether Hyprland's lid binding has
+a part. Alive through the close puts it on the suspend under a closed lid, and `lid-go.sh` in the same
+boot repeats the failure with the probe's record before it.
+
 ### The fourth form: a request the enclave never reads is a refused sleep, with the messages before it in the log (2026-12-07, 15:30)
 
 **Why.** Five sleeps have now ended at the enclave's request with three bytes each, and the three bytes say

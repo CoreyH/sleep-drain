@@ -1,0 +1,232 @@
+Dec 07 15:32:30.904196 systemd-logind[963]: Lid closed.
+Dec 07 15:32:30.905533 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 15:32:32.496847 kernel: PM: suspend entry (deep)
+Dec 07 15:32:32.496986 kernel: Filesystems sync: 0.000 seconds
+Dec 07 15:33:16.111242 kernel: Freezing user space processes
+Dec 07 15:33:16.111473 kernel: Freezing user space processes completed (elapsed 0.002 seconds)
+Dec 07 15:33:16.111499 kernel: OOM killer disabled.
+Dec 07 15:33:16.111521 kernel: Freezing remaining freezable tasks
+Dec 07 15:33:16.111550 kernel: Freezing remaining freezable tasks completed (elapsed 0.000 seconds)
+Dec 07 15:33:16.111570 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 07 15:33:16.111593 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: BrightnessLCD.cpp:803: [AFK]nitsToDBV: iDAC out of range
+Dec 07 15:33:16.112077 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 4 -> 1
+Dec 07 15:33:16.112659 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 15:33:16.113102 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:150: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): request mode ch
+Dec 07 15:33:16.113596 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:162: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): disabling M3
+Dec 07 15:33:16.113797 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:3300: Quiescing callback
+Dec 07 15:33:16.114997 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 0
+Dec 07 15:33:16.115521 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:433: IOMFB: VideoInterfaceIOAV::did_power_off: m_power_ctrl->setPower( 0 )
+Dec 07 15:33:16.117477 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:146: IOMFB: IOAVVideoInterface terminated
+Dec 07 15:33:16.117660 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: oInterfaceIOAV.cpp:1094: void VideoInterfaceIOAV::unplug_gated(IOAVVideoInterface *): display HPD removed
+Dec 07 15:33:16.117778 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 1, requested state: 0
+Dec 07 15:33:16.117867 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 07 15:33:16.118134 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8254: NVMe shutdown start seg->lba: 0, seg->size: 0
+Dec 07 15:33:16.118224 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8282: seg->lba 0 saveCtx 1 took 107 ms - clog 25634662
+Dec 07 15:33:16.118430 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:156: PDMDev<pdm0> sleep notification. Prev AP state 1
+Dec 07 15:33:16.118541 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> xi0 ->pll , 2400000->2400000 AP state 0
+Dec 07 15:33:16.118637 kernel: Disabling non-boot CPUs ...
+Dec 07 15:33:16.118643 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 07 15:33:16.118753 kernel: apple-sleep 28e080000.sleep-controller: refused before SEP SLEEP was sent: -110
+Dec 07 15:33:16.118845 kernel: Enabling non-boot CPUs ...
+Dec 07 15:33:16.118850 kernel: Detected VIPT I-cache on CPU1
+Dec 07 15:33:16.118856 kernel: CPU1: Booted secondary processor 0x0000000001 [0x612f0240]
+Dec 07 15:33:16.118861 kernel: CPU1 is up
+Dec 07 15:33:16.118867 kernel: Detected VIPT I-cache on CPU2
+Dec 07 15:33:16.118872 kernel: CPU2: Booted secondary processor 0x0000010100 [0x612f0250]
+Dec 07 15:33:16.118878 kernel: CPU2 is up
+Dec 07 15:33:16.118883 kernel: Detected VIPT I-cache on CPU3
+Dec 07 15:33:16.118888 kernel: CPU3: Booted secondary processor 0x0000010101 [0x612f0250]
+Dec 07 15:33:16.118894 kernel: CPU3 is up
+Dec 07 15:33:16.118900 kernel: Detected VIPT I-cache on CPU4
+Dec 07 15:33:16.118924 kernel: CPU4: Booted secondary processor 0x0000010102 [0x612f0250]
+Dec 07 15:33:16.119158 kernel: CPU4 is up
+Dec 07 15:33:16.119166 kernel: Detected VIPT I-cache on CPU5
+Dec 07 15:33:16.119172 kernel: CPU5: Booted secondary processor 0x0000010200 [0x612f0250]
+Dec 07 15:33:16.119177 kernel: CPU5 is up
+Dec 07 15:33:16.119183 kernel: Detected VIPT I-cache on CPU6
+Dec 07 15:33:16.119188 kernel: CPU6: Booted secondary processor 0x0000010201 [0x612f0250]
+Dec 07 15:33:16.119195 kernel: CPU6 is up
+Dec 07 15:33:16.119207 kernel: Detected VIPT I-cache on CPU7
+Dec 07 15:33:16.119214 kernel: CPU7: Booted secondary processor 0x0000010202 [0x612f0250]
+Dec 07 15:33:16.119220 kernel: CPU7 is up
+Dec 07 15:33:16.119225 kernel: apple_pmp 28e700000.pmp: sleep refused before the commit: firmware never stopped
+Dec 07 15:33:16.119339 kernel: aurora 406400000.gpu: sleep refused before the commit: firmware never stopped
+Dec 07 15:33:16.119441 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:150: PDMDev<pdm0> wake notification. Prev AP state 0
+Dec 07 15:33:16.119534 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> pll ->xi0 , 2400000->2400000 AP state 1
+Dec 07 15:33:16.119627 kernel: apple_sep 396400000.sep: local debug: the enclave never read the sleep request (the wait's own count ran to 35000000 us); the sleep was refused where the head panics, and the sleep driver's "refused before SEP SLEEP was sent" is this refusal: the request WAS sent and is still in the mailbox. At this resume, 42727992 us after the request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff; outbox empty before the request: 1. No further deep sleep in this boot. The messages before it (a received one's time is when Linux read it):
+Dec 07 15:33:16.119775 kernel: apple_sep 396400000.sep: local debug: message 366: tx 0x000000000036e700, 38683184 us before the request
+Dec 07 15:33:16.119877 kernel: apple_sep 396400000.sep: local debug: message 367: rx 0x5e9a77730001e700, 38675165 us before the request
+Dec 07 15:33:16.119973 kernel: apple_sep 396400000.sep: local debug: message 368: tx 0x000000000036e700, 38674195 us before the request
+Dec 07 15:33:16.120073 kernel: apple_sep 396400000.sep: local debug: message 369: rx 0xb66cc45a0001e700, 38674160 us before the request
+Dec 07 15:33:16.120179 kernel: apple_sep 396400000.sep: local debug: message 370: tx 0x000000000036e700, 38674117 us before the request
+Dec 07 15:33:16.120292 kernel: apple_sep 396400000.sep: local debug: message 371: rx 0x5b39f7560001e700, 38674083 us before the request
+Dec 07 15:33:16.120423 kernel: apple_sep 396400000.sep: local debug: message 372: tx 0x000000000036e700, 38674042 us before the request
+Dec 07 15:33:16.120600 kernel: apple_sep 396400000.sep: local debug: message 373: rx 0x0b6c740e0001e700, 38673970 us before the request
+Dec 07 15:33:16.120793 kernel: apple_sep 396400000.sep: local debug: message 374: tx 0x000000000036e700, 38673930 us before the request
+Dec 07 15:33:16.120904 kernel: apple_sep 396400000.sep: local debug: message 375: rx 0x7107dd2e0001e700, 38673881 us before the request
+Dec 07 15:33:16.120998 kernel: apple_sep 396400000.sep: local debug: message 376: tx 0x000000000036e700, 38673841 us before the request
+Dec 07 15:33:16.121270 kernel: apple_sep 396400000.sep: local debug: message 377: rx 0x4623f08b0001e700, 38673793 us before the request
+Dec 07 15:33:16.121388 kernel: apple_sep 396400000.sep: local debug: message 378: tx 0x000000000036e700, 38673753 us before the request
+Dec 07 15:33:16.121506 kernel: apple_sep 396400000.sep: local debug: message 379: rx 0x8cb4f0030001e700, 38673705 us before the request
+Dec 07 15:33:16.121620 kernel: apple_sep 396400000.sep: local debug: message 380: tx 0x000000000036e700, 38673665 us before the request
+Dec 07 15:33:16.121748 kernel: apple_sep 396400000.sep: local debug: message 381: rx 0xffb764730001e700, 38673617 us before the request
+Dec 07 15:33:16.121867 kernel: apple_sep 396400000.sep: local debug: message 382: tx 0x000000000036e700, 38673591 us before the request
+Dec 07 15:33:16.121967 kernel: apple_sep 396400000.sep: local debug: message 383: rx 0xc2bdaf260001e700, 38673544 us before the request
+Dec 07 15:33:16.122088 kernel: apple_sep 396400000.sep: local debug: message 384: tx 0x000000000036e700, 38673518 us before the request
+Dec 07 15:33:16.122215 kernel: apple_sep 396400000.sep: local debug: message 385: rx 0x8a79e42a0001e700, 38673471 us before the request
+Dec 07 15:33:16.122335 kernel: apple_sep 396400000.sep: local debug: message 386: tx 0x000000000036e700, 38673446 us before the request
+Dec 07 15:33:16.122480 kernel: apple_sep 396400000.sep: local debug: message 387: rx 0x4bba2ea20001e700, 38673399 us before the request
+Dec 07 15:33:16.122582 kernel: apple_sep 396400000.sep: local debug: message 388: tx 0x000000000036e700, 38673374 us before the request
+Dec 07 15:33:16.122754 kernel: apple_sep 396400000.sep: local debug: message 389: rx 0xb102e3080001e700, 38673327 us before the request
+Dec 07 15:33:16.122857 kernel: apple_sep 396400000.sep: local debug: message 390: tx 0x000000000036e700, 38673301 us before the request
+Dec 07 15:33:16.123039 kernel: apple_sep 396400000.sep: local debug: message 391: rx 0x7527ae710001e700, 38669865 us before the request
+Dec 07 15:33:16.123141 kernel: apple_sep 396400000.sep: local debug: message 392: tx 0x000000000036e700, 38669448 us before the request
+Dec 07 15:33:16.123239 kernel: apple_sep 396400000.sep: local debug: message 393: rx 0xf00f5f200001e700, 38669415 us before the request
+Dec 07 15:33:16.123343 kernel: apple_sep 396400000.sep: local debug: message 394: tx 0x000000000036e700, 38669183 us before the request
+Dec 07 15:33:16.123430 kernel: apple_sep 396400000.sep: local debug: message 395: rx 0xcd7178430001e700, 38669150 us before the request
+Dec 07 15:33:16.123514 kernel: apple_sep 396400000.sep: local debug: message 396: tx 0x000000000036e700, 38669017 us before the request
+Dec 07 15:33:16.123595 kernel: apple_sep 396400000.sep: local debug: message 397: rx 0x33ea80a60001e700, 38668985 us before the request
+Dec 07 15:33:16.123680 kernel: apple-dcp 38bc00000.dcp: RTKit: Initializing (protocol version 12)
+Dec 07 15:33:16.123765 kernel: apple-dcp 38bc00000.dcp: sleep refused: firmware restarted after a power cycle
+Dec 07 15:33:16.123837 kernel: apple-sart 393c50000.sart: 7 entries written back after a sleep that didn't happen
+Dec 07 15:33:16.123931 kernel: nvme-apple 393cc0000.nvme: RTKit: Initializing (protocol version 12)
+Dec 07 15:33:16.124015 kernel: apple_sep 396400000.sep: local debug: 10 ms after the refused sleep's resume, 42738231 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.124113 kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+Dec 07 15:33:16.124190 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 0, requested state: 1
+Dec 07 15:33:16.124277 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 0 -> 1
+Dec 07 15:33:16.124350 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_Tunables_v1.cpp:651: IOMFB: Writing tunables with target 1
+Dec 07 15:33:16.124419 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_Config_H13P.cpp:1771: program_frame_size: pixel_clock 804560000, vid0 402280000, 00019247 000000a3
+Dec 07 15:33:16.124490 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 IMem : size 0x7b88
+Dec 07 15:33:16.124555 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 DMem : size 0x102e0
+Dec 07 15:33:16.124632 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_PCC2DLTM_v4.cpp:324: IOMFBStatus IOMFB::UPBlock_PCC2DLTM_v4::set_mcpu_power(IOMFB::AppleRegisterStream *, bool) Loading M3 Hal
+Dec 07 15:33:16.124732 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 IMem : size 0x73b4
+Dec 07 15:33:16.124817 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 DMem : size 0xd194
+Dec 07 15:33:16.124906 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:4938: [set_lts_buffer] buffer 0x1f001680000 Add_lo = 0x1680000, Add_hi = 0x1f0, size 0x2500 stride 0x100
+Dec 07 15:33:16.124996 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 2
+Dec 07 15:33:16.125076 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:237: bool VideoInterfaceIOAV::open_ioav_gated(): IOAVVideoInterface open failed
+Dec 07 15:33:16.125147 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:296: IOMFB: VideoInterfaceIOAV::power_on: m_power_ctrl->setPower( 1 )
+Dec 07 15:33:16.125220 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x863f88
+Dec 07 15:33:16.125292 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x864108
+Dec 07 15:33:16.125369 kernel: apple-dcp 38bc00000.dcp: dcp_set_power_state_req returned, 9976 ms remaining
+Dec 07 15:33:16.125442 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode(color:1 timing:2) "3024x1964": 120 804560 3024 3032 3064 3104 1964 2066 2074 2160 0x48 0x5
+Dec 07 15:33:16.125525 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode() color mode depth:8 format:0 colorimetry:16 eotf:0 range:0 vrr:1
+Dec 07 15:33:16.125599 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FramebufferDCP.cpp:5931: IOMFBParameter_adaptive_sync Req minRR = 0x0, mediaTargetRate = 0x0, Fractional Rate = 0
+Dec 07 15:33:16.125676 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7462: set_digital_out_mode: Modeset requested for colorID: 1, timingID: 2
+Dec 07 15:33:16.125753 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:18011: Dual pipe disabled offset 0
+Dec 07 15:33:16.125820 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7465: set_digital_out_mode returned 8000000a
+Dec 07 15:33:16.125886 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode finished:8499
+Dec 07 15:33:16.125972 kernel: apple_sep 396400000.sep: local debug: 100 ms after the refused sleep's resume, 42834257 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.126059 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[0]: PMU=Ocarina, PWR=0
+Dec 07 15:33:16.126149 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[1]: PMU=Ocarina, PWR=0
+Dec 07 15:33:16.126232 kernel: nvme-apple 393cc0000.nvme: ANS: on after the sleep
+Dec 07 15:33:16.126304 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:6546:  boot mode normal
+Dec 07 15:33:16.126376 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ileCDIDPDisplay.cpp:119: [AFK]SAC enable: DP=1 CDI=1
+Dec 07 15:33:16.126449 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDP13Service.cpp:60: [AFK]version: 14
+Dec 07 15:33:16.126522 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDPService.cpp:76: [AFK]version: 14
+Dec 07 15:33:16.126590 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:135: IOMFB: IOAVVideoInterface published
+Dec 07 15:33:16.126660 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:714: IOMFBStatus VideoInterfaceIOAV::plug_gated(IOAVVideoInterface *, bool): display HPD asserted
+Dec 07 15:33:16.126740 kernel: apple-dcp 38bc00000.dcp: dcp_hotplug() connected:1 valid_mode:1 nr_modes:12
+Dec 07 15:33:16.126825 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 IMem : size 0x7598
+Dec 07 15:33:16.126914 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 DMem : size 0xaf5c
+Dec 07 15:33:16.126997 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FBPropertyManager.h:189: value_t<P> IOMFB::PropMgr::getVal(IOMFB::RuntimeProperty) [P = IOMFB::RuntimePropertyType::boolean]: WARNING - type mismatch on
+Dec 07 15:33:16.127079 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 2 -> 4
+Dec 07 15:33:16.127148 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 15:33:16.127215 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 IMem : size 0x7960
+Dec 07 15:33:16.127290 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 DMem : size 0x70ac
+Dec 07 15:33:16.127370 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: CAHandler.cpp:188: IOMFB load_ca_data: Unrecognized data version 0 (expected 1 or 2)
+Dec 07 15:33:16.127455 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:14085: IOMFB Int RTBandwidth: program_M3_rt_config: Using Dashboard 28e3d0988
+Dec 07 15:33:16.127539 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:133: IOMFB: clearing M3 reset
+Dec 07 15:33:16.127607 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQ_Hal_v1.cpp:349: IOMFB: timebase_offset = 4
+Dec 07 15:33:16.127693 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:105: IOMFB: switch to normal mode succeeded
+Dec 07 15:33:16.127769 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: MMailboxHandler.cpp:214: pcc firmware: MailBox Printf is enabled in BLM Pipe Line Init
+Dec 07 15:33:16.127837 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:17179: handle_stage1_enable blm_en 1 ltm_en 0
+Dec 07 15:33:16.127905 kernel: macsmc 290400000.smc: RTKit: syslog message: drv_t5078.cpp:1052: Unsupported IRQ Number to read PMU DVC Status
+Dec 07 15:33:16.127981 kernel: OOM killer enabled.
+Dec 07 15:33:16.127987 kernel: Restarting tasks: Starting
+Dec 07 15:33:16.127993 kernel: apple-dcp 38bc00000.dcp: using firmware-derived EDID metadata for connection 0
+Dec 07 15:33:16.128069 kernel: Restarting tasks: Done
+Dec 07 15:33:16.128075 kernel: efivarfs: resyncing variable state
+Dec 07 15:33:16.128081 kernel: efivarfs: finished resyncing variable state
+Dec 07 15:33:16.128086 kernel: random: crng reseeded on system resumption
+Dec 07 15:33:16.128092 kernel: PM: suspend exit
+Dec 07 15:33:16.734104 kernel: apple_sep 396400000.sep: local debug: 1000 ms after the refused sleep's resume, 43746353 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.735458 kernel: apple_sep 396400000.sep: local debug: message 398: tx 0x000000000036e700, 43134463 us after the request
+Dec 07 15:33:18.142057 kernel: apple_sep 396400000.sep: hwrng: read produced nothing (ETIMEDOUT); further failures will not be logged
+Dec 07 15:33:18.611082 kernel: brcmfmac: brcmf_cfg80211_update_country: country DK already set in firmware (DK rev 0)
+Dec 07 15:33:20.766113 kernel: apple_sep 396400000.sep: local debug: 5000 ms after the refused sleep's resume, 47778291 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:34.594348 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 4 -> 1
+Dec 07 15:33:34.595357 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 15:33:34.595974 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:150: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): request mode ch
+Dec 07 15:33:34.600080 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:162: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): disabling M3
+Dec 07 15:33:34.600718 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:3300: Quiescing callback
+Dec 07 15:33:34.601349 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 0
+Dec 07 15:33:34.681067 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:433: IOMFB: VideoInterfaceIOAV::did_power_off: m_power_ctrl->setPower( 0 )
+Dec 07 15:33:34.681643 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:146: IOMFB: IOAVVideoInterface terminated
+Dec 07 15:33:34.682228 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: oInterfaceIOAV.cpp:1094: void VideoInterfaceIOAV::unplug_gated(IOAVVideoInterface *): display HPD removed
+Dec 07 15:33:34.684090 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 1, requested state: 0
+Dec 07 15:33:34.684698 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 07 15:33:46.110077 kernel: apple_sep 396400000.sep: local debug: 30000 ms after the refused sleep's resume, 73121158 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:46.111315 kernel: apple_sep 396400000.sep: local debug: message 399: tx 0x000000000036e700, 55202403 us after the request
+Dec 07 15:33:46.111958 kernel: apple_sep 396400000.sep: local debug: message 400: tx 0x000000000036e700, 67489469 us after the request
+Dec 07 15:35:19.294103 kernel: apple_sep 396400000.sep: local debug: 120000 ms after the refused sleep's resume, 166304710 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:35:19.295429 kernel: apple_sep 396400000.sep: local debug: message 401: tx 0x000000000036e700, 79776933 us after the request
+Dec 07 15:35:19.296069 kernel: apple_sep 396400000.sep: local debug: message 402: tx 0x000000000036e700, 92064704 us after the request
+Dec 07 15:35:19.296665 kernel: apple_sep 396400000.sep: local debug: message 403: tx 0x000000000036e700, 116640853 us after the request
+Dec 07 15:35:19.297299 kernel: apple_sep 396400000.sep: local debug: message 404: tx 0x000000000036e700, 153504477 us after the request
+Dec 07 15:35:34.736828 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 00 01
+Dec 07 15:35:34.749422 systemd-logind[963]: Lid opened.
+Dec 07 15:35:34.800077 kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+Dec 07 15:35:34.800773 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 0, requested state: 1
+Dec 07 15:35:34.801174 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 0 -> 1
+Dec 07 15:35:34.801532 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_Tunables_v1.cpp:651: IOMFB: Writing tunables with target 1
+Dec 07 15:35:34.802041 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_Config_H13P.cpp:1771: program_frame_size: pixel_clock 804560000, vid0 402280000, 00019247 000000a3
+Dec 07 15:35:34.802407 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 IMem : size 0x7b88
+Dec 07 15:35:34.802845 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 DMem : size 0x102e0
+Dec 07 15:35:34.804051 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_PCC2DLTM_v4.cpp:324: IOMFBStatus IOMFB::UPBlock_PCC2DLTM_v4::set_mcpu_power(IOMFB::AppleRegisterStream *, bool) Loading M3 Hal
+Dec 07 15:35:34.804319 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 IMem : size 0x73b4
+Dec 07 15:35:34.804566 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 DMem : size 0xd194
+Dec 07 15:35:34.805062 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:4938: [set_lts_buffer] buffer 0x1f001680000 Add_lo = 0x1680000, Add_hi = 0x1f0, size 0x2500 stride 0x100
+Dec 07 15:35:34.815049 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 2
+Dec 07 15:35:34.816045 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:237: bool VideoInterfaceIOAV::open_ioav_gated(): IOAVVideoInterface open failed
+Dec 07 15:35:34.816431 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:296: IOMFB: VideoInterfaceIOAV::power_on: m_power_ctrl->setPower( 1 )
+Dec 07 15:35:34.822036 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x863f88
+Dec 07 15:35:34.822436 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x864108
+Dec 07 15:35:34.825043 kernel: apple-dcp 38bc00000.dcp: dcp_set_power_state_req returned, 9975 ms remaining
+Dec 07 15:35:34.825571 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode(color:1 timing:2) "3024x1964": 120 804560 3024 3032 3064 3104 1964 2066 2074 2160 0x48 0x5
+Dec 07 15:35:34.825928 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode() color mode depth:8 format:0 colorimetry:16 eotf:0 range:0 vrr:1
+Dec 07 15:35:34.826925 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FramebufferDCP.cpp:5931: IOMFBParameter_adaptive_sync Req minRR = 0x0, mediaTargetRate = 0x0, Fractional Rate = 0
+Dec 07 15:35:34.827262 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7462: set_digital_out_mode: Modeset requested for colorID: 1, timingID: 2
+Dec 07 15:35:34.827531 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:18011: Dual pipe disabled offset 0
+Dec 07 15:35:34.827780 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7465: set_digital_out_mode returned 8000000a
+Dec 07 15:35:34.828040 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode finished:8500
+Dec 07 15:35:34.948060 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ileCDIDPDisplay.cpp:119: [AFK]SAC enable: DP=1 CDI=1
+Dec 07 15:35:34.948518 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDP13Service.cpp:60: [AFK]version: 14
+Dec 07 15:35:34.948773 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDPService.cpp:76: [AFK]version: 14
+Dec 07 15:35:34.989218 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:135: IOMFB: IOAVVideoInterface published
+Dec 07 15:35:34.990252 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:714: IOMFBStatus VideoInterfaceIOAV::plug_gated(IOAVVideoInterface *, bool): display HPD asserted
+Dec 07 15:35:35.001061 kernel: apple-dcp 38bc00000.dcp: dcp_hotplug() connected:1 valid_mode:1 nr_modes:12
+Dec 07 15:35:35.001721 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 IMem : size 0x7598
+Dec 07 15:35:35.002332 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 DMem : size 0xaf5c
+Dec 07 15:35:35.002904 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FBPropertyManager.h:189: value_t<P> IOMFB::PropMgr::getVal(IOMFB::RuntimeProperty) [P = IOMFB::RuntimePropertyType::boolean]: WARNING - type mismatch on
+Dec 07 15:35:35.003552 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 2 -> 4
+Dec 07 15:35:35.004137 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 15:35:35.004705 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 IMem : size 0x7960
+Dec 07 15:35:35.005295 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 DMem : size 0x70ac
+Dec 07 15:35:35.005846 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: CAHandler.cpp:188: IOMFB load_ca_data: Unrecognized data version 0 (expected 1 or 2)
+Dec 07 15:35:35.006443 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:14085: IOMFB Int RTBandwidth: program_M3_rt_config: Using Dashboard 28e3d0988
+Dec 07 15:35:35.007004 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:133: IOMFB: clearing M3 reset
+Dec 07 15:35:35.007566 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQ_Hal_v1.cpp:349: IOMFB: timebase_offset = 4
+Dec 07 15:35:35.018087 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:105: IOMFB: switch to normal mode succeeded
+Dec 07 15:35:35.029055 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: MMailboxHandler.cpp:214: pcc firmware: MailBox Printf is enabled in BLM Pipe Line Init
+Dec 07 15:35:35.029633 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:17179: handle_stage1_enable blm_en 1 ltm_en 0
+Dec 07 15:35:35.036051 kernel: apple-dcp 38bc00000.dcp: using firmware-derived EDID metadata for connection 0
+Dec 07 15:35:35.667097 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x7afc08/0x0
+Dec 07 15:35:36.209380 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x7afc08/0x0
+Dec 07 15:35:36.226671 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 15:36:09.074074 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x36e700/0x0
+Dec 07 15:37:09.618076 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x36e700/0x0
+Dec 07 15:38:10.124101 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x36e700/0x0
+Dec 07 15:38:50.000048 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x7afc08/0x0
+Dec 07 15:38:50.512054 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x7afc08/0x0
+Dec 07 15:38:50.516069 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 15:39:10.627623 kernel: apple-mailbox 396408000.mbox: TX wait failed a2i=0x810801 i2a=0x20001 full=0x10000 send_irq=43 recv_irq=42 msg=0x36e700/0x0

@@ -64,6 +64,15 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   lock screen's, the fingerprint daemon's and the helper's lines between the lid event and the sleep, picked
   from the full journal by hand (the user's name taken out). `lid-probe.sh`: the awake
   probe of the enclave under a closed lid (not run yet).
+- `boot6-20261207/`: the sixth boot, the fourth form (RESEARCH.md, "The refused sleep's account").
+  `lid-go-boot6.log`, `go30-boot6-1.out`: one timed sleep 1.4 s after a lid close, refused after the enclave
+  left its request unread for 35 s. `lid-go-boot6-postmortem-{now,later}.txt`: the driver's account at the
+  resume and 135 s later (the 32 messages before the request, the samples up to 120 s, the entropy requests
+  that went unanswered). `notes-boot6-{before,after}.txt`, `decode-boot6-after.txt`: the record 0x33.
+  `journal-boot6.txt`: the kernel's and logind's lines, 15:31:30 to 15:40. `lock-events-boot6.txt`: the lock's
+  and fprintd's lines, picked by hand (the user's name taken out). `hwrng-read.sh`,
+  `hwrng-read-boot6-lidopen.log`: five root reads of the enclave's random source four minutes after the lid
+  opened, all empty. `status-boot6.txt`: the helper's status before the run.
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
   sleep is refused, and after the resume the driver logs the last 32 messages either way with their times

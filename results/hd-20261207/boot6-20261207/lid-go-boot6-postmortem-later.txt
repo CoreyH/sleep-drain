@@ -1,0 +1,62 @@
+== 15:35:31.203 (later), lid closed: true
+diag/sensor: online
+diag/touchid: ready
+diag/stac: online
+diag/sleep: awake
+diag/sleeps: 1
+diag/hwrng: registered
+diag/unhandled_messages: 0
+diag/xarm_failures: 0
+Dec 07 15:32:30.905533 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 15:32:32.496847 kernel: PM: suspend entry (deep)
+Dec 07 15:33:16.118643 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 07 15:33:16.118753 kernel: apple-sleep 28e080000.sleep-controller: refused before SEP SLEEP was sent: -110
+Dec 07 15:33:16.119627 kernel: apple_sep 396400000.sep: local debug: the enclave never read the sleep request (the wait's own count ran to 35000000 us); the sleep was refused where the head panics, and the sleep driver's "refused before SEP SLEEP was sent" is this refusal: the request WAS sent and is still in the mailbox. At this resume, 42727992 us after the request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff; outbox empty before the request: 1. No further deep sleep in this boot. The messages before it (a received one's time is when Linux read it):
+Dec 07 15:33:16.119775 kernel: apple_sep 396400000.sep: local debug: message 366: tx 0x000000000036e700, 38683184 us before the request
+Dec 07 15:33:16.119877 kernel: apple_sep 396400000.sep: local debug: message 367: rx 0x5e9a77730001e700, 38675165 us before the request
+Dec 07 15:33:16.119973 kernel: apple_sep 396400000.sep: local debug: message 368: tx 0x000000000036e700, 38674195 us before the request
+Dec 07 15:33:16.120073 kernel: apple_sep 396400000.sep: local debug: message 369: rx 0xb66cc45a0001e700, 38674160 us before the request
+Dec 07 15:33:16.120179 kernel: apple_sep 396400000.sep: local debug: message 370: tx 0x000000000036e700, 38674117 us before the request
+Dec 07 15:33:16.120292 kernel: apple_sep 396400000.sep: local debug: message 371: rx 0x5b39f7560001e700, 38674083 us before the request
+Dec 07 15:33:16.120423 kernel: apple_sep 396400000.sep: local debug: message 372: tx 0x000000000036e700, 38674042 us before the request
+Dec 07 15:33:16.120600 kernel: apple_sep 396400000.sep: local debug: message 373: rx 0x0b6c740e0001e700, 38673970 us before the request
+Dec 07 15:33:16.120793 kernel: apple_sep 396400000.sep: local debug: message 374: tx 0x000000000036e700, 38673930 us before the request
+Dec 07 15:33:16.120904 kernel: apple_sep 396400000.sep: local debug: message 375: rx 0x7107dd2e0001e700, 38673881 us before the request
+Dec 07 15:33:16.120998 kernel: apple_sep 396400000.sep: local debug: message 376: tx 0x000000000036e700, 38673841 us before the request
+Dec 07 15:33:16.121270 kernel: apple_sep 396400000.sep: local debug: message 377: rx 0x4623f08b0001e700, 38673793 us before the request
+Dec 07 15:33:16.121388 kernel: apple_sep 396400000.sep: local debug: message 378: tx 0x000000000036e700, 38673753 us before the request
+Dec 07 15:33:16.121506 kernel: apple_sep 396400000.sep: local debug: message 379: rx 0x8cb4f0030001e700, 38673705 us before the request
+Dec 07 15:33:16.121620 kernel: apple_sep 396400000.sep: local debug: message 380: tx 0x000000000036e700, 38673665 us before the request
+Dec 07 15:33:16.121748 kernel: apple_sep 396400000.sep: local debug: message 381: rx 0xffb764730001e700, 38673617 us before the request
+Dec 07 15:33:16.121867 kernel: apple_sep 396400000.sep: local debug: message 382: tx 0x000000000036e700, 38673591 us before the request
+Dec 07 15:33:16.121967 kernel: apple_sep 396400000.sep: local debug: message 383: rx 0xc2bdaf260001e700, 38673544 us before the request
+Dec 07 15:33:16.122088 kernel: apple_sep 396400000.sep: local debug: message 384: tx 0x000000000036e700, 38673518 us before the request
+Dec 07 15:33:16.122215 kernel: apple_sep 396400000.sep: local debug: message 385: rx 0x8a79e42a0001e700, 38673471 us before the request
+Dec 07 15:33:16.122335 kernel: apple_sep 396400000.sep: local debug: message 386: tx 0x000000000036e700, 38673446 us before the request
+Dec 07 15:33:16.122480 kernel: apple_sep 396400000.sep: local debug: message 387: rx 0x4bba2ea20001e700, 38673399 us before the request
+Dec 07 15:33:16.122582 kernel: apple_sep 396400000.sep: local debug: message 388: tx 0x000000000036e700, 38673374 us before the request
+Dec 07 15:33:16.122754 kernel: apple_sep 396400000.sep: local debug: message 389: rx 0xb102e3080001e700, 38673327 us before the request
+Dec 07 15:33:16.122857 kernel: apple_sep 396400000.sep: local debug: message 390: tx 0x000000000036e700, 38673301 us before the request
+Dec 07 15:33:16.123039 kernel: apple_sep 396400000.sep: local debug: message 391: rx 0x7527ae710001e700, 38669865 us before the request
+Dec 07 15:33:16.123141 kernel: apple_sep 396400000.sep: local debug: message 392: tx 0x000000000036e700, 38669448 us before the request
+Dec 07 15:33:16.123239 kernel: apple_sep 396400000.sep: local debug: message 393: rx 0xf00f5f200001e700, 38669415 us before the request
+Dec 07 15:33:16.123343 kernel: apple_sep 396400000.sep: local debug: message 394: tx 0x000000000036e700, 38669183 us before the request
+Dec 07 15:33:16.123430 kernel: apple_sep 396400000.sep: local debug: message 395: rx 0xcd7178430001e700, 38669150 us before the request
+Dec 07 15:33:16.123514 kernel: apple_sep 396400000.sep: local debug: message 396: tx 0x000000000036e700, 38669017 us before the request
+Dec 07 15:33:16.123595 kernel: apple_sep 396400000.sep: local debug: message 397: rx 0x33ea80a60001e700, 38668985 us before the request
+Dec 07 15:33:16.124015 kernel: apple_sep 396400000.sep: local debug: 10 ms after the refused sleep's resume, 42738231 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.125972 kernel: apple_sep 396400000.sep: local debug: 100 ms after the refused sleep's resume, 42834257 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.127905 kernel: macsmc 290400000.smc: RTKit: syslog message: drv_t5078.cpp:1052: Unsupported IRQ Number to read PMU DVC Status
+Dec 07 15:33:16.128092 kernel: PM: suspend exit
+Dec 07 15:33:16.734104 kernel: apple_sep 396400000.sep: local debug: 1000 ms after the refused sleep's resume, 43746353 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:16.735458 kernel: apple_sep 396400000.sep: local debug: message 398: tx 0x000000000036e700, 43134463 us after the request
+Dec 07 15:33:18.142057 kernel: apple_sep 396400000.sep: hwrng: read produced nothing (ETIMEDOUT); further failures will not be logged
+Dec 07 15:33:20.766113 kernel: apple_sep 396400000.sep: local debug: 5000 ms after the refused sleep's resume, 47778291 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:46.110077 kernel: apple_sep 396400000.sep: local debug: 30000 ms after the refused sleep's resume, 73121158 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:33:46.111315 kernel: apple_sep 396400000.sep: local debug: message 399: tx 0x000000000036e700, 55202403 us after the request
+Dec 07 15:33:46.111958 kernel: apple_sep 396400000.sep: local debug: message 400: tx 0x000000000036e700, 67489469 us after the request
+Dec 07 15:35:19.294103 kernel: apple_sep 396400000.sep: local debug: 120000 ms after the refused sleep's resume, 166304710 us after its request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff
+Dec 07 15:35:19.295429 kernel: apple_sep 396400000.sep: local debug: message 401: tx 0x000000000036e700, 79776933 us after the request
+Dec 07 15:35:19.296069 kernel: apple_sep 396400000.sep: local debug: message 402: tx 0x000000000036e700, 92064704 us after the request
+Dec 07 15:35:19.296665 kernel: apple_sep 396400000.sep: local debug: message 403: tx 0x000000000036e700, 116640853 us after the request
+Dec 07 15:35:19.297299 kernel: apple_sep 396400000.sep: local debug: message 404: tx 0x000000000036e700, 153504477 us after the request
