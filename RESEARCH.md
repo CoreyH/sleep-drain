@@ -5494,7 +5494,32 @@ intermittent failure that let one of six through. olivergreg's Mac, where the un
 a closed lid 8 of 8, has the same tree; why it gets away with the gap isn't known either (system firmware
 26.5.2 there, 26.6.2 here).
 
-**For upstream** the change is one line in `t600x-die0.dtsi`'s `sep` node, `power-domains = <&ps_sep>,
+**The adversarial review** (one subagent, read-only, on the initcall and what it changes; no blocker).
+What it added:
+- The tree knows this wedge already. Commit 5c9076966598 ("soc: apple: sep: Keep the enclave's power domains
+  on across sleep") describes it on the J700 in s2idle: the enclave stops reading its mailbox when it is sent
+  a message while the GPIO power state is off in the noirq phase, found by refusing genpd's power-off one
+  domain at a time. And `sleep-t6020.h` and `sleep-t8103.h` cover it a second way, by marking the
+  `apple,pinctrl` controller syscore at probe ("SEP answers its sleep request only with the GPIO domain on");
+  `sleep-t6000.h` has the same `apple,pinctrl` in its node and no such code. So T6000 has neither cover.
+- One difference from that commit's account: there the trigger is a message in the window. In boot 6's
+  failing sleep the table shows no message from the Rust driver in the window; the first thing the enclave
+  is sent is the SLEEP request, right after `before_enclave` raised the domain. Whether the raise is enough
+  when the domain's parent (`sio`) is off is not known: the fifth form keeps the parent on too, and the two
+  aren't separated. The stopped entries of boots 7 and 8 have no table, so whether the entropy thread got a
+  request out in their window isn't known either.
+- The fifth form changes more than the entry: it applies to s2idle too (the gpio domain and `sio` stay on
+  through every system sleep: a variable for a measured night), and in the wake the pmgr's noirq resume no
+  longer gates the gpio domain again before pinctrl's resume.
+- Not run: a refusal after `before_enclave` on the fifth form (by reading, `t6000_sleep_undo_regs` doesn't
+  lower the domain). Minor, left: the initcall leaks its three allocations if `of_update_property` fails and
+  its line says "now lists" whatever the status (it was 0).
+- Checked and found fine: the references, the initcall's level against the device's creation, index 0 still
+  the enclave's own domain for `sep_pm_domain()`, the wake's unconditional raise of SEP, SIO and GPIO, and
+  no reason in the history for T600x's single domain.
+
+**For upstream** the change is either the line in the node or the pin controller's syscore mark in
+`sleep-t6000.h`, as T6020 and T8103 have it: theirs to choose. As the line, it is in `t600x-die0.dtsi`'s `sep` node, `power-domains = <&ps_sep>,
 <&ps_gpio>;`, after which `t6000_before_enclave()` has nothing left to do; whether T602x and T604x want
 the same is theirs to say. A comment with the table above is drafted for Corey's OK.
 
