@@ -5476,16 +5476,20 @@ regular kernel in between: boot 9.)
 | `pm_test` processors, core | not reached | 6 of 6 each |
 | `refuse_late`, lid open | 0 of 45 | 11 of 11 |
 | timed sleep, lid open | woke (43 of 43 today) | woke (1 of 1; request read after 28 us) |
-| timed sleeps under a closed lid, first one 1.4 s after the close | 1 of 6 slept (with the plain lid closes) | 5 of 5 woke |
+| timed sleeps under a closed lid, first one 1.4 s after the close | 0 of 2 slept (14:40, 15:32) | 5 of 5 woke |
+| plain lid closes (logind, the lock, the hooks; woken by opening) | 1 of 4 slept (11:22; not 12:11, 13:27, 14:22) | 3 of 3 woke |
 
 The five closed-lid sleeps were one lid close (16:35:25 to 16:39:05, `lid-go.sh boot10 1.4 5 5 5 5`,
-logind's lid handling inhibited): each request read after 29 or 30 us and answered after 13.7 ms.
+logind's lid handling inhibited): each request read after 29 or 30 us and answered after 13.7 ms. The three plain
+lid closes followed in the same boot (16:47 to 16:51, 67, 67 and 42 s asleep, `journal-boot10-lid.txt`): each
+slept, woke on the lid (`wake source: SMC.OutboxNotEmpty`) and logged the same two times. Under a closed lid
+that is 8 of 8 on the fifth form against 1 of 6 before it.
 
 **What is shown and what isn't.** Shown: keeping the gpio domain on is enough to keep the enclave reading
 through a stopped entry, and with it the closed-lid sleeps work. Not shown: what the enclave does with
 that domain, and why a closed lid makes it hit the gap between the domain's power-off and
 `before_enclave` nearly every time while an open lid nearly never does (43 of 43 woke, but 5 s in that
-state with the lid open is enough: the platform level). Five sleeps is also a small number beside an
+state with the lid open is enough: the platform level). Eight sleeps is also a small number beside an
 intermittent failure that let one of six through. olivergreg's Mac, where the unmodified head slept under
 a closed lid 8 of 8, has the same tree; why it gets away with the gap isn't known either (system firmware
 26.5.2 there, 26.6.2 here).

@@ -64,8 +64,8 @@ in every deep-sleep entry; kept on, closed-lid sleeps work 5 of 5** (RESEARCH.md
 domain goes off under the enclave"; `results/hd-20261207/boot7-20261207/` to `boot10-20261207/`). `s2rhd` is
 its fifth form (package a6fe190e): the enclave's node gets the gpio domain in the live tree, as the other
 SoCs' trees list it. The block below is done or overtaken. Next, in this order:
-- **Plain lid closes on the fifth form** (logind's suspend, the hooks, no alarm; wake by opening): asked of
-  Corey at 16:40, three of them. Then a lid close with the charger plugged in under it (the dark wake and
+- **Plain lid closes on the fifth form** (logind's suspend, the hooks, no alarm; wake by opening): done,
+  3 of 3 (16:47 to 16:51). Next a lid close with the charger plugged in under it (the dark wake and
   the re-entry: the failure of 12-03 that started this), and a night.
 - **The upstream comment**, with Corey's OK: the table (the platform level and `refuse_late` kill the
   enclave with the lid open; with `<&ps_gpio>` in the node they don't, and closed-lid sleeps work), the
