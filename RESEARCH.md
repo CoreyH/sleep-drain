@@ -5467,8 +5467,9 @@ request.
 | a dark wake's re-entry under the closed lid | 1 (11:24) | 0 |
 
 (Traced at level 2: one `go` and one re-entry ended there, 11:02 and 09:45, and the lid's first entry of
-09:44 slept.) Two of three against none of twenty-five: if two failures fell at random among those 28
-sleeps, both would land on the lid's three with a chance of 3 in 378. Small numbers, and not chance.
+09:44 slept.) Those are counts and no more: the sleeps differ in build, in their boot's history and in the
+path, three lid sleeps are three, and of the two that failed only 13:27's has a record that is shown to be
+its own (12:11's bytes were the boot before's). They say where to look next, not that chance is out.
 
 **And a lid sleep here isn't a plain one: it runs our own hook with `radios-off`.** `/etc/sleep-drain/` has
 `radios-off` and `off-after`; `sleep-drain-log`'s pre step soft-blocks WiFi and Bluetooth through rfkill

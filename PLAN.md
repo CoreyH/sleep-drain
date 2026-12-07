@@ -64,10 +64,16 @@ does; the lid's sleeps run our `radios-off`** (RESEARCH.md, "The enclave answers
 `results/hd-20261207/boot3-20261207/`). The next boot of `s2rhd` (to be armed; Corey has the Mac until
 about 14:10), everything untraced, each step said to Corey before it runs:
 - `status`, `names`, `syms`, `notes`.
-- **The radios, without the lid:** `rfkill block wlan; rfkill block bluetooth` (as the user: `/dev/rfkill`
-  has the ACL), `go 30` at once after it (the hook leaves about 2 ms; a second try with 0.7 s), unblock
-  after the wake. Six times. A failure there puts it on the radios' teardown racing the suspend, which a
-  plain user can do to this kernel and so is upstream's to hear after all.
+- **The radios, without the lid:** `rfkill block wlan; rfkill block bluetooth` as the user (`/dev/rfkill`
+  has the ACL) around a `go 30`, unblocked after the wake. The gap matters and `go` isn't instant: in boot
+  3 its "writing mem" line came 35 to 57 ms after pkexec started and "PM: suspend entry" 33 to 43 ms after
+  that, while the hook's block at 13:27:42.278 is the journal's last line but one, a few ms before the
+  suspend. So the block goes in the background, timed to land inside the helper's run (`go` started, the
+  block 40 to 90 ms later, the offset stepped), and **each run's gap is read from the journal** (the
+  rfkill line against "PM: suspend entry") before a clean run counts for anything. If no offset gets under
+  about 10 ms, the helper gets a step for it (a change to `direct/sleep-test`, with its review). A failure
+  here puts it on the radios' teardown racing the suspend, which a plain user can do to this kernel and
+  so is upstream's to hear after all.
 - **The lid, with the radios left alone:** `pkexec /usr/local/bin/sleep-drain-radios on` (it removes the
   flag; a password), then Corey's lid closes, five, 20 s each. All five waking, against two of three with
   the flag, points the same way from
