@@ -72,7 +72,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `journal-boot6.txt`: the kernel's and logind's lines, 15:31:30 to 15:40. `lock-events-boot6.txt`: the lock's
   and fprintd's lines, picked by hand (the user's name taken out). `hwrng-read.sh`,
   `hwrng-read-boot6-lidopen.log`: five root reads of the enclave's random source four minutes after the lid
-  opened, all empty (the script as filed checks its label and creates its log new; as run it didn't).
+  opened, all empty (the script as filed writes to its standard output only; as run it made the log itself, as root).
   `status-boot6.txt`: the helper's status before the run.
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
