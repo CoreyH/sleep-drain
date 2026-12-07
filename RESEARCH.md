@@ -5426,6 +5426,55 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The fourth form: a request the enclave never reads is a refused sleep, with the messages before it in the log (2026-12-07, 15:30)
+
+**Why.** Five sleeps have now ended at the enclave's request with three bytes each, and the three bytes say
+the same thing every time. What they can't say is what the host and the enclave last said to each other,
+and whether the enclave takes the request once the devices are back. The driver's own comment on
+`rng_sleep_prepare()` says a T6000 enclave asked something while devices were suspended never answered
+and never read its mailbox again: if that is this, the log of a live system shows it.
+
+**What the patch does now** (`results/hd-20261207/kernel-head-dark-wake.patch`, the three files
+`pm_shim.c`, `pm.rs`, `sep.rs`; no register is written that the third form didn't write):
+- Every message the driver sends (`SepData::ring()`) or receives (`recv_message()`) goes into a table of
+  32 with the counter's value. The SLEEP request itself goes out from `pm_shim.c` and isn't in it. A
+  received message's time is when Linux read it.
+- In `sep_pm_commit_stop()`, only for a request never read in the whole 35 s with the enclave's power word
+  reading on, nothing answered and the outbox still not empty: the record is 0x33 with 0x31's four values,
+  the stamp's bits are cleared after it, the driver is told nothing was sent, the DART is put back and the
+  error returned. On T6000 that is the sleep core's ordinary refusal at the enclave's stop
+  (`enclave_first`, no `display_stop`: the branch the upstream test parameter `sleep_refuse_before_send`
+  takes), with nothing irreversible before it. Every other failure after the send panics as before.
+- After the resume (`sep_pm_commit_finish()`): one warning with the mailbox and the power word, the table,
+  and a delayed work that logs both again at 10 ms, 100 ms, 1 s, 5 s, 30 s and 120 s with whatever went
+  either way since. The mailbox is read only while the power word reads on (-1 otherwise).
+- No second request in that boot: `sep_pm_commit_prepare()` returns -EBUSY once a sleep was refused this
+  way, so the enclave's suspend fails and the sleep is refused before anything is sent.
+
+**What can happen after a refusal** (the request stays in the mailbox): the enclave may read it once the
+system is back, answer it (an unmatched control reply, counted) and gate with Linux awake; the driver's
+requests then time out. A degraded enclave until the restart, which a test boot gets anyway.
+
+**The adversarial review** (one subagent, read-only, on the first draft; no blocker): the draft read the
+mailbox in the resume and in the samples without looking at the power word, which the third form's own
+rule forbids (fixed: `sep_dbg_outbox()`); it printed the table once, before the receive interrupt was
+released, so what went either way afterwards was recorded and never shown (fixed: each sample prints the
+new entries, on the request's time axis); a panic later in the boot would have left 0xb1, read as the
+panic at the request (fixed: 0x33, and `dark-crumbs` reads 0xb3 as a later panic); a second deep sleep in
+the boot could have sent a second request behind the first or gone on over an enclave that gated unseen
+(fixed: the latch). Left as it is and known: the 90 s watchdog armed before the request leaves about 50 s
+for the refused sleep's resume, so a resume callback that stalls is a silent reset; the sleep driver's own
+line for this refusal says "refused before SEP SLEEP was sent", which isn't true here (the warning says
+so); the delayed work is never cancelled (the module isn't unloaded in a test boot).
+
+**Checked without the Mac:** `python3 -I -B tests/dark_crumbs_test.py`, 219 checks (the refusal's
+condition and order in the patch's text, the latch, the guarded mailbox read, 0x33 and 0xb3 through the
+writer and the decoder). The two objects compile without a warning of their own.
+
+**The run it is for:** `results/hd-20261207/lid-go.sh` again (a `go 30` 1.4 s after a lid close, logind's
+lid handling inhibited). After a sleep that didn't wake the script stops, saves the kernel's lines at once
+and again 135 s later, and holds the inhibitor until the lid opens.
+
 ### A timed sleep under a closed lid dies too, with logind's lid handling inhibited: not the radios flag, not logind, not the hooks (2026-12-07, 14:00-15:00)
 
 `s2rhd` at 784a855d in its third form (package 8c3c41d4), on battery, nothing traced, two boots
@@ -5492,8 +5541,11 @@ step with the same error, the lid closed throughout. So the step isn't new; fail
 
 **Upstream** (aurora-silicon/linux#3534, 13:41 UTC): the author's exact-head row is 4 of 4 timed sleeps on
 an unmodified build, lid open; a second tester is building the exact head for a J316s row; the readiness
-check lacks only a code owner's approval. No closed-lid row at 784a855d but ours. A comment is drafted
-(`~/.local/share/sleep-drain/hd-20261207/upstream-draft-1207.md`) and waits for Corey's OK.
+check lacks only a code owner's approval. No closed-lid row at 784a855d but ours. Asked whether to test more or post first ("feels like the pace
+has accelerated on the PR side"), Corey took the recommendation to post first ("post it"), and the comment
+went up at 14:08 UTC as drafted: the three rows, the debug patch named as a difference, a request for one
+lid close on an unmodified exact-head build, the `rng_sleep_prepare()` lead, and the answers to the two
+questions of 12-04 (https://github.com/aurora-silicon/linux/pull/3534#issuecomment-7484595828).
 
 **Not shown:** that the lid's physical state does it without user space (the lock ran in every failing
 case); that an unmodified head fails (all five ran with the local debug patch, four with its 35 s wait);

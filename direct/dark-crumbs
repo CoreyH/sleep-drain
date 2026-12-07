@@ -47,7 +47,8 @@ handled one at a time. The level isn't in the record: `sleep-test` logs it with 
 
 A detail record has 0x30..0x3f in +0 and four values after it instead of a count and a crc. The
 kernel writes one right before a panic that would leave nothing else: 0x31 and 0x32 at the enclave's
-sleep request, 0x3e (with the message's crc16, length and first character) for any other panic
+sleep request (and since s2rhd's fourth form, 12-07, 0x33 in 0x31's place for a request the enclave
+never read: that sleep is refused and the Mac goes on, so its bit 7 is a later panic's), 0x3e (with the message's crc16, length and first character) for any other panic
 while a sleep is under way and nothing is traced. A restart takes the value at 0x600d: the fourth
 in s2rdw's order, the second in s2rhd's, which puts the one it can do without there.
 
@@ -300,7 +301,7 @@ def decode_stamp(stamp: int | None, phase: int) -> list[str]:
            "record is an earlier boot's, and this sleep left none. The same number: this sleep's, unless the row saved "
            "before the run already had this record with this stamp (every boot counts from 1, and a stamp the PMU "
            "didn't take leaves the old one): then nothing here tells, as with no stamp."]
-    if phase == 0x31:
+    if phase in (0x31, 0x33):
         read = ("first read empty within the head's 5 s of it" if stamp & 0x20 else
                 "first read empty later than the head's 5 s after it" if stamp & 0x40 else
                 "never read empty in the 35 s this build waits for the answer (5 s in the PR's head)")
@@ -314,11 +315,16 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                   stamp: int | None = None) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
-    if rec[0] & 0x80:
+    if phase == 0x33:
+        # s2rhd's fourth form (12-07): the one record that isn't followed by a panic at once.
+        out.append("the kernel panicked LATER in that boot (bit 7 of the first byte): after the refusal this record tells of, "
+                   "not at the enclave's request" if rec[0] & 0x80 else
+                   "no panic mark (bit 7 of the first byte), as it should be: this record is a refusal's, and the Mac went on:")
+    elif rec[0] & 0x80:
         out.append("the kernel PANICKED after this record was written (bit 7 of the first byte), as the record says it was about to:")
     else:
         out.append("no panic mark (bit 7 of the first byte) though this record is only written right before one:")
-    if phase == 0x31:
+    if phase in (0x31, 0x33):
         # s2rdw: the error, the reply's result, the flags, the power word; s2rhd: the error, the power word, the result, the flags
         err, result, fl, word = (p[0], p[1], p[2], p[3]) if old else (p[0], p[2], p[3], p[1])
         flags = [w for bit, w in ((1, "the enclave answered"), (2, "its power word has DEV_DISABLE"), (4, "the wait for the answer ran out")) if fl & bit]
@@ -331,7 +337,10 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
             third = "the reply's result isn't one (no answer)"
         else:
             third = f"the reply's result reads {result:#04x}{' (0xff: none came)' if result == 0xFF else ''}"
-        out.append(f"detail 0x31: the enclave's sleep request FAILED after it was sent, error {errno(err)}; "
+        what = ("detail 0x33: the enclave NEVER READ its sleep request and the sleep was REFUSED there (s2rhd's fourth "
+                "form; the PR's head panics at this point), the request left in the mailbox"
+                if phase == 0x33 else "detail 0x31: the enclave's sleep request FAILED after it was sent")
+        out.append(f"{what}, error {errno(err)}; "
                    + third + "; " + ", ".join(flags) + "; "
                    + (power_word(word) if word is not None else "the power word's low byte was lost in the restart"))
         if new:
@@ -357,6 +366,10 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                 out.append("the enclave sent nothing else around the request")
         out.append("That is pm_shim.c's sep_pm_commit_stop(), called from the sleep driver's .enter after its note 0x29: every "
                    "device was suspended, and the request is the entry's commit decision.")
+        if phase == 0x33:
+            out.append("After a 0x33 the system resumed: the journal of that boot has the driver's account (\"local debug: the "
+                       "enclave never read the sleep request\", the messages before it, and what the mailbox and the power "
+                       "word did in the two minutes after), unless the Mac died before the journal reached the disk.")
     elif phase == 0x32:
         out.append(f"detail 0x32: the enclave answered its sleep request but did NOT power-gate, error {errno(p[0])}; "
                    f"{'its power word has DEV_DISABLE; ' if p[2] & 2 else ''}"

@@ -109,11 +109,45 @@ index eff85975f5ab..fdec08a2003a 100644
  int apple_mbox_poll(struct apple_mbox *mbox)
  {
  	unsigned long flags;
+diff --git i/drivers/soc/apple/pm.rs w/drivers/soc/apple/pm.rs
+index d479bf866ae4..1a5a14c1d592 100644
+--- i/drivers/soc/apple/pm.rs
++++ w/drivers/soc/apple/pm.rs
+@@ -50,6 +50,8 @@ fn sep_pm_commit_prepare(
+         mask: u64,
+     ) -> c_int;
+     fn sep_pm_commit_finish(dev: *mut c_void) -> c_int;
++    // local debug (sleep-drain, fourth form)
++    fn sep_pm_dbg_msg(msg0: u64, rx: bool);
+     pub(crate) static sep_pm_ops: kernel::bindings::dev_pm_ops;
+ }
+ 
+@@ -118,6 +120,13 @@ pub(crate) fn leave_for_commit(
+     }
+ }
+ 
++/// local debug (sleep-drain, fourth form): notes a message, sent or received, for the log
++/// after a sleep the enclave didn't take.
++pub(crate) fn dbg_msg(msg0: u64, rx: bool) {
++    // SAFETY: stores two words and a flag in a static table; callable from any context.
++    unsafe { sep_pm_dbg_msg(msg0, rx) }
++}
++
+ /// Finishes a staged request. A sent request requires a real firmware return;
+ /// the C boundary terminates an impossible sent-without-sleep unwind. `None` if unstaged.
+ pub(crate) fn commit_finish(dev: &kernel::device::Device) -> Option<bool> {
 diff --git i/drivers/soc/apple/pm_shim.c w/drivers/soc/apple/pm_shim.c
-index b4e622a885a3..90ff27781029 100644
+index b4e622a885a3..86e3be0cbc13 100644
 --- i/drivers/soc/apple/pm_shim.c
 +++ w/drivers/soc/apple/pm_shim.c
-@@ -14,6 +14,7 @@
+@@ -8,12 +8,14 @@
+  * read here. On T8140 at EL2 the sleep driver sends the request at the
+  * irreversible commit boundary. Only errors before send may refuse.
+  */
++#include <linux/atomic.h>
+ #include <linux/bitfield.h>
+ #include <linux/compiler.h>
+ #include <linux/delay.h>
  #include <linux/device.h>
  #include <linux/io.h>
  #include <linux/iopoll.h>
@@ -121,15 +155,17 @@ index b4e622a885a3..90ff27781029 100644
  #include <linux/mfd/syscon.h>
  #include <linux/notifier.h>
  #include <linux/of.h>
-@@ -29,6 +30,7 @@
+@@ -28,7 +30,9 @@
+ #include <linux/soc/apple/mailbox.h>
  #include <linux/soc/apple/sleep.h>
  #include <linux/suspend.h>
++#include <linux/workqueue.h>
  
 +#include <asm/arch_timer.h>
  #include <asm/virt.h>
  
  #include "shim.h"
-@@ -212,6 +214,13 @@ void sep_pm_dart_restore(void *ptr)
+@@ -212,6 +216,13 @@ void sep_pm_dart_restore(void *ptr)
  
  #define SEP_PM_POLL_US		20
  #define SEP_PM_TIMEOUT_US	(5000 * USEC_PER_MSEC)
@@ -143,7 +179,7 @@ index b4e622a885a3..90ff27781029 100644
  
  /*
   * .suspend only stages this request and holds RX. The platform sends it after
-@@ -232,8 +241,27 @@ static struct sep_pm_commit {
+@@ -232,8 +243,126 @@ static struct sep_pm_commit {
  	unsigned int answer_us;
  	int gate_ret;
  	u32 state;
@@ -158,6 +194,12 @@ index b4e622a885a3..90ff27781029 100644
 +	u64 dbg_read_us, dbg_answer_us;
 +	/* and answer_us when it first read empty: the wait's own count, which the head's limit is in */
 +	unsigned int dbg_read_at;
++	/*
++	 * local debug (fourth form): the request was never read and the sleep was refused where
++	 * the head panics; the counter when the request went in.
++	 */
++	bool dbg_unread;
++	u64 dbg_sent_at;
  } sep_pm_commit;
  
 +/* local debug: microseconds since @t0, a counter value. The timekeeping is suspended here. */
@@ -168,10 +210,103 @@ index b4e622a885a3..90ff27781029 100644
 +	return hz ? div_u64((__arch_counter_get_cntvct() - t0) * USEC_PER_SEC, hz) : 0;
 +}
 +
++/*
++ * local debug (fourth form): the last messages either way, by the counter, for the log after a
++ * sleep the enclave didn't take. Written from the driver's send and from its receive
++ * interrupt without a lock: two writers can tear a slot, which a reader of these lines can
++ * live with. The SLEEP request itself goes out from this file and isn't in the table.
++ */
++#define SEP_DBG_HIST	32
++static struct sep_dbg_msg {
++	u64 msg0, at;
++	bool rx;
++} sep_dbg_hist[SEP_DBG_HIST];
++static atomic_t sep_dbg_hist_n;
++
++void sep_pm_dbg_msg(u64 msg0, bool rx);
++void sep_pm_dbg_msg(u64 msg0, bool rx)
++{
++	u32 n = atomic_inc_return(&sep_dbg_hist_n) - 1;
++	struct sep_dbg_msg *m = &sep_dbg_hist[n % SEP_DBG_HIST];
++
++	m->msg0 = msg0;
++	m->at = __arch_counter_get_cntvct();
++	m->rx = rx;
++}
++
++/*
++ * local debug (fourth form): the outbox's empty bit, read only while the enclave's power word
++ * @state reads on, as the commit's wait leaves the mailbox of a gated enclave alone; -1 if not.
++ */
++static int sep_dbg_outbox(struct apple_mbox *mbox, u32 state)
++{
++	if ((state & SEP_PS_DEV_DISABLE) || !FIELD_GET(SEP_PS_ACTUAL, state))
++		return -1;
++	return apple_mbox_send_empty(mbox);
++}
++
++/*
++ * local debug (fourth form): the table's entries from @from on, oldest first, each with its
++ * time against the request's (@sent_at). A received message's time is when Linux read it:
++ * one that waited behind the held receive interrupt shows as read at the commit's drain.
++ * Returns the count the table stood at.
++ */
++static u32 sep_dbg_dump(struct device *dev, u32 from, u64 sent_at)
++{
++	u32 hz = arch_timer_get_cntfrq();
++	u32 n = atomic_read(&sep_dbg_hist_n), i;
++
++	if (n - from > SEP_DBG_HIST)
++		from = n - SEP_DBG_HIST;
++	for (i = from; i != n; i++) {
++		const struct sep_dbg_msg *m = &sep_dbg_hist[i % SEP_DBG_HIST];
++		s64 d = m->at - sent_at;
++
++		dev_info(dev, "local debug: message %u: %s %#018llx, %lld us %s the request\n",
++			 i, m->rx ? "rx" : "tx", m->msg0,
++			 hz ? div_s64(abs(d) * USEC_PER_SEC, hz) : 0, d < 0 ? "before" : "after");
++	}
++	return n;
++}
++
++/*
++ * local debug (fourth form): after a refused sleep whose request the enclave never read,
++ * whether it reads it once the system is back, what its power word does and what goes
++ * either way meanwhile. Only reads. The mapping of the power word is kept for it (never
++ * unmapped); the work isn't cancelled anywhere: this module isn't unloaded in a test boot.
++ * One such sleep a boot: sep_pm_commit_prepare() refuses the next.
++ */
++static const unsigned int sep_dbg_ms[] = { 10, 100, 1000, 5000, 30000, 120000 };
++static struct delayed_work sep_dbg_work;
++static struct apple_mbox *sep_dbg_mbox;
++static void __iomem *sep_dbg_ps;
++static struct device *sep_dbg_dev;
++static unsigned int sep_dbg_step;
++static u32 sep_dbg_printed;
++static u64 sep_dbg_sent_at;
++static bool sep_dbg_refused;
++
++static void sep_dbg_sample(struct work_struct *work)
++{
++	unsigned int step = sep_dbg_step;
++	u32 state = readl(sep_dbg_ps);
++
++	dev_info(sep_dbg_dev,
++		 "local debug: %u ms after the refused sleep's resume, %llu us after its request: outbox empty %d (-1: not read, the domain reads off), power word %#x\n",
++		 sep_dbg_ms[step], sep_pm_dbg_us(sep_dbg_sent_at),
++		 sep_dbg_outbox(sep_dbg_mbox, state), state);
++	sep_dbg_printed = sep_dbg_dump(sep_dbg_dev, sep_dbg_printed, sep_dbg_sent_at);
++	if (++step < ARRAY_SIZE(sep_dbg_ms)) {
++		sep_dbg_step = step;
++		schedule_delayed_work(&sep_dbg_work,
++				      msecs_to_jiffies(sep_dbg_ms[step] - sep_dbg_ms[step - 1]));
++	}
++}
++
  /* The answer stops here. Anything else goes to the driver, which reads it after the wake. */
  static void sep_pm_commit_rx(struct apple_mbox *mbox, struct apple_mbox_msg msg, void *cookie)
  {
-@@ -245,6 +273,20 @@ static void sep_pm_commit_rx(struct apple_mbox *mbox, struct apple_mbox_msg msg,
+@@ -245,6 +374,20 @@ static void sep_pm_commit_rx(struct apple_mbox *mbox, struct apple_mbox_msg msg,
  		c->answered = true;
  		return;
  	}
@@ -192,15 +327,15 @@ index b4e622a885a3..90ff27781029 100644
  	if (c->rx)
  		c->rx(mbox, msg, c->cookie);
  }
-@@ -272,6 +314,7 @@ static int sep_pm_commit_stop(void *data)
+@@ -272,6 +415,7 @@ static int sep_pm_commit_stop(void *data)
  	struct sep_pm_commit *c = data;
  	unsigned int us;
  	bool prepared = false;
-+	u64 dbg_t0;
++	u64 dbg_t0 = 0;
  	int ret = 0;
  
  	c->sent = false;
-@@ -281,6 +324,10 @@ static int sep_pm_commit_stop(void *data)
+@@ -281,6 +425,11 @@ static int sep_pm_commit_stop(void *data)
  	c->gate_ret = -EINVAL;
  	c->gate_valid = false;
  	c->state = 0;
@@ -208,10 +343,11 @@ index b4e622a885a3..90ff27781029 100644
 +	c->dbg_pre_empty = false;
 +	c->dbg_read_us = c->dbg_answer_us = ~0ULL;
 +	c->dbg_read_at = 0;
++	c->dbg_unread = false;
  
  	sep_pm_commit_take_rx(c, true);
  	/* No SLEEP sent yet: drain what was already waiting. */
-@@ -308,13 +355,21 @@ static int sep_pm_commit_stop(void *data)
+@@ -308,13 +457,21 @@ static int sep_pm_commit_stop(void *data)
  		ret = -ECANCELED;
  		goto out;
  	}
@@ -234,7 +370,7 @@ index b4e622a885a3..90ff27781029 100644
  		ret = apple_mbox_poll_one(c->mbox);
  		if (ret < 0)
  			break;
-@@ -323,6 +378,13 @@ static int sep_pm_commit_stop(void *data)
+@@ -323,6 +480,13 @@ static int sep_pm_commit_stop(void *data)
  			c->answer_us += SEP_PM_POLL_US;
  		}
  	}
@@ -248,7 +384,7 @@ index b4e622a885a3..90ff27781029 100644
  out:
  	/* Callback ownership is RAM only; RX remains held until a real wake. */
  	sep_pm_commit_take_rx(c, false);
-@@ -346,9 +408,37 @@ static int sep_pm_commit_stop(void *data)
+@@ -346,9 +510,61 @@ static int sep_pm_commit_stop(void *data)
  	if (c->answered && c->reply_result)
  		ret = -EREMOTEIO;
  	/* Native cmsgSLEEP errors/abort/timeout are fatal, never cancellation. */
@@ -265,6 +401,19 @@ index b4e622a885a3..90ff27781029 100644
 +		 */
 +		u8 other = c->dbg_before || c->dbg_after ? c->dbg_ep : 0xff;
 +		bool up = !(c->state & SEP_PS_DEV_DISABLE) && FIELD_GET(SEP_PS_ACTUAL, c->state);
++		/*
++		 * local debug (fourth form): a request the enclave never read in the whole wait,
++		 * its domain reading on, nothing answered and the outbox still not empty, is left
++		 * where it is and the sleep refused, so that a live system can say what the
++		 * enclave does next (sep_pm_commit_finish() logs it). The head panics here, and
++		 * so does this build for every other failure after the send. The request stays in
++		 * the mailbox: the enclave may take it later and gate with the system awake, and
++		 * the driver is told nothing was sent. A test boot's state, restarted afterwards.
++		 * Its record is 0x33, with 0x31's values: a panic later in that boot adds its bit
++		 * to it (0xb3), and that isn't the panic at the request.
++		 */
++		bool refuse = ret == -ETIMEDOUT && !c->answered && up && c->dbg_read_us == ~0ULL &&
++			      c->answer_us >= SEP_PM_ANSWER_US && !apple_mbox_send_empty(c->mbox);
 +
 +		/*
 +		 * And beside the record, where nothing is traced (sleep.c): 0x10 the outbox was
@@ -275,19 +424,30 @@ index b4e622a885a3..90ff27781029 100644
 +		apple_sleep_dark_extra((c->dbg_pre_empty ? 0x10 : 0) |
 +				       (c->dbg_read_us == ~0ULL ? 0 :
 +					c->dbg_read_at < SEP_PM_TIMEOUT_US ? 0x20 : 0x40));
-+		pm_dark_detail(0x31, -ret, c->state, c->answered ? c->reply_result : other,
++		pm_dark_detail(refuse ? 0x33 : 0x31, -ret, c->state,
++			       c->answered ? c->reply_result : other,
 +			       (c->answered ? 1 : 0) | (c->state & SEP_PS_DEV_DISABLE ? 2 : 0) |
 +			       (c->answer_us >= SEP_PM_ANSWER_US ? 4 : 0) |
 +			       (up && apple_mbox_send_empty(c->mbox) ? 8 : 0) |
 +			       (c->dbg_before ? 0x10 : 0) | (c->dbg_after ? 0x20 : 0) |
 +			       (c->dbg_before + c->dbg_after > 1 ? 0x40 : 0) | 0x80);
++		if (refuse) {
++			/* the stamp's bits were this record's: not a later one's too */
++			apple_sleep_dark_extra(0);
++			c->dbg_unread = true;
++			c->dbg_sent_at = dbg_t0;
++			c->sent = false;
++			WRITE_ONCE(sep_dbg_refused, true);
++			apple_dart_sleep_restore(c->dart);
++			return ret;
++		}
  		panic("SEP SLEEP failed after send: ret %d reply_valid %d result %#x state %#x",
  		      ret, c->answered, c->reply_result, c->state);
 +	}
  	/*
  	 * Native success-only receive close. No mailbox access follows it. The
  	 * held RX IRQ adapts native workloop exclusion; access-until-close is
-@@ -358,8 +448,11 @@ static int sep_pm_commit_stop(void *data)
+@@ -358,8 +574,11 @@ static int sep_pm_commit_stop(void *data)
  	c->gate_ret = readl_poll_timeout_atomic(c->ps, c->state, sep_ps_down(c->state),
  						SEP_PM_POLL_US, SEP_PM_TIMEOUT_US);
  	c->gate_valid = true;
@@ -300,10 +460,50 @@ index b4e622a885a3..90ff27781029 100644
  
  	return 0;
  }
-@@ -451,6 +544,29 @@ int sep_pm_commit_finish(void *ptr)
+@@ -384,6 +603,15 @@ int sep_pm_commit_prepare(void *ptr, void *mbox, u64 msg0, u32 msg1, u64 reply,
+ 		return -EOPNOTSUPP;
+ 	if (c->registered)
+ 		return -EBUSY;
++	/*
++	 * local debug (fourth form): after a refused sleep whose request is still in the mailbox,
++	 * or was taken behind the driver's back, no second request: the device's suspend fails.
++	 */
++	if (READ_ONCE(sep_dbg_refused)) {
++		dev_warn_ratelimited(dev,
++				     "local debug: deep sleep refused: a sleep request of this boot was never read and its sleep refused; restart\n");
++		return -EBUSY;
++	}
+ 	/* Reject ACK/counting/PSD transports before any request or MMIO. */
+ 	if (!apple_mbox_poll_one_supported(mbox))
+ 		return -EOPNOTSUPP;
+@@ -451,11 +679,59 @@ int sep_pm_commit_finish(void *ptr)
  		panic("SEP SLEEP was sent without a physical sleep/wake");
  	apple_sleep_enclave_unregister(c->dev);
  	c->registered = false;
++	/* local debug (fourth form): the refused sleep's account, and the watch on what follows */
++	if (c->dbg_unread) {
++		u32 state = readl(c->ps);
++
++		dev_warn(c->dev,
++			 "local debug: the enclave never read the sleep request (the wait's own count ran to %u us); the sleep was refused where the head panics, and the sleep driver's \"refused before SEP SLEEP was sent\" is this refusal: the request WAS sent and is still in the mailbox. At this resume, %llu us after the request: outbox empty %d (-1: not read, the domain reads off), power word %#x; outbox empty before the request: %d. No further deep sleep in this boot. The messages before it (a received one's time is when Linux read it):\n",
++			 c->answer_us, sep_pm_dbg_us(c->dbg_sent_at), sep_dbg_outbox(c->mbox, state),
++			 state, c->dbg_pre_empty);
++		c->dbg_unread = false;
++		if (!sep_dbg_ps) {
++			u32 n = atomic_read(&sep_dbg_hist_n);
++
++			sep_dbg_sent_at = c->dbg_sent_at;
++			sep_dbg_printed = sep_dbg_dump(c->dev, n > SEP_DBG_HIST ? n - SEP_DBG_HIST : 0,
++						       sep_dbg_sent_at);
++			INIT_DELAYED_WORK(&sep_dbg_work, sep_dbg_sample);
++			sep_dbg_mbox = c->mbox;
++			sep_dbg_dev = c->dev;
++			sep_dbg_ps = c->ps;
++			c->ps = NULL;
++			sep_dbg_step = 0;
++			schedule_delayed_work(&sep_dbg_work, msecs_to_jiffies(sep_dbg_ms[0]));
++		}
++	}
 +	/* local debug (sleep-drain): every sleep's times, so that a late answer has a range to stand in */
 +	if (c->sent && !c->answered && c->dbg_read_us == ~0ULL) {
 +		/* the domain read off before the outbox was seen empty or an answer polled: no times */
@@ -330,6 +530,33 @@ index b4e622a885a3..90ff27781029 100644
  	dev_dbg(c->dev,
  		"sleep commit finished: sent=%d reply_valid=%d result=%#x answer_us=%u gate_valid=%d gate_ret=%d state=%#x\n",
  		c->sent, c->answered, c->reply_result, c->answer_us,
+ 		c->gate_valid, c->gate_ret, c->state);
+-	iounmap(c->ps);
++	if (c->ps)	/* local debug: the watch above keeps the first such sleep's mapping */
++		iounmap(c->ps);
+ 	c->ps = NULL;
+ 	put_device(c->dart);
+ 	c->dart = NULL;
+diff --git i/drivers/soc/apple/sep.rs w/drivers/soc/apple/sep.rs
+index f09161f6b081..29519b639470 100644
+--- i/drivers/soc/apple/sep.rs
++++ w/drivers/soc/apple/sep.rs
+@@ -2063,6 +2063,7 @@ fn sleep_kick(&self) -> Result<()> {
+     /// reply's header overwritten by a refill that lands late. dma_wmb() is
+     /// what writel() would put there, and what RTKit puts before its sends.
+     fn ring(mbox: &Mailbox<SepData>, msg: Message) -> Result<()> {
++        pm::dbg_msg(msg.msg0, false); // local debug (sleep-drain, fourth form)
+         dma_mb(Write);
+         mbox.send(msg, false)
+     }
+@@ -3877,6 +3878,7 @@ impl MailCallback for SepData {
+     type Data = Arc<SepData>;
+ 
+     fn recv_message(data: <Self::Data as ForeignOwnable>::Borrowed<'_>, msg: Message) {
++        pm::dbg_msg(msg.msg0, true); // local debug (sleep-drain, fourth form)
+         if data.shutting_down.load(Relaxed) {
+             return;
+         }
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
 index d3fb021fbedd..2601dc24c5e0 100644
 --- i/drivers/soc/apple/sleep-t6000.h

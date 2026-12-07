@@ -63,16 +63,22 @@ this section where they differ.
 cleared** (RESEARCH.md, "A timed sleep under a closed lid dies too"; `results/hd-20261207/boot4-20261207/`,
 `boot5-20261207/`). The block below is done: both of its trials ran and neither found the radios. Next, in
 this order:
-- **The upstream comment**, once Corey says so (the draft is in the scratch directory; no AI attribution,
-  no serials). The PR is close to a merge and has no closed-lid row at its head but ours, so the report
-  goes before the cause is known, and asks for one lid close on an unmodified exact-head build.
+- **The upstream comment** is posted (14:08 UTC, Corey's "post it";
+  aurora-silicon/linux#3534, issuecomment-7484595828): the rows, and a request for one lid close on an
+  unmodified exact-head build. It promises what the host sent the enclave last: a second comment, with
+  Corey's OK, when that is known. Watch the thread for a closed-lid row from anyone else.
 - **The awake probe** (`boot5-20261207/lid-probe.sh`, `pkexec bash`, a password): does the enclave stop
   answering `/dev/hwrng` at the close itself, with no sleep? On the regular kernel first (no restart), then
   on `s2rhd`. Dead at the close puts it on the lid alone; alive puts it on the suspend under the lid.
-- **What the host sent the enclave last.** A fourth form of the debug patch: the endpoint and age of the
-  last message sent before the SLEEP request, and whether it was answered, in bytes that outlast the
-  restart (the record's error byte is always 0x6e here and the notes' detail byte is free at step 0x29).
-  A build, the adversarial review's fixes if any, an install (a password), one `lid-go.sh` run.
+- **What the host sent the enclave last: the fourth form** (RESEARCH.md, "The fourth form"; built and
+  reviewed 15:30). A never-read request is a refused sleep now, and the log after it has the last 32
+  messages either way and two minutes of the mailbox and the power word. To run it:
+  `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (Corey's password), a restart,
+  `status`, `names`, `syms`, `notes`, then `bash results/hd-20261207/lid-go.sh boot6 1.4` and Corey's lid
+  close: shut for three minutes if the Mac is still alive under it (the script's second save comes 135 s
+  after the refusal), then open. Read `lid-go-boot6-postmortem-{now,later}.txt`: which message came last
+  before the request, and whether the enclave took the request once the devices were back. Then the awake
+  probe in the same boot (`lid-probe.sh`), before the restart that boot needs anyway.
 - **The lid without the lock:** `lid-go.sh` from a text console (the compositor off its VT gets no lid
   event, so no lock and no fingerprint daemon). A failure there leaves the kernel and the hardware.
 - **An unmodified head**, if upstream doesn't run one: 784a855d with no local patch, one lid close. Without
