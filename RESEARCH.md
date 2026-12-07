@@ -5467,6 +5467,13 @@ for the refused sleep's resume, so a resume callback that stalls is a silent res
 line for this refusal says "refused before SEP SLEEP was sent", which isn't true here (the warning says
 so); the delayed work is never cancelled (the module isn't unloaded in a test boot).
 
+**Two limits of the table, for whoever reads its dump** (Pullfrog, #175; not changed, since the build was
+already at the installer): it holds 32 entries and the first dump is taken at the resume, so 32 messages
+arriving during the 35 s wait would push out everything before the request. In the five failures on record
+the enclave sent nothing in the wait (the record's flags), but a dump whose entries all read "after the
+request" has lost the lead-up and the run is to be repeated. And a "tx" entry is written before
+`mbox.send()` is called: it is an attempt, and a send that failed looks the same.
+
 **Checked without the Mac:** `python3 -I -B tests/dark_crumbs_test.py`, 219 checks (the refusal's
 condition and order in the patch's text, the latch, the guarded mailbox read, 0x33 and 0xb3 through the
 writer and the decoder). The two objects compile without a warning of their own.

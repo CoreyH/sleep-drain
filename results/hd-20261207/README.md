@@ -72,3 +72,5 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   boot: the next deep sleep is refused at the enclave's suspend. Every other failure after the send still
   panics. Its package is 0cfba116; the third form's was 8c3c41d4. `lid-go.sh` here is the script as it runs with this form:
   after a sleep that didn't wake it stops and saves the kernel's lines twice, at once and after 135 s.
+  Reading the dump: a "tx" line is a send attempted (written before the mailbox call), and if every line
+  reads "after the request" the table of 32 has lost what came before it.
