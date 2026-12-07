@@ -41,5 +41,5 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `notes-after-restart2.txt`: the lid close of 12:11 that never came back, notes `a5 29 00 09 80`, the
   record's bytes those of the boot before.
 - Since 12-07's afternoon the patch is its third form at this head: the enclave's times logged after every
-  wake, 35 s for its answer in the head's 5, and a stamp at 0x6008 beside a detail record where no wake of the boot left its reason
-  (`direct/dark-crumbs decode` reads it). The earlier form's package was 1551ae8a.
+  wake, 35 s for its answer in the head's 5, and a stamp at 0x6008 beside a detail record, unless a trace is on and a wake of the boot
+  left its reason there (`direct/dark-crumbs decode` reads it). The earlier form's package was 1551ae8a.

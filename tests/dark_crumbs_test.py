@@ -546,6 +546,10 @@ def head_checks(tmp, cc, names):
     later = both(seven)[1]
     check(seven[0] & 0x80 and "sleep attempt" not in later and "A detail record has no count" in later,
           "s2rhd, the stamp: after a wake whose reason a trace kept, 0x6008 stays that reason and the decoder says the record has no count", (seven, later))
+    seven, _ = written("l", "2", "R", "0x40000000000", "l", "0", "A", "9", "X", "0x30", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x39 and "sleep attempt 9 of its boot" in later,
+          "s2rhd, the stamp: with the level back at 0 a failure's stamp goes over a reason an earlier traced wake left (no wake renews it there)", (seven, later))
     seven, _ = written("l", "2", "A", "1", "X", "0x10", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
     later = both(seven)[1]
     check(seven[0] == 0x11 and "sleep attempt 1 of its boot" in later,
@@ -562,7 +566,7 @@ def head_checks(tmp, cc, names):
           and "apple_sleep_dark_put(s, -1, (READ_ONCE(sleep_dark_attempt) & 0x0f) |" in stamp
           and "WRITE_ONCE(sleep_dark_extra_bits, bits & 0x70);" in stamp
           and text.count("+\tWRITE_ONCE(sleep_dark_attempt, attempts);") == 1,
-          "s2rhd's patch writes the stamp only after a whole detail record and never over a wake's reason of the same boot, from the notes' count, bit 7 never set")
+          "s2rhd's patch writes the stamp only after a whole detail record, and while a trace is on never over a wake's reason of the same boot; from the notes' count, bit 7 never set")
     wait = text[text.index("+\tdbg_t0 = __arch_counter_get_cntvct();"):text.index('panic("SEP SLEEP failed after send')]
     check(text.count("+#define SEP_PM_ANSWER_US\t(35000 * USEC_PER_MSEC)") == 1
           and "c->answer_us < SEP_PM_ANSWER_US) {" in wait and "c->answer_us >= SEP_PM_ANSWER_US ? 4 : 0" in wait

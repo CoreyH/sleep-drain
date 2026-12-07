@@ -122,8 +122,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   in the test boot too, and `decode --names FILE --syms FILE`.
   **0x600d and 0x600e don't outlast a restart**: `s2rdw`'s records lose the crc's high byte and the
   check byte to it; `s2rhd` puts the count's high byte and the check byte there, and keeps each wake's
-  reason at 0x6008. Since 12-07's afternoon a detail record gets a stamp there instead, unless a wake of that boot left
-  its reason (the notes' attempt number, bit 7 clear: compare it with the notes and with the row saved before
+  reason at 0x6008. Since 12-07's afternoon a detail record gets a stamp there instead, unless a trace is on and a wake of that
+  boot left its reason (the notes' attempt number, bit 7 clear: compare it with the notes and with the row saved before
   the run), the enclave's answer is waited for 35 s
   where the head waits 5, and each wake logs how long the enclave took ("local debug: sleep request read
   after"). `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a

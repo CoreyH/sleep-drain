@@ -110,7 +110,7 @@ index eff85975f5ab..fdec08a2003a 100644
  {
  	unsigned long flags;
 diff --git i/drivers/soc/apple/pm_shim.c w/drivers/soc/apple/pm_shim.c
-index b4e622a885a3..2eb91345dd61 100644
+index b4e622a885a3..90ff27781029 100644
 --- i/drivers/soc/apple/pm_shim.c
 +++ w/drivers/soc/apple/pm_shim.c
 @@ -14,6 +14,7 @@
@@ -300,12 +300,17 @@ index b4e622a885a3..2eb91345dd61 100644
  
  	return 0;
  }
-@@ -451,6 +544,24 @@ int sep_pm_commit_finish(void *ptr)
+@@ -451,6 +544,29 @@ int sep_pm_commit_finish(void *ptr)
  		panic("SEP SLEEP was sent without a physical sleep/wake");
  	apple_sleep_enclave_unregister(c->dev);
  	c->registered = false;
 +	/* local debug (sleep-drain): every sleep's times, so that a late answer has a range to stand in */
-+	if (c->sent && !c->answered) {
++	if (c->sent && !c->answered && c->dbg_read_us == ~0ULL) {
++		/* the domain read off before the outbox was seen empty or an answer polled: no times */
++		dev_info(c->dev,
++			 "local debug: sleep request sent, the enclave gated before its read or an answer was seen; outbox empty before it: %d\n",
++			 c->dbg_pre_empty);
++	} else if (c->sent && !c->answered) {
 +		/* the domain read off before an answer was polled: no time for the answer */
 +		dev_info(c->dev,
 +			 "local debug: sleep request read after %llu us, the enclave gated before an answer was polled; outbox empty before it: %d\n",
@@ -383,7 +388,7 @@ index d3fb021fbedd..2601dc24c5e0 100644
  	.smc_before_peers = true,
  	.enclave_first = true,
 diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
-index 124160f88973..71548999cc45 100644
+index 124160f88973..5e877af6f2a4 100644
 --- i/drivers/soc/apple/sleep.c
 +++ w/drivers/soc/apple/sleep.c
 @@ -5978,7 +5978,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
@@ -395,7 +400,7 @@ index 124160f88973..71548999cc45 100644
  	       READ_ONCE(sleep_pmu_notes);
  }
  
-@@ -6003,6 +6003,218 @@ void apple_sleep_note_sub(u8 step)
+@@ -6003,6 +6003,220 @@ void apple_sleep_note_sub(u8 step)
  }
  EXPORT_SYMBOL_GPL(apple_sleep_note_sub);
  
@@ -490,8 +495,10 @@ index 124160f88973..71548999cc45 100644
 + */
 +static bool sleep_dark_torn;
 +/*
-+ * A detail record gets a stamp in the byte before it (0x6008) unless a wake of this boot left
-+ * its reason there (level 1 and above; a reason always has bit 7): bit 7 clear, the attempt's
++ * A detail record gets a stamp in the byte before it (0x6008), unless a trace is on and a wake
++ * of this boot left its reason there (a reason always has bit 7; with the level back at 0 no
++ * wake renews it, and the stamp of a failure is worth more than an old wake's reason, so it
++ * goes over it): bit 7 clear, the attempt's
 + * number in bits 0-3 (the notes' own count, +3 at 0x8308; 0 before a boot's first .prepare)
 + * and three bits of the writer's in 4-6. A panic leaves the same record every time: a stamp
 + * that differs from the notes' count, or from the one in the row saved before the run, says
@@ -614,7 +621,7 @@ index 124160f88973..71548999cc45 100644
  /*
   * The DRAM-kept wake writes each of these words and gives its switch 171 us to report closed.
   * A domain that went off with BUSY latched holds that poll until WD2 resets the SoC. The PMGR
-@@ -8057,6 +8269,7 @@ static int apple_sleep_prepare(void)
+@@ -8057,6 +8271,7 @@ static int apple_sleep_prepare(void)
  	sleep_note_at(s, 0, PMU_NOTE_MAGIC);
  	sleep_note_at(s, 2, 0);
  	sleep_note_at(s, 3, ++attempts);
@@ -622,7 +629,7 @@ index 124160f88973..71548999cc45 100644
  	sleep_note(s, 0x02);
  
  	/* With an encoder's domain linked, genpd has it off once the encoders are. */
-@@ -9850,6 +10063,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
+@@ -9850,6 +10065,7 @@ static int apple_sleep_probe(struct platform_device *pdev)
  
  	/* Last: the exported helpers take it as a probed driver, and a failure frees s. */
  	apple_sleep = s;

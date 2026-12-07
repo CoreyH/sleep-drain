@@ -5476,7 +5476,7 @@ later (slow) or never (stuck); whether the answer's time in the sleeps that work
 limit; that upstream's author, 7 of 7 on the same model, has a rate of 0 and not just a lower one.
 
 **The build for that** (`results/hd-20261207/kernel-head-dark-wake.patch`, the third form at this head,
-package e7fbb672; still debug only, nothing of it is for upstream):
+package 8c3c41d4; still debug only, nothing of it is for upstream):
 - **Every sleep says how long the enclave took.** After each wake: "local debug: sleep request read after
   N us, answered after N us; outbox empty before it: 0/1", timed by the counter (the clocks are stopped at
   the commit). "Read" is when the mailbox's outbox first read empty after the send.
@@ -5485,8 +5485,9 @@ package e7fbb672; still debug only, nothing of it is for upstream):
   panic as before. The entry's watchdog has room for it: on T6000 it is set again right before the
   enclave's stop, and the waits from there to its next setting add up to about 46 s at worst (the review's
   count). LATE is said by the wait's own count, the one the head's limit is in; the times are the counter's.
-- **A detail record gets a stamp at 0x6008**, unless a wake of that boot left its reason there (a trace's,
-  which always has bit 7): the notes' attempt number mod 16, and for 0x31 three bits more: 0x10 the outbox
+- **A detail record gets a stamp at 0x6008**, unless a trace is on and a wake of that boot left its
+  reason there (which always has bit 7; with the level back at 0 no wake renews the reason, and a failure's
+  stamp goes over it): the notes' attempt number mod 16, and for 0x31 three bits more: 0x10 the outbox
   was empty right before the request, 0x20 it read empty within the head's 5 s, 0x40 later. A stamp that
   differs from the notes' fourth byte: the record is an earlier boot's. The same number says this sleep's
   only if the row saved before the run didn't have that record and stamp already: every boot counts from 1.

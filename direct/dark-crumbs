@@ -200,8 +200,9 @@ def decode_reason(byte: int) -> list[str]:
                 "apart: after a dry run it reads 0xbf, and 0xa0 then is a wake's."]
     if not byte & 0x80:
         return [f"0x6008 reads {byte:#04x}: not a wake's reason (bit 7 clear). Beside a detail record (0x30..0x3f) of "
-                "s2rhd's build of 12-07's afternoon or later, written before any wake of its boot left a reason here, "
-                "it is that record's stamp (below); beside anything else, a byte nobody here wrote"]
+                "s2rhd's build of 12-07's afternoon or later it is that record's stamp (below; such a record gets one "
+                "unless a trace is on and a wake of its boot left a reason here); beside anything else, a byte nobody "
+                "here wrote"]
     code = byte & 0x3F
     if code == 63:
         what = "no bit of the SMC's wake record was set (the PMU's alarm wakes like that)"
@@ -287,9 +288,9 @@ def sep_endpoint(ep: int) -> str:
 
 def decode_stamp(stamp: int | None, phase: int) -> list[str]:
     """The byte before a detail record (0x6008): the build of 12-07's afternoon writes a stamp there after the record,
-    bit 7 clear, unless a wake of that boot left its reason there (trace level 1 and above), which has bit 7."""
+    bit 7 clear, unless a trace is on and a wake of that boot left its reason there, which has bit 7."""
     if stamp is None or stamp & 0x80:
-        # No stamp: a wake's reason of that boot is there, or the build is older.
+        # No stamp: a trace was on with a wake's reason of that boot there, or the build is older.
         return [NO_COUNT]
     n = stamp & 0x0F
     out = [f"the stamp at 0x6008 ({stamp:#04x}), if s2rhd's build of 12-07's afternoon or later wrote this record: "
