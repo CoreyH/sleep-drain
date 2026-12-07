@@ -70,6 +70,12 @@ install -d -o root -g root -m 755 "$LOGDIR" || exit 1
 LOG=$(mktemp "$LOGDIR/install-direct-$(date +%Y%m%dT%H%M%S)-XXXXXX.log") || exit 1
 chmod 644 "$LOG" || exit 1
 
+pending() { # what GRUB has selected for the next boot; unread isn't "nothing"
+  local e
+  e=$(grub-editenv /boot/grub/grubenv list 2> /dev/null) || { echo "UNKNOWN (GRUB's environment couldn't be read)"; return; }
+  grep '^next_entry=' <<< "$e" || echo nothing
+}
+
 step() { # step CMD...: the command shown, run, its status shown and returned
   echo "\$ $*"
   "$@"
@@ -179,13 +185,13 @@ main() {
     # ref-loader's words above say what to do before any restart.
     if ((switched)); then
       # The bundle is this kernel's now, and the unselect after the switch failed (an arm holding the lock, say).
-      echo "install-direct: this kernel's bundle IS installed (sha256 $want), but a selection for the next boot could not be taken back. Selected now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). If that is another test kernel, it would boot on a bundle that isn't its own: DO NOT RESTART before 'sleep-test status' shows no such selection ('sleep-test restore' clears it and puts the stock loader back)"
+      echo "install-direct: this kernel's bundle IS installed (sha256 $want), but a selection for the next boot could not be taken back. Selected now: $(pending). If that is another test kernel, it would boot on a bundle that isn't its own: DO NOT RESTART before 'sleep-test restore' has run and succeeded (it clears the selection and puts the stock loader back), or 'sleep-test status' reads an environment that names no such entry"
     elif "$RL" verify-recipe > /dev/null 2>&1; then
       step "$T" unselect || echo "install-direct: a selection for the next boot could NOT be taken back"
     elif ((other)) && "$RL" status 2> /dev/null | head -n 1 | grep -q ": the bundle ref-loader installed"; then
       echo "install-direct: the live second stage is still the other bundle ref-loader installed: it boots what it booted before. This kernel isn't selected and can't be (sleep-test arm asks for its own bundle)"
     else
-      echo "install-direct: the live loader is shown neither as the bundle nor as the stock. Selected for the next boot now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). DO NOT RESTART before ref-loader status and what it says above are dealt with"
+      echo "install-direct: the live loader is shown neither as the bundle nor as the stock. Selected for the next boot now: $(pending). DO NOT RESTART before ref-loader status and what it says above are dealt with"
     fi
     return "$rc"
   fi

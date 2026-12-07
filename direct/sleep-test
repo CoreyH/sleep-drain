@@ -113,7 +113,8 @@ status)
   echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
   echo "wake RTC: $(pmu_rtc || echo none)"
   echo "trace: $(trace_state || echo 'this kernel has none')"
-  echo "next_entry: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo none)"
+  # Unread isn't unset: "none" is said only for an environment that was read.
+  if was=$(next_entry 2> /dev/null); then echo "next_entry: ${was:+next_entry=}${was:-none}"; else echo "next_entry: UNKNOWN (GRUB's environment couldn't be read)"; fi
   ;;
 trace)
   [[ $# == 2 && $2 =~ ^[0-3]$ ]] || { echo "sleep-test trace LEVEL (0..3)" >&2; exit 2; }
