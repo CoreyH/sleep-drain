@@ -163,6 +163,13 @@ main() {
       step "$RL" install --recovery-checked "$BUNDLE"
       rc=$?
     fi
+    # A sleep-test arm that ran between the unselect above and the restore could still select a kernel of the bundle
+    # that was live then (its record matched). With this kernel's bundle in place no such arm passes any more, so one
+    # more unselect here ends that: nothing of a test kernel's is selected until this run's own arm (review, 12-07).
+    if ((rc == 0 && other)); then
+      step "$T" unselect
+      rc=$?
+    fi
   fi
   if ((rc)); then
     # The bundle isn't shown in place, and this run has selected nothing. A selection from before may be pending: with
