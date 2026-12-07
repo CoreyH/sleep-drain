@@ -1,0 +1,805 @@
+Dec 07 11:19:30.787790 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 5587 ms held, valid floor 0 published
+Dec 07 11:19:31.007789 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=80% sum=92% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:31.754817 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 747 ms held, valid floor 0 published
+Dec 07 11:19:32.144796 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=84% sum=98% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:34.671834 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2527 ms held, valid floor 0 published
+Dec 07 11:19:35.239770 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=64% sum=101% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:19:35.769811 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 529 ms held, valid floor 0 published
+Dec 07 11:19:36.237795 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=61% sum=120% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:36.737811 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 500 ms held, valid floor 0 published
+Dec 07 11:19:37.452784 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=54% sum=94% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:39.708870 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 07 11:19:39.709405 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 168)
+Dec 07 11:19:39.758776 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2306 ms held, valid floor 0 published
+Dec 07 11:19:40.231757 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=178% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:19:42.762865 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2530 ms held, valid floor 0 published
+Dec 07 11:19:42.916782 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=63% sum=114% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:44.851805 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1934 ms held, valid floor 0 published
+Dec 07 11:19:45.005928 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=89% sum=96% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:49.068814 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 4062 ms held, valid floor 0 published
+Dec 07 11:19:49.195125 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=93% sum=125% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:19:51.506819 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2312 ms held, valid floor 0 published
+Dec 07 11:19:51.662775 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=108% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:52.504816 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 842 ms held, valid floor 0 published
+Dec 07 11:19:52.672785 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=91% sum=140% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:19:53.235806 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 562 ms held, valid floor 0 published
+Dec 07 11:19:53.565027 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=72% sum=106% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:19:56.849768 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 3285 ms held, valid floor 0 published
+Dec 07 11:19:57.213843 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=179% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:19:59.768827 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2555 ms held, valid floor 0 published
+Dec 07 11:19:59.915790 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:20:02.630796 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2715 ms held, valid floor 0 published
+Dec 07 11:20:03.216811 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=88% sum=124% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:05.246809 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2030 ms held, valid floor 0 published
+Dec 07 11:20:07.494769 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=82% sum=95% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:20:09.648819 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2154 ms held, valid floor 0 published
+Dec 07 11:20:11.964828 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 07 11:20:11.965511 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 168)
+Dec 07 11:20:15.733780 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:16.854806 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1121 ms held, valid floor 0 published
+Dec 07 11:20:19.287769 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=200% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:19.817815 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 529 ms held, valid floor 0 published
+Dec 07 11:20:25.317763 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=143% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:25.845796 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 528 ms held, valid floor 0 published
+Dec 07 11:20:27.250794 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=77% sum=131% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:27.839802 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 588 ms held, valid floor 0 published
+Dec 07 11:20:31.478782 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:32.164813 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 685 ms held, valid floor 0 published
+Dec 07 11:20:33.533780 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:34.061808 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 11:20:47.197795 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:48.320809 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1122 ms held, valid floor 0 published
+Dec 07 11:20:48.465773 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=97% sum=97% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:20:48.992815 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 11:21:02.958786 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:03.676805 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 718 ms held, valid floor 0 published
+Dec 07 11:21:13.404804 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 07 11:21:13.405518 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 168)
+Dec 07 11:21:18.482792 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=101% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:19.850803 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1367 ms held, valid floor 0 published
+Dec 07 11:21:23.143827 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=81% sum=85% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:23.670784 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 526 ms held, valid floor 0 published
+Dec 07 11:21:33.523801 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:34.050795 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 11:21:34.480778 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:35.568805 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1088 ms held, valid floor 0 published
+Dec 07 11:21:43.215794 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:43.742785 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 526 ms held, valid floor 0 published
+Dec 07 11:21:48.470759 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=98% sum=98% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:48.997778 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 11:21:50.231779 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:21:51.350809 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1119 ms held, valid floor 0 published
+Dec 07 11:22:05.967780 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:06.649789 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 682 ms held, valid floor 0 published
+Dec 07 11:22:10.301771 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=113% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:10.829819 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 528 ms held, valid floor 0 published
+Dec 07 11:22:14.844805 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 07 11:22:14.845524 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 168)
+Dec 07 11:22:14.853175 kernel: apple_soc_edac 28e080000.event-log: event-log source 19 stays asserted, leaving IRQ 168 masked
+Dec 07 11:22:16.754750 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=113% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:17.278816 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 526 ms held, valid floor 0 published
+Dec 07 11:22:21.694772 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:22.412823 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 718 ms held, valid floor 0 published
+Dec 07 11:22:26.268808 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=105% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:26.795780 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 526 ms held, valid floor 0 published
+Dec 07 11:22:33.556778 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=94% sum=94% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:34.083777 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 11:22:37.470777 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:38.186787 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 716 ms held, valid floor 0 published
+Dec 07 11:22:42.594539 systemd-logind[961]: Lid closed.
+Dec 07 11:22:42.600688 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 11:22:42.653569 systemd-logind[961]: Suspending...
+Dec 07 11:22:42.657759 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=96% sum=167% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:22:43.287960 systemd-sleep[7586]: Successfully froze unit 'user.slice'.
+Dec 07 11:22:43.296864 systemd-sleep[7608]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 07 11:22:43.908775 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1250 ms held, valid floor 0 published
+Dec 07 11:22:43.974897 systemd-sleep[7586]: Performing sleep operation 'suspend'...
+Dec 07 11:22:43.975800 kernel: PM: suspend entry (deep)
+Dec 07 11:22:44.017776 kernel: Filesystems sync: 0.042 seconds
+Dec 07 11:24:30.732734 kernel: Freezing user space processes
+Dec 07 11:24:30.732914 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=77% sum=149% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:30.733240 kernel: Freezing user space processes completed (elapsed 0.003 seconds)
+Dec 07 11:24:30.733587 kernel: OOM killer disabled.
+Dec 07 11:24:30.733599 kernel: Freezing remaining freezable tasks
+Dec 07 11:24:30.733607 kernel: Freezing remaining freezable tasks completed (elapsed 0.001 seconds)
+Dec 07 11:24:30.733618 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 07 11:24:30.733633 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.733698 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.733747 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.733805 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.733851 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: BrightnessLCD.cpp:803: [AFK]nitsToDBV: iDAC out of range
+Dec 07 11:24:30.734029 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 4 -> 1
+Dec 07 11:24:30.734180 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 11:24:30.734323 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:150: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): request mode ch
+Dec 07 11:24:30.734449 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:162: IOMFBStatus IOMFB::UPTSQManager::power_down_M3(IOMFB::AppleRegisterStream *, UPTSQManager::ModeChangeWaiter *): disabling M3
+Dec 07 11:24:30.734583 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 0
+Dec 07 11:24:30.734712 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:3300: Quiescing callback
+Dec 07 11:24:30.734852 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:433: IOMFB: VideoInterfaceIOAV::did_power_off: m_power_ctrl->setPower( 0 )
+Dec 07 11:24:30.735010 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:146: IOMFB: IOAVVideoInterface terminated
+Dec 07 11:24:30.735146 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: oInterfaceIOAV.cpp:1094: void VideoInterfaceIOAV::unplug_gated(IOAVVideoInterface *): display HPD removed
+Dec 07 11:24:30.735311 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 1, requested state: 0
+Dec 07 11:24:30.735447 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 07 11:24:30.735602 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8254: NVMe shutdown start seg->lba: 0, seg->size: 0
+Dec 07 11:24:30.735801 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8282: seg->lba 0 saveCtx 1 took 113 ms - clog 25623991
+Dec 07 11:24:30.735973 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (suspend) after 388 ms held, valid floor 0 published
+Dec 07 11:24:30.736141 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:156: PDMDev<pdm0> sleep notification. Prev AP state 1
+Dec 07 11:24:30.736295 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> xi0 ->pll , 2400000->2400000 AP state 0
+Dec 07 11:24:30.736473 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736532 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736578 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736629 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f0: PS apcie_st1_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.736686 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.736731 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736778 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.736820 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736856 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.736894 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e0: PS atc2_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736940 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d8: PS atc1_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.736915 systemd-logind[961]: Lid opened.
+Dec 07 11:24:30.737122 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.737163 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.737201 kernel: Disabling non-boot CPUs ...
+Dec 07 11:24:30.737209 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 07 11:24:30.737338 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 07 11:24:30.737444 kernel: Enabling non-boot CPUs ...
+Dec 07 11:24:30.737453 kernel: Detected VIPT I-cache on CPU1
+Dec 07 11:24:30.737470 kernel: CPU1: Booted secondary processor 0x0000000001 [0x612f0240]
+Dec 07 11:24:30.737477 kernel: CPU1 is up
+Dec 07 11:24:30.737484 kernel: Detected VIPT I-cache on CPU2
+Dec 07 11:24:30.737508 kernel: CPU2: Booted secondary processor 0x0000010100 [0x612f0250]
+Dec 07 11:24:30.737531 kernel: CPU2 is up
+Dec 07 11:24:30.737561 kernel: Detected VIPT I-cache on CPU3
+Dec 07 11:24:30.737584 kernel: CPU3: Booted secondary processor 0x0000010101 [0x612f0250]
+Dec 07 11:24:30.737608 kernel: CPU3 is up
+Dec 07 11:24:30.737630 kernel: Detected VIPT I-cache on CPU4
+Dec 07 11:24:30.737655 kernel: CPU4: Booted secondary processor 0x0000010102 [0x612f0250]
+Dec 07 11:24:30.737678 kernel: CPU4 is up
+Dec 07 11:24:30.737700 kernel: Detected VIPT I-cache on CPU5
+Dec 07 11:24:30.737722 kernel: CPU5: Booted secondary processor 0x0000010200 [0x612f0250]
+Dec 07 11:24:30.737744 kernel: CPU5 is up
+Dec 07 11:24:30.737767 kernel: Detected VIPT I-cache on CPU6
+Dec 07 11:24:30.737790 kernel: CPU6: Booted secondary processor 0x0000010201 [0x612f0250]
+Dec 07 11:24:30.737813 kernel: CPU6 is up
+Dec 07 11:24:30.737846 kernel: Detected VIPT I-cache on CPU7
+Dec 07 11:24:30.737870 kernel: CPU7: Booted secondary processor 0x0000010202 [0x612f0250]
+Dec 07 11:24:30.737893 kernel: CPU7 is up
+Dec 07 11:24:30.737915 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 2 -> 3
+Dec 07 11:24:30.738283 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 07 11:24:30.738657 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+Dec 07 11:24:30.739049 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x200000
+Dec 07 11:24:30.739414 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x80
+Dec 07 11:24:30.739770 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8000
+Dec 07 11:24:30.740127 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+Dec 07 11:24:30.740283 kernel: macsmc 290400000.smc: RTKit: syslog message: drv_t5078.cpp:1052: Unsupported IRQ Number to read PMU DVC Status
+Dec 07 11:24:30.740403 kernel: apple-sleep 28e080000.sleep-controller: woken for a port with the lid closed: dark wake
+Dec 07 11:24:30.740652 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@100: PS pms_bridge: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.740765 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@108: PS aic: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.740800 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@110: PS dwi: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.740833 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@128: PS soc_dpe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.740872 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@130: PS pmgr_soc_ocla: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.740904 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@138: PS pcie0_ref: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.740937 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.740970 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.741003 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@150: PS apcie_gp: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741036 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@180: PS devc0_ivdmc: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.741070 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@1d8: PS afi: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741103 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@1f0: PS afnc1_ioa: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741139 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@200: PS afnc1_ls: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741171 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@220: PS afnc1_lw2: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741204 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@238: PS atc0_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741241 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@240: PS atc1_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741272 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@258: PS dispext0_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741304 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@260: PS dispext1_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741336 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@268: PS ane_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.741367 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@270: PS avd_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.741398 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2c8: PS ane_sys_cpu: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.741429 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2d8: PS pmp: pwrstate = 0xf: 0xf0f00ff
+Dec 07 11:24:30.741468 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f8: PS atc2_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741500 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@300: PS atc3_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741531 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@320: PS apcie_gp_sys: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741563 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@330: PS atc0_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741595 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@340: PS atc1_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741627 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@350: PS atc2_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741660 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@360: PS atc3_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.741698 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@100: PS clvr_spmi0: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741731 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@108: PS clvr_spmi1: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741762 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@110: PS clvr_spmi2: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741795 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@118: PS clvr_spmi3: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741827 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@120: PS clvr_spmi4: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.741858 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.741889 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.741921 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.741953 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.741984 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@148: PS afnc2_ioa: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.742019 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@150: PS afnc2_ls: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.742050 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@158: PS afnc2_lw0: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.742082 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.742114 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742146 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.742176 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.742207 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@198: PS fpwm1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742240 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a0: PS fpwm2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742271 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742302 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742334 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742365 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742397 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c8: PS i2c4: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742429 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742465 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d8: PS i2c6: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742498 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e0: PS i2c7: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742535 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742567 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f0: PS spi0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742598 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742630 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742662 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742694 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@210: PS spi4: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742725 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@218: PS sio_spmi0: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.742757 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@220: PS sio_spmi1: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.742788 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@228: PS sio_spmi2: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.742819 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.742850 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@238: PS uart_n: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.742881 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.742936 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.743052 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.743166 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@248: PS uart1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.743284 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@328: PS disp0_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743396 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.743522 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.743558 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b0: PS venc_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.743589 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.743621 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3c0: PS gfx: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.743654 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.743686 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@58: PS debug: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743718 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@78: PS msg: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743756 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@80: PS nub_gpio: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743788 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@88: PS atc0_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743819 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@90: PS atc1_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743852 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@98: PS atc2_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743883 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@a0: PS atc3_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743915 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d0: PS atc0_usb: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743952 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e8: PS atc3_usb: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.743984 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d8: PS atc1_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.744015 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e0: PS atc2_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.744046 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.744078 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@230: PS scodec: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.744111 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@390: PS jpg: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.744142 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@398: PS msr0: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.744174 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.744205 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.744236 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 lost its link, setting it up again
+Dec 07 11:24:30.744360 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 lost its link, setting it up again
+Dec 07 11:24:30.744466 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.744638 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.744782 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.744923 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.744956 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.744988 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745021 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@278: PS audio_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745053 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.745085 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@280: PS sio_adma: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745116 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2d0: PS aes: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745188 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.745303 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745420 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.745546 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f0: PS apcie_st1_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.745663 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745781 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.745897 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746013 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746129 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746241 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746354 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746490 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746606 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b0: PS dpa1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746719 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b8: PS dpa2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746831 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c000: PS ane_set0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.746944 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c008: PS ane_base: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747056 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c010: PS ane_set1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747168 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c018: PS ane_set2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747284 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c020: PS ane_set3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747416 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c028: PS ane_set4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747543 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@288: PS mca0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747661 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@290: PS mca1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747776 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@298: PS mca2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.747892 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2a0: PS mca3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748004 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4000: PS isp_set0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748143 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748273 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4008: PS ps_isp_fe: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748387 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4028: PS isp_set3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748511 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4020: PS isp_set4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748553 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4030: PS isp_set5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748588 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4018: PS isp_set6: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748623 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4038: PS isp_set7: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748657 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4040: PS isp_set8: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748691 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.748722 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.748755 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.748792 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.748825 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@328: PS atc0_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748875 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@378: PS atc0_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748951 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@380: PS atc0_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.748999 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@338: PS atc1_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749033 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@388: PS atc1_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749091 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@390: PS atc1_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749123 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@348: PS atc2_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749154 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@398: PS atc2_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749184 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@3a0: PS atc2_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749216 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a0: PS msr0_ase_core: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749248 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8000: PS venc_dma: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749280 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8008: PS venc_pipe4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749313 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8010: PS venc_pipe5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749356 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8018: PS venc_me0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749388 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8020: PS venc_me1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.749419 kernel: apple_pmp 28e700000.pmp: RTKit: sleep return: ASC control 0x0, setting RUN
+Dec 07 11:24:30.749581 kernel: apple_pmp 28e700000.pmp: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.749568 systemd-sleep[7586]: System returned from sleep operation 'suspend'.
+Dec 07 11:24:30.750333 kernel: aurora 406400000.gpu: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.750606 kernel: apple-display-crossbar 130304c000.mux: Switched dpphy to dispext0,0
+Dec 07 11:24:30.750788 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:150: PDMDev<pdm0> wake notification. Prev AP state 0
+Dec 07 11:24:30.750955 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> pll ->xi0 , 2400000->2400000 AP state 1
+Dec 07 11:24:30.751115 kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+Dec 07 11:24:30.751296 kernel: apple-dcp 38bc00000.dcp: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.751422 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS 0x3b8: assert reset
+Dec 07 11:24:30.751451 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS 0x3b8: deassert reset
+Dec 07 11:24:30.751479 kernel: nvme-apple 393cc0000.nvme: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.751561 kernel: apple-drm soc:display-subsystem: dark wake: outputs stay off
+Dec 07 11:24:30.751655 kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:0
+Dec 07 11:24:30.751736 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[0]: PMU=Ocarina, PWR=1
+Dec 07 11:24:30.751818 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[1]: PMU=Ocarina, PWR=1
+Dec 07 11:24:30.751892 kernel: nvme-apple 393cc0000.nvme: ANS: on after the sleep
+Dec 07 11:24:30.751975 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:6546:  boot mode normal
+Dec 07 11:24:30.752050 kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x20
+Dec 07 11:24:30.752126 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 link back, PWREN and PERST# cycled as at probe
+Dec 07 11:24:30.752207 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 link back, PWREN and PERST# cycled as at probe
+Dec 07 11:24:30.752285 kernel: pcieport 0000:00:00.0: S2R: bridge configuration restored (buses 0x010100, command 0x406)
+Dec 07 11:24:30.752397 kernel: pcieport 0000:00:01.0: S2R: bridge configuration restored (buses 0x020200, command 0x406)
+Dec 07 11:24:30.752507 kernel: hci_bcm4377 0000:01:00.1: dark wake: deferring firmware boot
+Dec 07 11:24:30.752612 kernel: brcmfmac 0000:01:00.0: dark wake: deferring firmware reprobe
+Dec 07 11:24:30.752702 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8020: PS venc_me1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752731 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8018: PS venc_me0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752756 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8010: PS venc_pipe5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752782 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8008: PS venc_pipe4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752809 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8000: PS venc_dma: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752834 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a0: PS msr0_ase_core: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752858 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@3a0: PS atc2_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752881 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@398: PS atc2_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752913 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@348: PS atc2_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752942 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@390: PS atc1_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752970 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@388: PS atc1_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.752993 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@338: PS atc1_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753019 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@380: PS atc0_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753042 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@378: PS atc0_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753070 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@328: PS atc0_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753094 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.753118 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.753141 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.753164 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.753187 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4040: PS isp_set8: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753210 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4038: PS isp_set7: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753233 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4018: PS isp_set6: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753266 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4030: PS isp_set5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753293 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4020: PS isp_set4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753318 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4028: PS isp_set3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753341 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4008: PS ps_isp_fe: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753364 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753390 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4000: PS isp_set0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753421 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2a0: PS mca3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753444 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@298: PS mca2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753488 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@290: PS mca1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753521 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@288: PS mca0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753554 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c028: PS ane_set4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753588 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c020: PS ane_set3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753619 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c018: PS ane_set2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753641 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c010: PS ane_set1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753664 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c008: PS ane_base: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753688 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c000: PS ane_set0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753711 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b8: PS dpa2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753733 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b0: PS dpa1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753758 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753784 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753808 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753834 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753861 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753891 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753916 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2d0: PS aes: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753940 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@280: PS sio_adma: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.753967 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.753992 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754017 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@278: PS audio_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754041 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@398: PS msr0: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.754066 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@390: PS jpg: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.754092 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@230: PS scodec: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754117 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b0: PS venc_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.754142 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754166 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754191 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754219 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754251 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2c8: PS ane_sys_cpu: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.754276 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@270: PS avd_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.754305 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@268: PS ane_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.754343 kernel: PM: dark wake: suspending again (deep)
+Dec 07 11:24:30.754350 kernel: printk: Suspending console(s) (use no_console_suspend to debug)
+Dec 07 11:24:30.754358 kernel: macsmc 290400000.smc: dark wake's re-entry: the SMC was busy for 10 ms (0)
+Dec 07 11:24:30.754520 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.754571 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.754625 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.754669 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.754722 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8254: NVMe shutdown start seg->lba: 0, seg->size: 0
+Dec 07 11:24:30.754873 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:8282: seg->lba 0 saveCtx 1 took 112 ms - clog 25624099
+Dec 07 11:24:30.754993 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:156: PDMDev<pdm0> sleep notification. Prev AP state 1
+Dec 07 11:24:30.755113 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> xi0 ->pll , 2400000->2400000 AP state 0
+Dec 07 11:24:30.755238 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755276 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755311 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755344 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755378 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755413 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f0: PS apcie_st1_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.755446 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.755492 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755542 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.755583 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755625 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.755670 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e0: PS atc2_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755699 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d8: PS atc1_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755728 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.755758 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.755786 kernel: Disabling non-boot CPUs ...
+Dec 07 11:24:30.755794 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 07 11:24:30.755876 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+Dec 07 11:24:30.755946 kernel: Enabling non-boot CPUs ...
+Dec 07 11:24:30.755953 kernel: Detected VIPT I-cache on CPU1
+Dec 07 11:24:30.755958 kernel: CPU1: Booted secondary processor 0x0000000001 [0x612f0240]
+Dec 07 11:24:30.755964 kernel: CPU1 is up
+Dec 07 11:24:30.755970 kernel: Detected VIPT I-cache on CPU2
+Dec 07 11:24:30.755977 kernel: CPU2: Booted secondary processor 0x0000010100 [0x612f0250]
+Dec 07 11:24:30.755982 kernel: CPU2 is up
+Dec 07 11:24:30.755988 kernel: Detected VIPT I-cache on CPU3
+Dec 07 11:24:30.755993 kernel: CPU3: Booted secondary processor 0x0000010101 [0x612f0250]
+Dec 07 11:24:30.755999 kernel: CPU3 is up
+Dec 07 11:24:30.756004 kernel: Detected VIPT I-cache on CPU4
+Dec 07 11:24:30.756009 kernel: CPU4: Booted secondary processor 0x0000010102 [0x612f0250]
+Dec 07 11:24:30.756015 kernel: CPU4 is up
+Dec 07 11:24:30.756020 kernel: Detected VIPT I-cache on CPU5
+Dec 07 11:24:30.756025 kernel: CPU5: Booted secondary processor 0x0000010200 [0x612f0250]
+Dec 07 11:24:30.756030 kernel: CPU5 is up
+Dec 07 11:24:30.756036 kernel: Detected VIPT I-cache on CPU6
+Dec 07 11:24:30.756041 kernel: CPU6: Booted secondary processor 0x0000010201 [0x612f0250]
+Dec 07 11:24:30.756046 kernel: CPU6 is up
+Dec 07 11:24:30.756051 kernel: Detected VIPT I-cache on CPU7
+Dec 07 11:24:30.756056 kernel: CPU7: Booted secondary processor 0x0000010202 [0x612f0250]
+Dec 07 11:24:30.756061 kernel: CPU7 is up
+Dec 07 11:24:30.756066 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 3 -> 4
+Dec 07 11:24:30.756136 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+Dec 07 11:24:30.756207 kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 01 00 00 00 00 00 00: lid
+Dec 07 11:24:30.756274 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 00 01
+Dec 07 11:24:30.756342 kernel: macsmc-input macsmc-input: lid open 72030001 at +75583 ms in sleep, MSLD=0: wakeup
+Dec 07 11:24:30.756427 kernel: macsmc 290400000.smc: RTKit: syslog message: drv_t5078.cpp:1052: Unsupported IRQ Number to read PMU DVC Status
+Dec 07 11:24:30.756504 kernel: macsmc 290400000.smc: woken for the lid, which is open
+Dec 07 11:24:30.756579 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@100: PS pms_bridge: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756605 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@108: PS aic: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756630 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@110: PS dwi: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756655 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@128: PS soc_dpe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756680 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@130: PS pmgr_soc_ocla: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.756709 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@138: PS pcie0_ref: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756734 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.756758 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.756783 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@150: PS apcie_gp: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756808 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@180: PS devc0_ivdmc: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.756834 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@1d8: PS afi: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756859 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@1f0: PS afnc1_ioa: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756885 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@200: PS afnc1_ls: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756910 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@220: PS afnc1_lw2: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.756938 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@238: PS atc0_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756967 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@240: PS atc1_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.756993 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@258: PS dispext0_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757020 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@260: PS dispext1_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757046 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@268: PS ane_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.757072 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@270: PS avd_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.757100 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2c8: PS ane_sys_cpu: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.757128 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2d8: PS pmp: pwrstate = 0xf: 0xf0f00ff
+Dec 07 11:24:30.757155 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f8: PS atc2_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757181 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@300: PS atc3_common: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757208 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@320: PS apcie_gp_sys: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757234 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@330: PS atc0_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757259 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@340: PS atc1_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757284 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@350: PS atc2_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757311 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@360: PS atc3_pcie: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.757352 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@100: PS clvr_spmi0: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757391 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@108: PS clvr_spmi1: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757417 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@110: PS clvr_spmi2: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757441 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@118: PS clvr_spmi3: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757472 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@120: PS clvr_spmi4: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757497 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.757521 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.757546 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.757571 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.757597 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@148: PS afnc2_ioa: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757622 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@150: PS afnc2_ls: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757648 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@158: PS afnc2_lw0: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.757673 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.757698 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757723 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@180: PS sio: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.757769 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.757797 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@198: PS fpwm1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757822 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a0: PS fpwm2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757849 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757894 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757936 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.757973 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758013 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c8: PS i2c4: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758055 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758099 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d8: PS i2c6: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758144 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e0: PS i2c7: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758182 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758220 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f0: PS spi0: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758249 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758280 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758315 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758362 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@210: PS spi4: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.758400 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@218: PS sio_spmi0: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.758438 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@220: PS sio_spmi1: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.758920 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@228: PS sio_spmi2: pwrstate = 0x0: 0xf000040
+Dec 07 11:24:30.759119 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.759145 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@238: PS uart_n: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.759187 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.759215 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759239 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759264 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@248: PS uart1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.759288 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@328: PS disp0_fe: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759321 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.759360 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759396 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b0: PS venc_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.759428 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.759468 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3c0: PS gfx: pwrstate = 0xf: 0xf0000ff
+Dec 07 11:24:30.759502 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0x0: 0x40
+Dec 07 11:24:30.759536 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@58: PS debug: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759565 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@78: PS msg: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759588 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@80: PS nub_gpio: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759617 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@88: PS atc0_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759649 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@90: PS atc1_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759674 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@98: PS atc2_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759697 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@a0: PS atc3_usb_aon: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759722 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d0: PS atc0_usb: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759757 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e8: PS atc3_usb: pwrstate = 0xf: 0xff
+Dec 07 11:24:30.759782 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@d8: PS atc1_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759819 kernel: apple-pmgr-pwrstate 292280000.power-management:power-controller@e0: PS atc2_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759846 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS ans2: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.759888 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@230: PS scodec: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.759919 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@390: PS jpg: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.759959 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@398: PS msr0: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.759987 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.760026 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: PS gpio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760067 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 lost its link, setting it up again
+Dec 07 11:24:30.760217 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.760263 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 lost its link, setting it up again
+Dec 07 11:24:30.760379 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.760412 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760463 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@278: PS audio_p: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760499 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.760546 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@280: PS sio_adma: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760594 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2d0: PS aes: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760639 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@140: PS pcie1_ref: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.760686 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@148: PS apcie_st: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.760721 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2e8: PS apcie_st_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.760769 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2f0: PS apcie_st1_sys: pwrstate = 0xf: 0xf00000f
+Dec 07 11:24:30.760805 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.760985 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.761197 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761236 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761265 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761301 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761326 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761378 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761420 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761468 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761512 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b0: PS dpa1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761550 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b8: PS dpa2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761592 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c000: PS ane_set0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761641 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c008: PS ane_base: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761688 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c010: PS ane_set1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761731 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c018: PS ane_set2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761901 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c020: PS ane_set3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761953 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c028: PS ane_set4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.761997 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@288: PS mca0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762038 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@290: PS mca1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762075 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@298: PS mca2: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762116 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2a0: PS mca3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762157 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4000: PS isp_set0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762190 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762213 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4008: PS ps_isp_fe: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762236 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4028: PS isp_set3: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762259 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4020: PS isp_set4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762291 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4030: PS isp_set5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762329 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4018: PS isp_set6: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762358 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4038: PS isp_set7: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762398 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4040: PS isp_set8: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762439 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.762504 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.762546 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.762590 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0xf: 0x400000f
+Dec 07 11:24:30.762631 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@328: PS atc0_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762674 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@378: PS atc0_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762732 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@380: PS atc0_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762774 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@338: PS atc1_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762801 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@388: PS atc1_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762824 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@390: PS atc1_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762864 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@348: PS atc2_cio: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762920 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@398: PS atc2_cio_pcie: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.762960 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@3a0: PS atc2_cio_usb: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763002 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+Dec 07 11:24:30.763159 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a0: PS msr0_ase_core: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763200 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8000: PS venc_dma: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763243 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8008: PS venc_pipe4: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763283 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8010: PS venc_pipe5: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763328 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8018: PS venc_me0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763377 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8020: PS venc_me1: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.763424 kernel: apple_pmp 28e700000.pmp: RTKit: sleep return: ASC control 0x0, setting RUN
+Dec 07 11:24:30.763550 kernel: apple_pmp 28e700000.pmp: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.763682 kernel: aurora 406400000.gpu: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.763811 kernel: apple-display-crossbar 130304c000.mux: Switched dpphy to dispext0,0
+Dec 07 11:24:30.763918 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:150: PDMDev<pdm0> wake notification. Prev AP state 0
+Dec 07 11:24:30.764063 kernel: apple_aop 293c00000.aop: RTKit: syslog message: udioPDMNodeBase.cpp:554: PDMDev<pdm0> pll ->xi0 , 2400000->2400000 AP state 1
+Dec 07 11:24:30.764168 kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+Dec 07 11:24:30.764271 kernel: apple-dcp 38bc00000.dcp: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.764368 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS 0x3b8: assert reset
+Dec 07 11:24:30.764404 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b8: PS 0x3b8: deassert reset
+Dec 07 11:24:30.764450 kernel: nvme-apple 393cc0000.nvme: RTKit: Initializing (protocol version 12)
+Dec 07 11:24:30.764572 kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+Dec 07 11:24:30.764691 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:1356: set_device_enabled_gated: current state: 0, requested state: 1
+Dec 07 11:24:30.764811 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 0 -> 1
+Dec 07 11:24:30.764922 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_Tunables_v1.cpp:651: IOMFB: Writing tunables with target 1
+Dec 07 11:24:30.765042 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_Config_H13P.cpp:1771: program_frame_size: pixel_clock 804560000, vid0 402280000, 00019247 000000a3
+Dec 07 11:24:30.765158 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 IMem : size 0x7b88
+Dec 07 11:24:30.765271 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LED M3 DMem : size 0x102e0
+Dec 07 11:24:30.765385 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ock_PCC2DLTM_v4.cpp:324: IOMFBStatus IOMFB::UPBlock_PCC2DLTM_v4::set_mcpu_power(IOMFB::AppleRegisterStream *, bool) Loading M3 Hal
+Dec 07 11:24:30.765506 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 IMem : size 0x73b4
+Dec 07 11:24:30.765629 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load LTM M3 DMem : size 0xd194
+Dec 07 11:24:30.765784 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ck_PCC2DBlm_v5.cpp:4938: [set_lts_buffer] buffer 0x1f001680000 Add_lo = 0x1680000, Add_hi = 0x1f0, size 0x2500 stride 0x100
+Dec 07 11:24:30.765970 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10468: set_run_mode_safe: no need to defer: 1 -> 2
+Dec 07 11:24:30.766102 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:237: bool VideoInterfaceIOAV::open_ioav_gated(): IOAVVideoInterface open failed
+Dec 07 11:24:30.766270 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:296: IOMFB: VideoInterfaceIOAV::power_on: m_power_ctrl->setPower( 1 )
+Dec 07 11:24:30.766418 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x863f88
+Dec 07 11:24:30.766551 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: AppleDCPDPTX.cpp:355: [AFK]powering nub 0x864108
+Dec 07 11:24:30.766679 kernel: apple-dcp 38bc00000.dcp: dcp_set_power_state_req returned, 9970 ms remaining
+Dec 07 11:24:30.766808 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode(color:1 timing:2) "3024x1964": 120 804560 3024 3032 3064 3104 1964 2066 2074 2160 0x48 0x5
+Dec 07 11:24:30.766945 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode() color mode depth:8 format:0 colorimetry:16 eotf:0 range:0 vrr:1
+Dec 07 11:24:30.767093 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FramebufferDCP.cpp:5931: IOMFBParameter_adaptive_sync Req minRR = 0x0, mediaTargetRate = 0x0, Fractional Rate = 0
+Dec 07 11:24:30.767199 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7462: set_digital_out_mode: Modeset requested for colorID: 1, timingID: 2
+Dec 07 11:24:30.767290 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:18011: Dual pipe disabled offset 0
+Dec 07 11:24:30.767402 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: nifiedPipeline.cpp:7465: set_digital_out_mode returned 8000000a
+Dec 07 11:24:30.767508 kernel: apple-dcp 38bc00000.dcp: set_digital_out_mode finished:8500
+Dec 07 11:24:30.767598 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[0]: PMU=Ocarina, PWR=1
+Dec 07 11:24:30.767759 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: apcie.c:954: power up done[1]: PMU=Ocarina, PWR=1
+Dec 07 11:24:30.767884 kernel: nvme-apple 393cc0000.nvme: ANS: on after the sleep
+Dec 07 11:24:30.768046 kernel: nvme-apple 393cc0000.nvme: RTKit: syslog message: cmd.c:6546:  boot mode normal
+Dec 07 11:24:30.768123 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@0,0 link back, PWREN and PERST# cycled as at probe
+Dec 07 11:24:30.768206 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: ileCDIDPDisplay.cpp:119: [AFK]SAC enable: DP=1 CDI=1
+Dec 07 11:24:30.768276 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDP13Service.cpp:60: [AFK]version: 14
+Dec 07 11:24:30.768362 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: DCPDPService.cpp:76: [AFK]version: 14
+Dec 07 11:24:30.768436 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:135: IOMFB: IOAVVideoInterface published
+Dec 07 11:24:30.768514 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: eoInterfaceIOAV.cpp:714: IOMFBStatus VideoInterfaceIOAV::plug_gated(IOAVVideoInterface *, bool): display HPD asserted
+Dec 07 11:24:30.768585 kernel: apple-dcp 38bc00000.dcp: dcp_hotplug() connected:1 valid_mode:1 nr_modes:12
+Dec 07 11:24:30.768657 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 IMem : size 0x7598
+Dec 07 11:24:30.768728 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load BLM M3 DMem : size 0xaf5c
+Dec 07 11:24:30.768812 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: FBPropertyManager.h:189: value_t<P> IOMFB::PropMgr::getVal(IOMFB::RuntimeProperty) [P = IOMFB::RuntimePropertyType::boolean]: WARNING - type mismatch on
+Dec 07 11:24:30.768905 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10490: set_run_mode_safe: deferring: 2 -> 4
+Dec 07 11:24:30.768972 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:10395: virtual IOMFBStatus IOMFB::UPPipeDCP_H13P::ready_for_run_mode_change(IOMFB::AppleRegisterStream *): initiating deferred run mod
+Dec 07 11:24:30.769041 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 IMem : size 0x7960
+Dec 07 11:24:30.769139 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: M3Hal_v1.cpp:197: IOMFB: load APT M3 DMem : size 0x70ac
+Dec 07 11:24:30.769214 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: CAHandler.cpp:188: IOMFB load_ca_data: Unrecognized data version 0 (expected 1 or 2)
+Dec 07 11:24:30.769283 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:14085: IOMFB Int RTBandwidth: program_M3_rt_config: Using Dashboard 28e3d0988
+Dec 07 11:24:30.769370 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:133: IOMFB: clearing M3 reset
+Dec 07 11:24:30.769479 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQ_Hal_v1.cpp:349: IOMFB: timebase_offset = 4
+Dec 07 11:24:30.769549 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: UPTSQManager.cpp:105: IOMFB: switch to normal mode succeeded
+Dec 07 11:24:30.769618 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: MMailboxHandler.cpp:214: pcc firmware: MailBox Printf is enabled in BLM Pipe Line Init
+Dec 07 11:24:30.769716 kernel: apple-dcp 38bc00000.dcp: RTKit: syslog message: PPipeDCP_H13P.cpp:17179: handle_stage1_enable blm_en 1 ltm_en 0
+Dec 07 11:24:30.769823 kernel: pcie-apple 590000000.pcie: S2R: /soc/pcie@590000000/pci@1,0 link back, PWREN and PERST# cycled as at probe
+Dec 07 11:24:30.769898 kernel: pcieport 0000:00:00.0: S2R: bridge configuration restored (buses 0x010100, command 0x406)
+Dec 07 11:24:30.770021 kernel: pcieport 0000:00:01.0: S2R: bridge configuration restored (buses 0x020200, command 0x406)
+Dec 07 11:24:30.770146 kernel: hci_bcm4377 0000:01:00.1: post-sleep before reset: bootstage 0, RTI 0
+Dec 07 11:24:30.770249 kernel: brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac4387c2-pcie for chip BCM4387/7
+Dec 07 11:24:30.770255 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8020: PS venc_me1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770281 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8018: PS venc_me0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770331 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8010: PS venc_pipe5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770376 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8008: PS venc_pipe4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770402 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@8000: PS venc_dma: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770430 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a0: PS msr0_ase_core: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770453 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@3a0: PS atc2_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770486 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@398: PS atc2_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770518 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@348: PS atc2_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770542 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@390: PS atc1_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770566 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@388: PS atc1_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770606 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@338: PS atc1_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770640 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@380: PS atc0_cio_usb: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770681 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@378: PS atc0_cio_pcie: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770706 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@328: PS atc0_cio: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770730 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@140: PS ispsens3: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.770753 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@138: PS ispsens2: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.770775 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@130: PS ispsens1: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.770798 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@128: PS ispsens0: pwrstate = 0x0: 0x4000040
+Dec 07 11:24:30.770821 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4040: PS isp_set8: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770848 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4038: PS isp_set7: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770874 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4018: PS isp_set6: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770898 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4030: PS isp_set5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770921 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4020: PS isp_set4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770947 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4028: PS isp_set3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770974 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4008: PS ps_isp_fe: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.770998 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4010: PS isp_set1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771022 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@4000: PS isp_set0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771046 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2a0: PS mca3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771071 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@298: PS mca2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771095 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@290: PS mca1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771119 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@288: PS mca0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771143 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c028: PS ane_set4: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771166 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c020: PS ane_set3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771195 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c018: PS ane_set2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771220 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c010: PS ane_set1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771243 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c008: PS ane_base: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771287 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@c000: PS ane_set0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771324 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b8: PS dpa2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771362 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2b0: PS dpa1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771385 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1d0: PS i2c5: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771409 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b8: PS i2c2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771432 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@208: PS spi3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771461 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@200: PS spi2: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771485 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1f8: PS spi1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771509 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@2d0: PS aes: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771531 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@280: PS sio_adma: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771558 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@188: PS sio_cpu: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771582 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1e8: PS spi_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771624 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@278: PS audio_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771656 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@390: PS jpg: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771678 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@230: PS scodec: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771702 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3a8: PS isp_sys: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771725 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@3b0: PS venc_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771748 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@240: PS uart0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771773 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@230: PS uart_p: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771798 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@398: PS msr0: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771821 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@190: PS fpwm0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771862 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@2c8: PS ane_sys_cpu: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771900 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@270: PS avd_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771939 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@268: PS ane_sys: pwrstate = 0x0: 0xf0000f0
+Dec 07 11:24:30.771965 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1c0: PS i2c3: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.771989 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.772012 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1b0: PS i2c1: pwrstate = 0x0: 0xf0
+Dec 07 11:24:30.772042 kernel: PM: dark wake: the trace over after 1 re-entries, the last sleep's result 0, level 0, 0 crumbs so far (0 not written, the SPMI controller busy)
+Dec 07 11:24:30.772049 kernel: OOM killer enabled.
+Dec 07 11:24:30.772056 kernel: Restarting tasks: Starting
+Dec 07 11:24:30.772061 kernel: Bluetooth: hci0: firmware booted again after the sleep
+Dec 07 11:24:30.772068 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0xf: 0xf
+Dec 07 11:24:30.772091 kernel: Restarting tasks: Done
+Dec 07 11:24:30.772097 kernel: efivarfs: resyncing variable state
+Dec 07 11:24:30.772102 kernel: efivarfs: finished resyncing variable state
+Dec 07 11:24:30.772107 kernel: random: crng reseeded on system resumption
+Dec 07 11:24:30.772114 kernel: PM: suspend exit
+Dec 07 11:24:30.772120 kernel: hci_bcm4377 0000:01:00.1: device marked for reset, reinitializing hardware before open
+Dec 07 11:24:30.772227 kernel: hci_bcm4377 0000:01:00.1: performing hardware reset recovery
+Dec 07 11:24:30.794525 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=68% sum=140% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:30.855491 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@1a8: PS i2c0: pwrstate = 0x0: 0xf0
+Dec 07 11:24:31.162568 kernel: hci_bcm4377 0000:01:00.1: hardware reset recovery completed successfully
+Dec 07 11:24:31.254481 kernel: hci_bcm4377 0000:01:00.1: reloading calibration and PTB after hardware reset
+Dec 07 11:24:31.339549 systemd-sleep[7586]: Successfully thawed unit 'user.slice'.
+Dec 07 11:24:31.344750 kernel: apple-dcp 38bc00000.dcp: using firmware-derived EDID metadata for connection 0
+Dec 07 11:24:31.363541 systemd-logind[961]: Operation 'suspend' finished.
+Dec 07 11:24:31.399493 kernel: brcmfmac 0000:01:00.0: using bidirectional receive DMA
+Dec 07 11:24:31.481501 kernel: brcmfmac: brcmf_c_process_txcap_blob: TxCap blob found, loading
+Dec 07 11:24:31.484511 kernel: brcmfmac: brcmf_c_process_cal_blob: Calibration blob provided by platform, loading
+Dec 07 11:24:31.503507 kernel: brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4387/7 wl0: May 27 2023 01:34:59 version 20.96.31.0.8.7.148 FWID 01-126f2c4c
+Dec 07 11:24:31.653631 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 11:24:32.110259 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 11:24:32.957528 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2163 ms held, valid floor 0 published
+Dec 07 11:24:33.147519 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=165% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:33.175638 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 11:24:34.176524 kernel: brcmfmac: brcmf_cfg80211_update_country: country DK set in firmware (DK rev 0)
+Dec 07 11:24:34.456091 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1308 ms held, valid floor 0 published
+Dec 07 11:24:35.338494 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=116% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:38.920544 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 3581 ms held, valid floor 0 published
+Dec 07 11:24:39.214721 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=87% sum=111% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:24:44.784548 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 5569 ms held, valid floor 0 published
+Dec 07 11:24:45.140492 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=102% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:46.917515 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1777 ms held, valid floor 0 published
+Dec 07 11:24:47.177592 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=198% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:24:48.019537 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 844 ms held, valid floor 0 published
+Dec 07 11:24:49.107497 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=92% sum=119% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:24:49.611539 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 503 ms held, valid floor 0 published
+Dec 07 11:24:49.780487 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=128% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001

@@ -199,7 +199,9 @@ def decode_reason(byte: int) -> list[str]:
                 "alone in the SMC's wake record, a bit with no name here. The row saved before the run tells them "
                 "apart: after a dry run it reads 0xbf, and 0xa0 then is a wake's."]
     if not byte & 0x80:
-        return [f"0x6008 reads {byte:#04x}: not a wake's reason (bit 7 clear)"]
+        return [f"0x6008 reads {byte:#04x}: not a wake's reason (bit 7 clear). Beside a detail record (0x30..0x3f) of "
+                "s2rhd's build of 12-07's afternoon or later, written before any wake of its boot left a reason here, "
+                "it is that record's stamp (below); beside anything else, a byte nobody here wrote"]
     code = byte & 0x3F
     if code == 63:
         what = "no bit of the SMC's wake record was set (the PMU's alarm wakes like that)"
@@ -283,7 +285,32 @@ def sep_endpoint(ep: int) -> str:
     return f" ({SEP_ENDPOINTS[ep]})" if ep in SEP_ENDPOINTS else " (not one this decoder names)"
 
 
-def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = None, syms: list[str] | None = None) -> list[str]:
+def decode_stamp(stamp: int | None, phase: int) -> list[str]:
+    """The byte before a detail record (0x6008): the build of 12-07's afternoon writes a stamp there after the record,
+    bit 7 clear, unless a wake of that boot left its reason there (trace level 1 and above), which has bit 7."""
+    if stamp is None or stamp & 0x80:
+        # No stamp: a wake's reason of that boot is there, or the build is older.
+        return [NO_COUNT]
+    n = stamp & 0x0F
+    out = [f"the stamp at 0x6008 ({stamp:#04x}), if s2rhd's build of 12-07's afternoon or later wrote this record: "
+           + (f"written right after it, in sleep attempt {n} of its boot counted mod 16" if n else
+              "written right after it, before its boot's first sleep got to the platform's .prepare (or in attempt 16, 32, ...)")
+           + " (the notes' own count, the fourth byte of the 0x8308 row). A stamp that differs from the notes' count: the "
+           "record is an earlier boot's, and this sleep left none. The same number: this sleep's, unless the row saved "
+           "before the run already had this record with this stamp (every boot counts from 1, and a stamp the PMU "
+           "didn't take leaves the old one): then nothing here tells, as with no stamp."]
+    if phase == 0x31:
+        read = ("first read empty within the head's 5 s of it" if stamp & 0x20 else
+                "first read empty later than the head's 5 s after it" if stamp & 0x40 else
+                "never read empty in the 35 s this build waits for the answer (5 s in the PR's head)")
+        out.append("the stamp's own bits for this record: the enclave's inbox was "
+                   + ("EMPTY" if stamp & 0x10 else "NOT empty: something sent earlier was still unread")
+                   + f" just ahead of the request, and it {read}")
+    return out
+
+
+def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = None, syms: list[str] | None = None,
+                  stamp: int | None = None) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
     if rec[0] & 0x80:
@@ -392,8 +419,7 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
     else:
         out.append(f"detail {phase:#04x}: not one the kernel writes; the four values: "
                    + " ".join(lost_text(x, "{:02x}") for x in p))
-    out.append(NO_COUNT)
-    return out
+    return out + decode_stamp(stamp, phase)
 
 
 def decode(row: list[int], names: list[str] | None, old: bool = False, syms: list[str] | None = None) -> list[str]:
@@ -434,7 +460,7 @@ def decode(row: list[int], names: list[str] | None, old: bool = False, syms: lis
                            "was being written (the loader's values have that bit too)")
             return out
     if rec[0] & 0x70 == 0x30:
-        return out + decode_detail(rec, old, names, syms)
+        return out + decode_detail(rec, old, names, syms, None if old else row[8])
     dry = bool(rec[0] & 0x40)
     phase = rec[0] & 0x3F
     a, b = rec[3], rec[4]

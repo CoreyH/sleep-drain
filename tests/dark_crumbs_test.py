@@ -296,6 +296,12 @@ int main(int argc, char **argv)
 			apple_sleep_dark_reason(0, false);
 		} else if (kind == 'N') {	/* the PMU doesn't take the first write of the next exchange */
 			deaf_once = 1;
+		} else if (kind == 'A') {	/* "A N": the notes' attempt count is N */
+			sleep_dark_attempt = strtoul(argv[i + 1], NULL, 0);
+			i += 1;
+		} else if (kind == 'X') {	/* "X BITS": a detail record's writer leaves BITS for its stamp */
+			apple_sleep_dark_extra(strtoul(argv[i + 1], NULL, 0));
+			i += 1;
 		} else if (kind == 'T') {	/* "T DEVICE RUNNING N FRAME...": the watchdog finds DEVICE's callback stuck;
 						 * RUNNING 2: its task is the one the timer interrupted */
 			struct task_struct t = { strtol(argv[i + 2], NULL, 0) == 1 };
@@ -522,6 +528,50 @@ def head_checks(tmp, cc, names):
     check("up && apple_mbox_send_empty(c->mbox) ? 8 : 0" in flags and
           text.count("bool up = !(c->state & SEP_PS_DEV_DISABLE) && FIELD_GET(SEP_PS_ACTUAL, c->state);") == 1,
           "s2rhd's patch of 12-07 reads the mailbox for that bit only with the enclave's domain reading on")
+    # the stamp of 12-07's afternoon: beside an untraced detail record, the attempt and three bits of its writer's
+    seven, _ = written("l", "0", "A", "9", "X", "0x30", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x39 and "sleep attempt 9 of its boot" in later and "EMPTY just ahead of the request" in later
+          and "first read empty within the head's 5 s" in later and "A detail record has no count" not in later and "had NOT read the request" in later,
+          "s2rhd, the stamp: an untraced 0x31 has the attempt and its bits at 0x6008, and the decoder says whose record it is", (seven, later))
+    seven, _ = written("l", "0", "A", "0x1a", "X", "0xcf", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x4A and "sleep attempt 10 of its boot" in later and "later than the head's 5 s" in later and "NOT empty" in later,
+          "s2rhd, the stamp: the attempt counts mod 16, the writer's bits are 0x70 at most, bit 7 stays clear", (seven, later))
+    seven, _ = written("l", "0", "A", "3", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x03 and "NOT empty: something sent earlier was still unread" in later and "never read empty in the 35 s" in later,
+          "s2rhd, the stamp: without the writer's bits the inbox wasn't empty before and never read empty", (seven, later))
+    seven, _ = written("l", "2", "A", "9", "X", "0x30", "R", "0x40000000000", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] & 0x80 and "sleep attempt" not in later and "A detail record has no count" in later,
+          "s2rhd, the stamp: after a wake whose reason a trace kept, 0x6008 stays that reason and the decoder says the record has no count", (seven, later))
+    seven, _ = written("l", "2", "A", "1", "X", "0x10", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x11 and "sleep attempt 1 of its boot" in later,
+          "s2rhd, the stamp: a traced record before any wake of its boot is stamped too, so an earlier boot's stamp doesn't stay beside it", (seven, later))
+    seven, _ = written("l", "0", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[0] == 0x00 and "before its boot's first sleep got to the platform's .prepare" in later and "unless the row saved before the run" in later,
+          "s2rhd, the stamp: attempt 0 is said as what it is, and a stamp equal to the notes' count isn't called proof", (seven, later))
+    seven, _ = written("l", "0", "A", "9", "n", "0", "D", "0x31", "110", "0xf4", "0xff", "0x84")
+    check(seven[0] == 0xA0, "s2rhd, the stamp: a record the PMU didn't take gets no stamp", seven)
+    stamp = text[text.index("+static u8 sleep_dark_attempt, sleep_dark_extra_bits;"):text.index("+static bool apple_sleep_dark_crumb(") + 2000]
+    check(stamp.count("if (ok && atomic && (READ_ONCE(pm_dark_level) < 1 || !READ_ONCE(sleep_dark_reason_kept)))") == 1
+          and text.count("+\tif (apple_sleep_dark_put(s, -1, 0x80 | (pm_dark_wake() ? 0x40 : 0) | code))\n+\t\tWRITE_ONCE(sleep_dark_reason_kept, true);") == 1
+          and "apple_sleep_dark_put(s, -1, (READ_ONCE(sleep_dark_attempt) & 0x0f) |" in stamp
+          and "WRITE_ONCE(sleep_dark_extra_bits, bits & 0x70);" in stamp
+          and text.count("+\tWRITE_ONCE(sleep_dark_attempt, attempts);") == 1,
+          "s2rhd's patch writes the stamp only after a whole detail record and never over a wake's reason of the same boot, from the notes' count, bit 7 never set")
+    wait = text[text.index("+\tdbg_t0 = __arch_counter_get_cntvct();"):text.index('panic("SEP SLEEP failed after send')]
+    check(text.count("+#define SEP_PM_ANSWER_US\t(35000 * USEC_PER_MSEC)") == 1
+          and "c->answer_us < SEP_PM_ANSWER_US) {" in wait and "c->answer_us >= SEP_PM_ANSWER_US ? 4 : 0" in wait
+          and wait.index("!sep_ps_down(c->state = readl(c->ps))") < wait.index("apple_mbox_send_empty(c->mbox)) {\n+\t\t\tc->dbg_read_us")
+          < wait.index("ret = apple_mbox_poll_one(c->mbox);")
+          and "c->dbg_read_at < SEP_PM_TIMEOUT_US ? 0x20 : 0x40" in wait
+          and wait.index("apple_sleep_dark_extra(") < wait.index("pm_dark_detail(0x31,"),
+          "s2rhd's patch waits 35 s for the enclave's answer, reads the outbox only under the wait's own condition, and "
+          "leaves the stamp's bits before the record")
     seven, _ = written("l", "0", "D", "0x32", "110", "0", "2", "0x0f", "p")
     now, later = both(seven)
     check("did NOT power-gate, error -110" in later and "DEV_DISABLE" in later and "ends in 0x0f" in later, "s2rhd: 0x32 loses nothing in a restart", later)
@@ -568,7 +618,7 @@ def head_checks(tmp, cc, names):
           "s2rhd: the reason and the record don't touch each other's bytes", seven)
     stuck_checks(tmp, written, hrow)
     check("static const u8 sleep_dark_at[PMU_DARK_BYTES] = { 0, 1, 4, 2, 3, 5 };" in text and "#define PMU_DARK_BASE\t\t0x6009" in text
-          and "apple_sleep_dark_put(s, -1, 0x80 | (pm_dark_wake() ? 0x40 : 0) | code);" in text,
+          and "apple_sleep_dark_put(s, -1, 0x80 | (pm_dark_wake() ? 0x40 : 0) | code))" in text,
           "s2rhd's patch has the record at 0x6009 with +2 and +5 in the two bytes a restart takes, and the reason one byte before it")
 
 
@@ -646,7 +696,8 @@ def stuck_checks(tmp, written, hrow):
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=())
     check(n == 5 * 8 and seven[1] == 0x13, "s2rhd: the watchdog's own call writes nothing to the PMU: the record waits for the panic's notifier", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "0", "q"))
-    check(seven[1] == 0x39 | 0x80 and n == 8, "s2rhd: the watchdog's record is written at level 0 and outside a trace too, with the panic's bit at once", (seven, n))
+    check(seven[1] == 0x39 | 0x80 and n == 9 and not seven[0] & 0x80,
+          "s2rhd: the watchdog's record is written at level 0 and outside a trace too, with the panic's bit at once, and its stamp after it", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], before=("l", "1", "f", "5", "d", "0x22", devs[1]), after=("N", "p"))
     later = both(seven)[1]
     check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1 and f"device: {devs[1]}\n" in later and "or the PMU didn't take" in later and "no record of what panicked" in later,
@@ -678,7 +729,7 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x37 | 0x80 and seven[3] == seven[4] == 0 and "no symbol" in both(seven)[1],
           "s2rhd: an oops where kallsyms has no symbol records 0, and the decoder says so", (seven, both(seven)[1]))
     seven, n = written("l", "1", "f", "5", "d", "0x22", devs[1], "O", "first_one", "x", "d", "0x22", devs[2], "s", "0x28", "0", "0", "p")
-    check(seven[1] == 0x37 | 0x80 and seven[2] == crc(devs[1]) & 0xFF and seven[3] | seven[4] << 8 == crc("first_one") and n == 8 * 8 + 8,
+    check(seven[1] == 0x37 | 0x80 and seven[2] == crc(devs[1]) & 0xFF and seven[3] | seven[4] << 8 == crc("first_one") and n == 8 * 8 + 8 + 1 and seven[0] == 0,
           "s2rhd: the panic's notifier writes the oops's record over the crumbs other CPUs wrote after the oops", (seven, n))
     seven, n = stuck(devs[0], sched + ["__flush_work", "bcm4377_suspend"], after=("d", "0x22", devs[2], "T", devs[1], "0", "2", "msleep", "atcphy_poll", "p"))
     check(seven[1] == 0x39 | 0x80 and seven[2] == crc(devs[0]) & 0xFF and seven[3] | seven[4] << 8 == crc("bcm4377_suspend"),
@@ -692,7 +743,7 @@ def stuck_checks(tmp, written, hrow):
     seven, n = written("l", "2", "f", "5", "d", "0x22", devs[0], "W", str(len(serr) + 2), *serr, "brcmf_pcie_read_reg32 [brcmfmac]", "brcmf_pcie_pm_enter_D3 [brcmfmac]", "p")
     now, later = both(seven)
     d, f = crc(devs[0]), crc("brcmf_pcie_read_reg32")
-    check(seven[1:6] == [0x35 | 0x80, d & 0xFF, f & 0xFF, f >> 8, d >> 8] and n == 6 * 8 + 8,
+    check(seven[1:6] == [0x35 | 0x80, d & 0xFF, f & 0xFF, f >> 8, d >> 8] and n == 6 * 8 + 8 + 1 and seven[0] == 0,
           "s2rhd: a panic out of an SError in a trace: 0x35 with the function it interrupted, in the panic's own write", ([f"{x:02x}" for x in seven], n))
     check("out of an SError" in later and "crc16 " + f"{f:#06x}" in later and f"one of {devs[0]}, {twin}" in later and "PANICKED" in later,
           "s2rhd: the SError's record after a restart: the function's crc16 (not in this list), the device to its low byte", later)
@@ -722,7 +773,7 @@ def stuck_checks(tmp, written, hrow):
     check(seven[1] == 0x22 | 0x80 and n == 6 * 8 + 1, "s2rhd: a panic's record the PMU doesn't take leaves the last crumb with its bit", (seven, n))
     seven, n = written("l", "2", "b", "d", "0x13", devs[1], "u", "W", str(len(top) + 1), *top, "hci_dev_close_sync", "p")
     later = both(seven)[1]
-    check(seven[1] == 0x36 | 0x80 and seven[2] == 0 and seven[5] == 0 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and n == 8
+    check(seven[1] == 0x36 | 0x80 and seven[2] == 0 and seven[5] == 0 and seven[3] | seven[4] << 8 == crc("hci_dev_close_sync") and n == 8 + 1 and seven[0] == 0
           and "no crumb of that trace had been written" in later and "panic() called from hci_dev_close_sync" in later,
           "s2rhd: a panic in a trace whose first crumb the PMU's bus refused still leaves its record, with no device", (seven, n, later))
     zname = next(x for x in (f"zero{i}" for i in range(1000000)) if crc(x) == 0)

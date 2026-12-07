@@ -34,3 +34,12 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `journal-boot1-end.txt` the kernel's last lines before it; `notes-after-restart1.txt` the rows after:
   `ea b1 6e ff 84`, the enclave's sleep request timed out with the request unread, notes `a5 29 00 04 80`.
   The names and symbols of that boot (`dark-crumbs names`, `syms`) aren't here: a 0x31 record needs neither.
+- `boot2-20261207/`: the second boot, nothing traced (RESEARCH.md, "Untraced, one lid-and-charger sleep
+  works"). `go30-boot2-l0-{1..6}.out` and `journal-boot2-l0.txt`, `-l0b.txt`: six timed sleeps that woke.
+  `journal-boot2-lid.txt`, `notes-boot2-after-lid.txt`: Corey's lid-and-charger sleep that worked (a dark
+  wake for the charger, the re-entry, a wake at the lid). `journal-boot2-end.txt`,
+  `notes-after-restart2.txt`: the lid close of 12:11 that never came back, notes `a5 29 00 09 80`, the
+  record's bytes those of the boot before.
+- Since 12-07's afternoon the patch is its third form at this head: the enclave's times logged after every
+  wake, 35 s for its answer in the head's 5, and a stamp at 0x6008 beside a detail record where no wake of the boot left its reason
+  (`direct/dark-crumbs decode` reads it). The earlier form's package was 1551ae8a.

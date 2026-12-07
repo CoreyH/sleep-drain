@@ -5426,6 +5426,71 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Untraced, one lid-and-charger sleep works on the head and the next lid close dies at the enclave's request: intermittent, and not the trace (2026-12-07, midday)
+
+**The boot** (`results/hd-20261207/boot2-20261207/`): the same kernel and bundle as the section below, up at
+11:16:50, on battery, **nothing traced in any sleep of it** (level 0 throughout).
+
+| attempt | what | when | end |
+|---|---|---|---|
+| 1, 2 | `go 30` | 11:18:06, 11:18:53 | woke after 32 s each, the alarm |
+| 3 | Corey's lid close, on battery | 11:22:42 | dark wake about 30 s in: `USB-C_plug`, "woken for a port with the lid closed: dark wake" |
+| 4 | the re-entry after it | | woke at 11:24:30 for the lid, 75.6 s into that sleep ("woken for the lid, which is open") |
+| 5 to 8 | `go 30`, the charger in | 11:25:11 to 11:27:32 | woke after 32 s each |
+| 9 | Corey's lid close, on battery | 12:11:41 | **never came back; notes `a5 29 00 09 80`** |
+
+**The lid-and-charger sleep worked once, start to end, on the PR's head:** deep sleep at the lid, a dark wake
+for the charger with the outputs off and the WiFi and Bluetooth functions deferring their firmware
+("dark wake: deferring firmware reprobe", the head's own handling), "suspending again (deep)", the enclave
+back from its second request, and a full wake at the lid with WiFi up. Notes `a5 7e 03 04 80` after it.
+
+**The next lid close died in its first entry**, before any charger: Corey closed the lid at 12:11:41, 44
+minutes after the last wake (the charger out since about 11:38, by the SMC's line), plugged in after 30 s,
+found the dark login screen at the lid, and the regular kernel was up by 12:13:30. The notes say attempt 9
+reached step 0x29. The record at 0x6009 reads `b1 6e ff 84` as it did before the boot: the same panic
+leaves the same bytes, so the row can't say whether this was the enclave's timeout again or a hang at that
+step. The timeout is the likely one (every wait between 0x29 and the next note is bounded and ends in that
+panic), and it isn't shown.
+
+**So the 11:30 reading is taken back: it isn't the trace.** Of the head's 13 entries today, 11 slept and
+woke and 2 ended at the enclave's request, one traced at level 2 (11:02) and one with nothing traced
+(12:11); the old head lost one more this morning (09:45, level 2). What the three have in common is now
+only the step. They differ in everything looked at so far:
+
+| | 09:45 | 11:02 | 12:11 |
+|---|---|---|---|
+| head | dea5e8b9 + our WiFi wait | 784a855d | 784a855d |
+| trace | level 2 | level 2 | none |
+| how it was asked | the dark wake's re-entry | `sleep-test go` (a write to `/sys/power/state`) | the lid, through logind |
+| lock screen and `fprintd` started a second before | no (at the lid close, one sleep earlier) | no | yes |
+| time since the last wake | 1 s | 36 s | 44 min |
+| attempt of its boot | 3 | 4 | 9 |
+
+The lid close that worked (11:22) and the one that didn't (12:11) are the same in the journal up to the
+sleep: "Lid closed", the lock requested, `fprintd` started (its "Failed to install a sleep delay inhibitor"
+line), the PAM fingerprint session, the freeze of `user.slice`, the sleep about 1.2 s after the lid. So the
+fingerprint daemon's start alone doesn't separate them.
+
+**Not shown:** what the enclave is doing when it doesn't read; whether it would read the request a little
+later (slow) or never (stuck); whether the answer's time in the sleeps that work is anywhere near the 5 s
+limit; that upstream's author, 7 of 7 on the same model, has a rate of 0 and not just a lower one.
+
+**The build for that** (`results/hd-20261207/kernel-head-dark-wake.patch`, the third form at this head,
+package e7fbb672; still debug only, nothing of it is for upstream):
+- **Every sleep says how long the enclave took.** After each wake: "local debug: sleep request read after
+  N us, answered after N us; outbox empty before it: 0/1", timed by the counter (the clocks are stopped at
+  the commit). "Read" is when the mailbox's outbox first read empty after the send.
+- **The answer is waited for 35 s, not 5.** An answer in that time is taken as any other and the sleep goes
+  on, with a warning line after the wake that says how late it was. Still nothing after 35 s is the same
+  panic as before. The entry's watchdog has room for it: on T6000 it is set again right before the
+  enclave's stop, and the waits from there to its next setting add up to about 46 s at worst (the review's
+  count). LATE is said by the wait's own count, the one the head's limit is in; the times are the counter's.
+- **A detail record gets a stamp at 0x6008**, unless a wake of that boot left its reason there (a trace's,
+  which always has bit 7): the notes' attempt number mod 16, and for 0x31 three bits more: 0x10 the outbox
+  was empty right before the request, 0x20 it read empty within the head's 5 s, 0x40 later. A stamp that
+  differs from the notes' fourth byte: the record is an earlier boot's. The same number says this sleep's
+  only if the row saved before the run didn't have that record and stamp already: every boot counts from 1.
+
 ### The PR's head of 12-07 sleeps and wakes untraced, three of three; its traced sleep ends at the enclave's sleep request, left unread (2026-12-07, 11:00)
 
 **The boot** (`results/hd-20261207/boot1-20261207/`): `s2rhd` at 784a855d with the trace alone (package
