@@ -65,9 +65,11 @@ and it stayed deaf after the resume and after the lid opened** (RESEARCH.md, "Th
 lid 8 of 8 on the same model (system firmware 26.5.2; ours is 26.6.2). Of the block below, the fourth
 form's run is done; the rest stands in this order:
 - **The awake probe on `s2rhd`**, a fresh boot (`sleep-test arm s2rhd`, Corey's restart):
-  `pkexec bash ~/.local/share/sleep-drain/hd-20261207/lid-probe.sh boot7` (a password), the lid shut for a
-  minute, then open. Does `/dev/hwrng` stop answering at the close with no sleep at all? The probe reads
-  for 15 s after the close, is quiet for 45 s (the failing sleep followed 38 s of silence) and reads again.
+  `pkexec bash ~/.local/share/sleep-drain/hd-20261207/lid-probe.sh boot7` (a password), the lid shut for
+  two minutes, then open. Does `/dev/hwrng` stop answering at the close with no sleep at all? The probe
+  reads for 15 s after the close, is quiet for 45 s (the failing sleep followed 38 s of silence) and reads
+  again from 60 s on, which is why the lid stays shut for two minutes and not one. (Run that way at 15:49:
+  its result is the next PR's.)
   - Deaf at the close: the lid itself. Then the same probe from a text console (no Hyprland lid binding, no
     lock), and on the regular kernel (is every lid close on this Mac doing this?).
   - Alive through it: the suspend under a closed lid. `lid-go.sh boot7 1.4` in the same boot for the
