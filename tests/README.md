@@ -23,7 +23,8 @@ used to sit in CLAUDE.md, entry for entry):
   patch's own two switch functions compiled in: nothing at 0, no late, noirq or early crumb below 3, one at
   a time from 2; the detail records before a panic and the reader's list of panic messages). Those are the
   first layout's (`decode --old`), with the rows of 2026-12-04 as a restart left them. For
-  `results/hd-20261204/kernel-head-dark-wake.patch` its suspend.c part must be the first patch's but for one
+  `results/hd-20261207/kernel-head-dark-wake.patch` (the head of 12-07; its trace is the patch of 12-04's, line for
+  line) its suspend.c part must be the first patch's but for one
   line and what the third build added, and its own PMU writer (`drivers/soc/apple/sleep.c`'s part) is compiled
   over an array and read back in the same boot and as after a restart: a reset or an unanswered write at each
   of a record's eight writes, the panic bit, the steps, the detail records with the value a restart takes, and
@@ -31,7 +32,9 @@ used to sit in CLAUDE.md, entry for entry):
   names: the watchdog's stuck callback (0x38..0x3d: each kind of wait, a task that runs, a stack with nothing
   on it, level 0), an oops in a trace (0x37) and any other panic in one (0x35 out of an SError, 0x34 where that SError
   arrived inside a synchronous abort's handling, 0x36 with `panic()`'s caller), each decoded with a `--names` and a `--syms` file. The harness's symbol lookup gives the
-  next function's name for a return address that isn't asked for less 1.
+  next function's name for a return address that isn't asked for less 1. The enclave's record 0x31 in its layout
+  of 12-07 (the mailbox's state and the enclave's other messages in the flags, an endpoint where no answer came) is
+  decoded in four cases, and a row of the layout before still reads as it did.
 - `tests/sleep_drain_snapshots_test.py` runs `sleep-drain-log`'s `prune` and `sleep-drain-diff`'s default pick
   against a directory that other tools' directories share: only snapshots are pruned, and the latest snapshot
   is the one diffed.

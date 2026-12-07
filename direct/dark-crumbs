@@ -33,7 +33,7 @@ leaves:
   s2rdw (results/dw-20261203/, --old): +0..+5 in order at 0x6009..0x600e. A restart takes the
       crc's high byte and the check byte: the device is one of the names whose crc16 ends in the
       low byte, and a whole record can't be told from one cut short.
-  s2rhd (results/hd-20261204/): +0 +1 +3 +4 at 0x6009..0x600c, then +2 and +5. A restart takes the
+  s2rhd (results/hd-20261204/, results/hd-20261207/): +0 +1 +3 +4 at 0x6009..0x600c, then +2 and +5. A restart takes the
       count's high byte and the check byte. The writer zeroes +5 and +0 first and writes +0 after
       +1..+4: a first byte that isn't 0 says the bytes it stands for are whole. And 0x6008 holds
       the reason of the last wake the SMC's driver read: bit 7 set, bit 6 the wake was found dark,
@@ -274,6 +274,15 @@ def detail_function(lo: int, hi: int, syms: list[str] | None) -> str:
                               if len(hits) > 1 else f" (crc16 {crc:#06x})")
 
 
+# The enclave's endpoints the driver names (drivers/soc/apple/proto.rs at aurora-silicon/linux#3534's head of 12-07).
+SEP_ENDPOINTS = {0x00: "control", 0x08: "sbio (biometrics)", 0x0A: "scrd (credentials)", 0x12: "sks (the key store)",
+                 0x13: "xarm (xART, its store on the SSD)", 0xFD: "discover", 0xFE: "shmem", 0xFF: "boot"}
+
+
+def sep_endpoint(ep: int) -> str:
+    return f" ({SEP_ENDPOINTS[ep]})" if ep in SEP_ENDPOINTS else " (not one this decoder names)"
+
+
 def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = None, syms: list[str] | None = None) -> list[str]:
     phase, p = rec[0] & 0x7F, rec[1:5]
     out = []
@@ -287,9 +296,37 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
         flags = [w for bit, w in ((1, "the enclave answered"), (2, "its power word has DEV_DISABLE"), (4, "the wait for the answer ran out")) if fl & bit]
         if not fl & 1:
             flags.insert(0, "no answer was read")
+        # The layout of 2026-12-07 (bit 7 of the flags): without an answer the third value isn't a result but the
+        # endpoint of another message the enclave sent, and the flags say more.
+        new = bool(fl & 0x80) and not old
+        if new and not fl & 1:
+            third = "the reply's result isn't one (no answer)"
+        else:
+            third = f"the reply's result reads {result:#04x}{' (0xff: none came)' if result == 0xFF else ''}"
         out.append(f"detail 0x31: the enclave's sleep request FAILED after it was sent, error {errno(err)}; "
-                   f"the reply's result reads {result:#04x}{' (0xff: none came)' if result == 0xFF else ''}; " + ", ".join(flags) + "; "
+                   + third + "; " + ", ".join(flags) + "; "
                    + (power_word(word) if word is not None else "the power word's low byte was lost in the restart"))
+        if new:
+            # The kernel reads the mailbox only with the enclave's domain reading on (not with DEV_DISABLE, error 112).
+            if fl & 8:
+                out.append("the mailbox at that moment: the enclave HAD READ everything sent to it, the request too (its inbox empty)")
+            elif fl & 2 or err == 112:
+                out.append("the mailbox wasn't read: the enclave's domain didn't read as on")
+            else:
+                out.append("the mailbox at that moment: the enclave had NOT read the request (its inbox not empty), "
+                           "or its domain read as off and the mailbox was left alone (the power word's low byte, where it survived, says which)")
+            if fl & 0x30:
+                when = [w for bit, w in ((0x10, "before the request (it waited while the driver held the receive interrupt)"),
+                                         (0x20, "after the request")) if fl & bit]
+                # With an answer the third value is its result: the endpoint isn't kept then.
+                kept = ("its endpoint isn't kept beside an answer's result" if fl & 1 else
+                        "the one kept (the first after the request, or without one the last before it) "
+                        f"is on endpoint {result:#04x}{sep_endpoint(result)}")
+                out.append(f"the enclave sent {'more than one message' if fl & 0x40 else 'one message'} that isn't the answer, "
+                           + " and ".join(when) + f": {kept}. Nothing answers such a message at the commit: "
+                           "interrupts are off and the driver's work can't run")
+            else:
+                out.append("the enclave sent nothing else around the request")
         out.append("That is pm_shim.c's sep_pm_commit_stop(), called from the sleep driver's .enter after its note 0x29: every "
                    "device was suspended, and the request is the entry's commit decision.")
     elif phase == 0x32:

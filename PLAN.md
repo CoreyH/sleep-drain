@@ -59,6 +59,20 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 10:30: the PR's head of 12-07 is built with the trace, with a bundle of its own** (RESEARCH.md,
+"The PR's head of 12-07 with the trace"; `results/hd-20261207/`). The block below still holds from its second
+point on; its first is done. In that boot, in this order:
+- `sleep-test status`: the loader reads 1.0.0b20, the mailbox and the sleep driver's line are there, the
+  enclave is bound. `systemctl is-failed speakersafetyd` and the fingerprint line, which were wrong on the old
+  bundle's trees.
+- `dark-crumbs names` and `syms` to `~/.local/share/sleep-drain/hd-20261207/`, `notes` saved.
+- Untraced first (level 0, as a user has it): `go 30` three times. Those are the exact-head rows.
+- Then `trace 2`, `go 30` (the dry run), and Corey's lid-and-charger run. A wake at the lid: the head's own
+  WiFi handling and whatever else changed carry it, and the enclave's timeout was this morning's alone or is
+  timing. The dark login screen again: `decode` the row; 0xb1 with the new flags says which of the enclave's
+  candidates it is (RESEARCH.md); anything else is a new place.
+- If the regular kernel misbehaves on this bundle (it boots through it too): `sleep-test restore`, restart.
+
 **2026-12-07, 10:00: the WiFi panic is gone in one run; the enclave doesn't answer the re-entry's sleep
 request; upstream's head moved** (RESEARCH.md, "With the WiFi wait"). The record of 09:46 reads 0xb1: the
 sleep after the charger's dark wake got to the entry's commit (notes 0x29, attempt 3) and the enclave's SLEEP

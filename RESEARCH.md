@@ -5426,6 +5426,67 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The PR's head of 12-07 with the trace, on a bundle of its own; what the enclave's record will say next time (2026-12-07, late morning)
+
+**The kernel** (`results/hd-20261207/`, package 1551ae8a): aurora-silicon/linux#3534 at 784a855d with the
+trace alone. The old patch's trace applies to it line for line; our WiFi wait, the SMC count and the T6000
+wake reasons are dropped for that head's own. Still `7.3.0-s2rhd`: the name is "the PR's head".
+
+**The bundle** (`results/hd-20261207/bundle.txt`, sha256 9886c033): aura 1.0.0b20's released second stage,
+this kernel's own six t600x device trees, the installed U-Boot. Two reasons to leave the bundle of 12-03:
+the author ran that head on 1.0.0b20 with its own tree and asks testers for that pair, and the trees have
+moved in more than tables since the PR's build of 11-30 (the sleep controller's and the PMP's nodes, the
+PMP report numbers, the ANE on). So this is the loader, the trees and the kernel changed at once against
+this morning's run; the head of 12-03 on the old bundle is still installable for a comparison. While it is
+installed the regular kernel boots through it too.
+
+**The enclave's timeout, read in the source** (a subagent's reading of `sep.rs`, `pm.rs`, `stac.rs`,
+`xart_store.rs`, `pm_shim.c`, `mailbox.c` at that head; nothing run):
+- The commit was reached, so `sleep_enter()` saw the gate open: the dark wake's `sleep_kick()` had both of
+  the enclave's wake messages. A failed kick leaves the gate lost and the next suspend refused.
+- After the kick the driver owes the enclave one thing, the `stac` "online" report, and queues it on
+  `system_freezable`: in a dark wake it never runs. macOS sends it right after the wake messages.
+- What the enclave itself asks for goes from the interrupt to a work item on `system_dfl` (not freezable);
+  an xART request is served there from the SSD. `sleep_enter()` waits for the host's own control requests
+  in flight and for nothing the enclave asked: it doesn't flush that work, and then holds the receive
+  interrupt until the next kick. The driver's own comment says the enclave "waits for these before it can
+  answer the sleep request".
+- At the commit, a message that isn't the answer is handed to the driver's callback, whose work can't run
+  with interrupts off: kept, not answered. The answer's filter can't miss a real reply.
+- Nothing treats the enclave differently in a dark wake; only the two radios' drivers ask `pm_dark_wake()`.
+  No state was found that differs the second time.
+
+**Candidates, as ranked there:** (1) the enclave waits for a reply from its host (xART the likeliest) that
+the held interrupt or the stopped work keeps from it; (2) it hadn't read the request yet, still busy with
+its wake a second after the kick; (3) the missing `stac` report; (4) something on the AP's side its sleep
+needs (the GPIO domain's raise isn't checked), against which the same code ran before the answered sleeps.
+None is shown.
+
+**The record that tells them apart** (in this build's `pm_shim.c`): 0x31's flags get bit 7 for the layout
+and 8 "the enclave had read everything sent to it", 0x10 "it sent a message before the request, which
+waited under the held interrupt", 0x20 "one after it", 0x40 "more than one"; with no answer the third value
+is that message's endpoint (0x13 is xART's). Unread request: (2). Read, with a message waiting: (1), and the
+endpoint says whose. Read, nothing waiting: (3) or (4). The mailbox is read for that bit only with the
+enclave's domain reading on.
+
+**From the two reviews of this build** (Pullfrog, and a subagent's adversarial pass; all taken):
+- **The notes at this head.** They are off upstream for T6000, and this head has a note our switch would
+  have made live: 0x7c after the entry's last steps (the late clock state, the alarm's vector, every
+  interrupt masked), an SPMI exchange where "the timer's is the last write". Taken out of our build. And
+  the wake's note 0x7b came before the late state's clocks are put back, the NUB's clock generator among
+  them; whether the PMU's SPMI controller runs from it isn't known. Moved to right after that restore: it
+  now says "woken, and the clocks are back". 0x7a is still the last note of an entry.
+- **The installer.** `ref-loader install` writes only over the stock loader, so replacing one bundle with
+  another is a restore first; the installer does that now (a test kernel's selection taken back before
+  it). A name outlives a build, so the installer checks that the kernel on `/boot` is the package's before
+  it touches the loader, and `sleep-test arm` takes a kernel only on the bundle the installer recorded for
+  it (`/var/lib/sleep-drain/direct/bundle-NAME.sha256`): `arm s2rdw` now needs `install-direct.sh s2rdw`
+  first, which puts its bundle back.
+- **Not new, noted:** this head keeps WD1 armed from `.begin` (120 s) and after the wake (90 s), so a
+  callback that hangs can be ended by WD1's reset before the PM core's 60 s watchdog panics: the last crumb
+  then, no record. And whether aura 1.0.0b20 writes the PMU's scratch itself isn't checked: the row saved
+  before a run is what tells.
+
 ### With the WiFi wait the suspend after the dark wake gets through every device, and the enclave doesn't answer its sleep request (2026-12-07, 09:36-09:48)
 
 The build with the wait in the WiFi function's prepare callback and record 0x34 (package 2ded1b79, on the

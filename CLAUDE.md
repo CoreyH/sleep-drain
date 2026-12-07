@@ -109,7 +109,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   stock loader back, nothing selected). The experimental kernels are a fixed
   list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
   branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`;
-  `s2rhd`, the PR's head of 12-03 with that patch carried over, `results/hd-20261204/`):
+  `s2rhd`, the PR's head with the trace of that patch carried over: 784a855d since 12-07, on a bundle of
+  its own, `results/hd-20261207/`; dea5e8b9 before, `results/hd-20261204/`):
   a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw` and `s2rhd`
   leave in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
   after it, once a level asks for them (the full trace, level 3, ended a sleep
@@ -128,7 +129,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   another experimental kernel off `/boot` first if asked (it holds two), that kernel reinstalled, the aura bundle if it isn't the live one, and the
   kernel selected last; it stops at the first step that fails, with that
   step's status, and its transcript goes to `/var/log/sleep-drain/`), not by
-  `install.sh`. `arm` needs the bundle as the live second stage, and neither it
+  `install.sh`. `arm` needs the bundle the installer recorded for that kernel as the live second stage (a bundle is one build's), and neither it
   nor `restore` touches a pending selection that isn't an experimental
   kernel's (a safe boot somebody asked for). Undo by
   deleting the rule. A restart still needs Corey, for the disk's password.

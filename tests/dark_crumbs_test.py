@@ -9,7 +9,7 @@ in user space with a six-byte array in the PMU's place, and what it leaves there
 that ends in a reset is one Corey has to restart the Mac for: a decoder that reads the bytes in
 another order than the kernel writes them would waste it.
 
-The s2rhd kernel's patch (results/hd-20261204/kernel-head-dark-wake.patch) puts the record's bytes
+The s2rhd kernel's patch (results/hd-20261207/kernel-head-dark-wake.patch) puts the record's bytes
 where a restart leaves the ones that matter. Its suspend.c part must be the first patch's but for
 one line, so the checks above stand for it; its PMU writer (drivers/soc/apple/sleep.c's part) is
 compiled as it is, with the SPMI exchange in an array's place, and read back through the decoder
@@ -25,7 +25,7 @@ import tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOL = os.path.join(ROOT, "direct", "dark-crumbs")
 PATCH = os.path.join(ROOT, "results", "dw-20261203", "kernel-dark-wake.patch")
-HEAD_PATCH = os.path.join(ROOT, "results", "hd-20261204", "kernel-head-dark-wake.patch")
+HEAD_PATCH = os.path.join(ROOT, "results", "hd-20261207", "kernel-head-dark-wake.patch")
 failed = 0
 
 
@@ -477,7 +477,8 @@ def head_checks(tmp, cc, names):
           "s2rhd: a traced sleep's result and whether its wake was dark outlast a restart", now + later)
     # detail records: the value a restart takes is the one the patch puts second
     text = open(HEAD_PATCH).read()
-    check(text.count("pm_dark_detail(0x31, -ret, c->state, c->reply_result,") == 1 and text.count("pm_dark_detail(0x32, -c->gate_ret, 0,") == 1
+    check(text.count("pm_dark_detail(0x31, -ret, c->state, c->answered ? c->reply_result : other,") == 1
+          and text.count("pm_dark_detail(0x32, -c->gate_ret, 0,") == 1
           and text.index("pm_dark_detail(0x31,") < text.index('panic("SEP SLEEP failed after send') and
           text.index("pm_dark_detail(0x32,") < text.index('panic("SEP SLEEP did not gate after send'),
           "s2rhd's patch writes 0x31 and 0x32 before the enclave's two panics, the power word second in 0x31, where a restart takes it")
@@ -487,6 +488,40 @@ def head_checks(tmp, cc, names):
           and "error -110 (ETIMEDOUT)" in later and "0xff: none came" in later and "the wait for the answer ran out" in later
           and "power word's low byte was lost in the restart" in later and "PANICKED" in later,
           "s2rhd: 0x31 keeps the error, the reply's result and the flags through a restart, and loses the power word", now + later)
+    # the layout of 12-07: the flags' bit 7, and with no answer an endpoint in the result's place
+    flags = text[text.index("pm_dark_detail(0x31,"):text.index('panic("SEP SLEEP failed after send')]
+    check(all(w in flags for w in ("apple_mbox_send_empty(c->mbox) ? 8 : 0", "c->dbg_before ? 0x10 : 0", "c->dbg_after ? 0x20 : 0",
+                                   "c->dbg_before + c->dbg_after > 1 ? 0x40 : 0", "| 0x80)")),
+          "s2rhd's patch of 12-07 puts the mailbox's state and the enclave's other messages in 0x31's flags")
+    seven, _ = written("l", "0", "D", "0x31", "110", "0xf4", "0x13", "0x9c", "p")
+    later = both(seven)[1]
+    check("error -110 (ETIMEDOUT)" in later and "HAD READ everything" in later and "one message that isn't the answer, before the request" in later
+          and "endpoint 0x13 (xarm" in later and "no answer" in later and "0xff: none came" not in later,
+          "s2rhd, 12-07: 0x31 with the request read and an xART message that waited before it", later)
+    seven, _ = written("l", "0", "D", "0x31", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check("had NOT read the request" in later and "sent nothing else" in later and "endpoint" not in later,
+          "s2rhd, 12-07: 0x31 with the request unread and nothing else from the enclave", later)
+    seven, _ = written("l", "0", "D", "0x31", "110", "0xf4", "0x00", "0xec", "p")
+    later = both(seven)[1]
+    check("more than one message" in later and "after the request" in later and "before the request" not in later and "endpoint 0x00 (control)" in later,
+          "s2rhd, 12-07: 0x31 with several messages after the request, the first on the control endpoint", later)
+    seven, _ = written("l", "0", "D", "0x31", "121", "0x0f", "3", "0x89", "p")
+    later = both(seven)[1]
+    check("error -121" in later and "the reply's result reads 0x03" in later and "the enclave answered" in later and "sent nothing else" in later,
+          "s2rhd, 12-07: 0x31 with an answer that reports an error keeps the result", later)
+    seven, _ = written("l", "0", "D", "0x31", "121", "0x0f", "0x13", "0x99", "p")
+    later = both(seven)[1]
+    check("the reply's result reads 0x13" in later and "one message that isn't the answer, before the request" in later
+          and "endpoint isn't kept" in later and "endpoint 0x13" not in later,
+          "s2rhd, 12-07: with an answer the third value is its result, never read as an endpoint", later)
+    seven, _ = written("l", "0", "D", "0x31", "112", "0x02", "0xff", "0x86", "p")
+    later = both(seven)[1]
+    check("mailbox wasn't read" in later and "had NOT read" not in later and "DEV_DISABLE" in later,
+          "s2rhd, 12-07: with DEV_DISABLE the mailbox isn't read, and the decoder doesn't say the request was unread", later)
+    check("up && apple_mbox_send_empty(c->mbox) ? 8 : 0" in flags and
+          text.count("bool up = !(c->state & SEP_PS_DEV_DISABLE) && FIELD_GET(SEP_PS_ACTUAL, c->state);") == 1,
+          "s2rhd's patch of 12-07 reads the mailbox for that bit only with the enclave's domain reading on")
     seven, _ = written("l", "0", "D", "0x32", "110", "0", "2", "0x0f", "p")
     now, later = both(seven)
     check("did NOT power-gate, error -110" in later and "DEV_DISABLE" in later and "ends in 0x0f" in later, "s2rhd: 0x32 loses nothing in a restart", later)

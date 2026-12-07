@@ -27,13 +27,13 @@
 #           the kernel can leave crumbs in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep after
 #           it (`trace`; off until asked for, since the first build's full trace ended a sleep in a panic at the
 #           enclave's sleep request); `notes` shows them in its 0x6000 row, and direct/dark-crumbs reads them
-#   s2rhd   aurora-silicon/linux#3534 at dea5e8b9 (its head of 2026-12-03, with main merged: the Bluetooth driver no
-#           longer waits in a dark wake's re-entry for a firmware boot that can't run, which is where s2rdw hung on
-#           12-04) with results/hd-20261204/kernel-head-dark-wake.patch: s2rdw's patch carried over, T6000's wake
-#           reason bits (c02b26ef's, which that head lacks), the crumbs laid out so that the bytes a restart takes
-#           (0x600d, 0x600e) are the ones a reader can do without, the reason of each wake at 0x6008 from trace
-#           level 1, and the PM core's watchdog (a device callback that hangs for 60 s is a panic). It runs on the
-#           same bundle: on the PR's device trees of 11-30, not its own, which differ (main's CPU and PMP tables)
+#   s2rhd   aurora-silicon/linux#3534's head with results/hd-20261207/kernel-head-dark-wake.patch, the trace alone:
+#           the crumbs laid out so that the bytes a restart takes (0x600d, 0x600e) are the ones a reader can do
+#           without, the reason of each wake at 0x6008 from trace level 1, a record for every panic in a trace, and
+#           the PM core's watchdog (a device callback that hangs for 60 s is a panic). Since 2026-12-07 the head is
+#           784a855d, which has its own WiFi wait, dark-wake count and T6000 wake reasons, and it runs on a bundle
+#           of its own (aura 1.0.0b20 and that kernel's device trees). Before that it was dea5e8b9, the head of
+#           12-03, with our WiFi wait and count, on the older bundle (results/hd-20261204/)
 # All with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
@@ -113,7 +113,8 @@ status)
   echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
   echo "wake RTC: $(pmu_rtc || echo none)"
   echo "trace: $(trace_state || echo 'this kernel has none')"
-  echo "next_entry: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo none)"
+  # Unread isn't unset: "none" is said only for an environment that was read.
+  if was=$(next_entry 2> /dev/null); then echo "next_entry: ${was:+next_entry=}${was:-none}"; else echo "next_entry: UNKNOWN (GRUB's environment couldn't be read)"; fi
   ;;
 trace)
   [[ $# == 2 && $2 =~ ^[0-3]$ ]] || { echo "sleep-test trace LEVEL (0..3)" >&2; exit 2; }
@@ -143,6 +144,15 @@ arm)
   st=$(/usr/local/bin/ref-loader status 2>&1) || die "ref-loader status failed: $(tail -n 1 <<< "$st")"
   [[ $(head -n 1 <<< "$st") == *": the bundle ref-loader installed"* ]] ||
     die "the live second stage isn't the bundle ref-loader installed: $(head -n 1 <<< "$st")"
+  # And it is the one this kernel was installed for: a bundle carries one build's device trees, and a name outlives a
+  # build. install-direct.sh writes the record, in a directory only root writes, when it has shown that bundle live.
+  pin=/var/lib/sleep-drain/direct/bundle-$name.sha256
+  [[ -f $pin && ! -L $pin && $(stat -c '%u' "$pin") == 0 ]] ||
+    die "no bundle is recorded for $name: run direct/install-direct.sh $name, which installs its bundle and records it"
+  want=$(tr -d '[:space:]' < "$pin")
+  [[ $want =~ ^[0-9a-f]{64}$ ]] || die "the bundle recorded for $name doesn't read as a sha256"
+  [[ $(head -n 1 <<< "$st") == "m1n1/boot.bin: sha256 $want "* ]] ||
+    die "the live second stage isn't the bundle $name was installed for (sha256 $want): $(head -n 1 <<< "$st"). install-direct.sh $name puts it in place"
   [[ -f /usr/lib/modules/7.3.0-$name/modules.dep ]] || die "that kernel's modules aren't there (7.3.0-$name)"
   grub-reboot "$ENTRY" || die "grub-reboot failed"
   env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
