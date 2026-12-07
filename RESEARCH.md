@@ -5488,11 +5488,15 @@ reads `sepos13` in `diag/protocol`, the OS firmware's, the same on both); our de
 reads the lid); the user space (Omarchy's Hyprland and its lock against sway and gtklock); 32 GB against
 16 GB. One more oddity here, not looked into: `diag/profile` reads `T6000/J316s` on this J314s.
 
-**Next:** the awake probe in a fresh `s2rhd` boot (`lid-probe.sh`: `/dev/hwrng` every half second through
-a lid close with no sleep). Deaf at the close puts it on the lid itself (the SMC, a rail, a pin), with no
-sleep code involved, and the same probe from a text console then says whether Hyprland's lid binding has
-a part. Alive through the close puts it on the suspend under a closed lid, and `lid-go.sh` in the same
-boot repeats the failure with the probe's record before it.
+**Next:** the awake probe in a fresh `s2rhd` boot (`lid-probe.sh`: `/dev/hwrng` through a lid close with
+no sleep). Deaf at the close puts it on the lid itself (the SMC, a rail, a pin), with no sleep code
+involved, and the same probe from a text console then says whether Hyprland's lid binding has a part.
+Alive through the close puts it on the suspend under a closed lid, but only as far as the probe's own
+traffic allows: the failing sleep had 38.67 s of silence before its request and a probe that reads twice a
+second never lets the enclave rest (Pullfrog, #176). So the probe reads for 15 s after the close, sends
+nothing of its own for 45 s, and reads again; the kernel's entropy thread may still ask in between, and the
+journal has no record of that. Then `lid-go.sh` in the same boot repeats the failure with the probe's
+record before it.
 
 ### The fourth form: a request the enclave never reads is a refused sleep, with the messages before it in the log (2026-12-07, 15:30)
 
