@@ -59,6 +59,25 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 10:00: the WiFi panic is gone in one run; the enclave doesn't answer the re-entry's sleep
+request; upstream's head moved** (RESEARCH.md, "With the WiFi wait"). The record of 09:46 reads 0xb1: the
+sleep after the charger's dark wake got to the entry's commit (notes 0x29, attempt 3) and the enclave's SLEEP
+request timed out, which is a panic by design. Upstream's head is 784a855d now, with a WiFi wait of its own
+and most of what we reported. Next, in order:
+- **Build the new head with the trace carried over** (the trace only: the WiFi and SMC changes are
+  upstream's now), as `s2rhd` again, results in `results/hd-20261207/`. Check first what it needs from the
+  loader and the device tree: its author ran it on aura 1.0.0b20 with its own tree, this Mac's bundle is
+  1.0.0b17 with the trees of 12-03.
+- **Rows at that head:** `go 30` a few times (untraced: level 0), then the lid-and-charger run at level 2.
+  An exact-head row is what the PR's readiness check lacks; posting it is Corey's to OK, as is an answer
+  to RyanTheTide's two questions (this J314s at dea5e8b9 with notes on: passes, `a5 7e 03 0N 80` after a
+  wake; the wake-reason map: not at that head, and the sleeps passed without it).
+- **The enclave's timeout, if the new head has it too:** read what the enclave asks of its host after a
+  wake (`sep.rs`: the endpoints' traffic after `sleep_kick()`, the settle work, what runs on a freezable
+  workqueue or needs user space), then record it: the time from the kick to the request, and what the
+  enclave last sent, in the 0x31 record's spare values or a second record.
+- **After the tests:** `sleep-test restore`.
+
 **2026-12-04, 14:45: it is an SError inside a faulting access; a fix to try in the WiFi driver's suspend is
 built** (RESEARCH.md, "The panic is an SError"). The record of 14:12 reads 0xb5 with `el1_abort`: a kernel
 access to a device faulted in the suspend after the dark wake, at the WiFi function's turn. The kernel patch

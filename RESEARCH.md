@@ -5426,6 +5426,63 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### With the WiFi wait the suspend after the dark wake gets through every device, and the enclave doesn't answer its sleep request (2026-12-07, 09:36-09:48)
+
+The build with the wait in the WiFi function's prepare callback and record 0x34 (package 2ded1b79, on the
+head of 12-03, dea5e8b9), booted 09:35:57 on the bundle of 12-03. Rows and journal lines:
+`results/hd-20261204/lid-20261204/fix-*`. The Mac has 8 cores (2 E, 6 P).
+
+**The dry run at level 2** (09:39:19, on the charger): woke after 33 s, 1071 crumbs, the row
+`bf 6f 2f 00 00 04 9e`, "the enclave is back from its sleep request" at 09:39:52.611, the WiFi function's
+firmware request at .623, "suspend exit" at .624, its firmware up at 09:39:53.37.
+
+**The lid run.** On battery, the lid closed 09:44:57.0, the charger in about a minute later (not timed),
+the Mac restarted by itself: `uptime -s` reads 09:47:57. The rows:
+
+    0x6000: 00 30 00 30 00 00 00 00 ea b1 6e ff 04 00 00 00
+    0x8308: a5 29 00 03 80
+
+- 0x6008 = 0xea: dark, USB-C_plug alone, the fourth time.
+- **The notes: attempt 3, last step 0x29.** Attempt 1 was the dry run, 2 the lid's sleep, so 3 is the
+  re-entry after the dark wake, and it reached `t6000_before_enclave()`: every device suspended, the WiFi
+  function among them, the CPUs down to one. The three runs of 12-04 never got past the suspend phase.
+- **0xb1: the enclave's record, with the panic's bit.** `sep_pm_commit_stop()` sent the SLEEP request and
+  panicked ("SEP SLEEP failed after send"): error 110 (ETIMEDOUT), the reply's result 0xff (none), flags 0x04
+  (no answer, no DEV_DISABLE, the 5 s ran out). By the code -ETIMEDOUT is what it returns when the power
+  word still reads the domain on: the enclave was powered and silent. The word's low byte is one of the two
+  a restart takes.
+- Nothing of the WiFi wait's line reached the disk (the journal ends at the lid's suspend), so whether the
+  prepare callback waited, and how long, isn't recorded.
+
+**Shown:** with the wait, one run in which the suspend after the charger's dark wake no longer panics in
+the suspend phase (three of three did without it, two of them at the WiFi function's turn); and the next thing in the way, at the entry's commit.
+**Not shown:** that the wait is what made the difference (one run, and no line from it), and why the
+enclave doesn't answer.
+
+**The same panic once before:** 12-03, 16:16, `s2rdw`'s first build, a plain timed sleep with every phase
+traced ("The trace's dry run ended in a panic at the enclave's sleep request"): notes `a5 29 00 01 80`, the
+panic's bit on a noirq crumb, its values not recorded then. That one was put down to the trace (PMU writes
+in the late and noirq phases, or the time they take). Level 2 writes nothing there.
+
+**What the source says about the two sleeps' difference** (`drivers/soc/apple/sep.rs`, `pm_shim.c`, read,
+not run): after a real wake the driver's resume kicks the enclave and waits for its wake messages
+(`sleep_kick()`, synchronous; its line was there after the dry run). The next suspend stages the request
+again (`sleep_enter()`: phase ready, the control endpoint there, the mailbox draining, no request in
+flight) and the commit sends it. Nothing between the two waits for whatever the enclave itself does after
+a wake, and in a dark wake the second request follows the wake's kick by about a second, with user space
+and the freezable workqueues still frozen. A lead, no more: what the enclave wants from its host after a
+wake, and who answers it, isn't read yet.
+
+**Upstream moved over the weekend** (aurora-silicon/linux#3534, head 784a855d, 16 commits and two merges of
+`main` since dea5e8b9): a wait for the firmware setup in `brcmf_pcie_pm_prepare()` (up to 6 s) with the
+failed probe's driver data cleared (050cf122, 7285c8c9, with `main`'s deferred reprobe across dark wakes,
+40bda9cf), the SMC's dark-wake count without a policy (71de2d3d), the T6000 wake-reason map (21cd9758), WD1
+kept armed through `.end` (01131eab), a 3 ms wait before the boot core's WFI, the SMC's sleep notice moved
+before the PMP's stop, a standalone dark wake gated on the PMGR's SMC-only wake (62cbd71f). The author
+reports 7 of 7 deep sleeps on an 8-core J314s. Two testers reset about 30 s into every deep sleep with
+notes `a5 7a`: a J316s (RyanTheTide) and a 10-core J314s on Fedora (pomeranceu). `pm_shim.c` is unchanged
+between the two heads. The PR's readiness check wants a hardware row at the exact head.
+
 ### The panic is an SError, taken inside a faulting kernel access, in the suspend after the dark wake; a fix to try in the WiFi driver's suspend (2026-12-04, 14:00-14:45)
 
 The build with a record for every panic (package 1f18a9c0) installed 13:55, booted 13:56:35. Rows and

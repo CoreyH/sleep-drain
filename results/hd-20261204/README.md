@@ -32,7 +32,8 @@ is for.
     the sleep if it isn't done; the callbacks pass over a function a failed probe left without driver data. With it, record 0x34 in `kernel/power/suspend.c`: an SError inside a synchronous
     abort's handling names the function whose access faulted.
 - `lid-20261204/`: the lid-and-charger runs on this kernel: `level1-*` on its second build, `level2-*` on the
-  third (its first form, package 98a44ca4), `level2b-*` on its second form (package 1f18a9c0).
+  third (its first form, package 98a44ca4), `level2b-*` on its second form (package 1f18a9c0),
+  `fix-*` on the build with the WiFi wait (package 2ded1b79, 12-07).
 - `build.sh`: how it was built (it refuses a tree that isn't dea5e8b9 with exactly that patch). The config
   is s2rdw's with `olddefconfig` and the PM core's watchdog on (`CONFIG_DPM_WATCHDOG`, 60 s): a device
   callback that hangs is a panic, and so a mark in the PMU, where the hang of 12-04 left only a dark screen.
