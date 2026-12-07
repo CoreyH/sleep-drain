@@ -51,3 +51,14 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   each of the sixteen, when pkexec started the helper, when it wrote `mem` and when the kernel's suspend
   began. `journal-boot3-end.txt`, `notes-after-restart3.txt`: Corey's lid close of 13:27,
   which ended at the enclave's request: the record `b1 6e ff 84` with the stamp 0x11.
+- `boot4-20261207/`: the fourth boot, the same package, nothing traced (RESEARCH.md, "A timed sleep under a
+  closed lid dies too"). `radio-go.sh`, `go30-boot4-radio-{1..13}.out`, `journal-boot4-radio.txt`,
+  `timing-boot4-radio.txt`: thirteen timed sleeps with the radios soft-blocked around the suspend's start,
+  all woke. `suspend-boot4-lidopen.out`, `journal-boot4-suspend.txt`: five `systemctl suspend` with the lid
+  open, woken by a key, all woke. `journal-boot4-end.txt`, `notes-after-restart4.txt`: Corey's lid close of
+  14:22 with the `radios-off` flag removed, which ended at the enclave's request (`b1 6e ff 84`, stamp 0x13).
+- `boot5-20261207/`: the fifth boot. `lid-go.sh`, `lid-go-boot5.log`, `go30-boot5-1.out`: timed sleeps under a
+  closed lid with logind's lid handling inhibited; the first, 1.5 s after the close, ended at the enclave's
+  request (`notes-after-restart5.txt`, `decode-after-restart5.txt`: stamp 0x11, attempt 1), the other four
+  never ran. `journal-boot5-end.txt`: the kernel's and logind's lines up to it. `lid-probe.sh`: the awake
+  probe of the enclave under a closed lid (not run yet).

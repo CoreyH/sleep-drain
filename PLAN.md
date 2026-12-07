@@ -59,6 +59,28 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 15:00: a timed sleep under a closed lid dies too; the radios flag, logind and the hooks are
+cleared** (RESEARCH.md, "A timed sleep under a closed lid dies too"; `results/hd-20261207/boot4-20261207/`,
+`boot5-20261207/`). The block below is done: both of its trials ran and neither found the radios. Next, in
+this order:
+- **The upstream comment**, once Corey says so (the draft is in the scratch directory; no AI attribution,
+  no serials). The PR is close to a merge and has no closed-lid row at its head but ours, so the report
+  goes before the cause is known, and asks for one lid close on an unmodified exact-head build.
+- **The awake probe** (`boot5-20261207/lid-probe.sh`, `pkexec bash`, a password): does the enclave stop
+  answering `/dev/hwrng` at the close itself, with no sleep? On the regular kernel first (no restart), then
+  on `s2rhd`. Dead at the close puts it on the lid alone; alive puts it on the suspend under the lid.
+- **What the host sent the enclave last.** A fourth form of the debug patch: the endpoint and age of the
+  last message sent before the SLEEP request, and whether it was answered, in bytes that outlast the
+  restart (the record's error byte is always 0x6e here and the notes' detail byte is free at step 0x29).
+  A build, the adversarial review's fixes if any, an install (a password), one `lid-go.sh` run.
+- **The lid without the lock:** `lid-go.sh` from a text console (the compositor off its VT gets no lid
+  event, so no lock and no fingerprint daemon). A failure there leaves the kernel and the hardware.
+- **An unmodified head**, if upstream doesn't run one: 784a855d with no local patch, one lid close. Without
+  notes it says only "dead", which is what the row needs.
+- `s2rhd` isn't selected (`sleep-test arm s2rhd` before the restart for any of the above but the first
+  probe). The `radios-off` flag is still removed: `pkexec /usr/local/bin/sleep-drain-radios off` puts it
+  back before a night that is to be measured with it. `sleep-test restore` when the tests are over.
+
 **2026-12-07, 13:45: the enclave is stuck, not slow, when it fails; `go` never fails untraced and the lid
 does; the lid's sleeps run our `radios-off`** (RESEARCH.md, "The enclave answers in 14 ms or not at all";
 `results/hd-20261207/boot3-20261207/`). The next boot of `s2rhd` (to be armed; Corey has the Mac until

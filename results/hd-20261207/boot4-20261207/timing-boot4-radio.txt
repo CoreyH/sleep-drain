@@ -1,0 +1,26 @@
+Boot 4 (7.3.0-s2rhd, third form), 14:04 to 14:14: thirteen `go 30` with WiFi and Bluetooth soft-blocked
+around the suspend's start (radio-go.sh: the helper started in the background, `rfkill block wlan bluetooth`
+OFFSET s later, unblocked after the wake). All thirteen woke.
+
+The gap is from the end of the rfkill call to the journal's "PM: suspend entry" (negative: the suspend began
+before the call returned). The script printed these when each run ended and didn't save them: they are here
+as read then. The suspend's time and the enclave's times are journal-boot4-radio.txt's.
+
+run  suspend entry    block done to suspend entry   request read after   answered after
+ 1   14:04:40.377      -5 ms                        563 us               26.3 ms
+ 2   14:05:36.204      77 ms                         29 us               13.6 ms
+ 3   14:06:20.328      32 ms                         30 us               13.7 ms
+ 4   14:07:04.090      (the block's call was frozen  29 us               13.7 ms
+                        with user space: no gap)
+ 5   14:07:48.314      35 ms                         30 us               13.7 ms
+ 6   14:08:48.419      14 ms                         28 us               13.7 ms
+ 7   14:09:32.329      41 ms                         29 us               13.7 ms
+ 8   14:10:16.320      25 ms                         29 us               13.6 ms
+ 9   14:11:00.305       2 ms                         29 us               13.6 ms
+10   14:11:44.144      30 ms                         29 us               13.7 ms
+11   14:12:28.116     -10 ms                         30 us               13.7 ms
+12   14:13:12.350      43 ms                         29 us               13.7 ms
+13   14:13:56.129       4 ms                         29 us               13.7 ms
+
+The hook's own block at 13:27 (boot 3) was the journal's last line but one, a few ms before the suspend:
+runs 9 and 13 are that close, 1 and 11 overlap it.
