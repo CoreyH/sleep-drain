@@ -35,3 +35,13 @@ after the Mac had restarted by itself (`uptime -s`: 14:13:36). `level2b-*`. The 
 function with crc16 0xa90b (`el1_abort`, the handler of a synchronous abort in the kernel); the last crumb's
 device has a crc16 that ends in 0x96 (`0000:01:00.0` is one of ten). The lines with the Bluetooth address
 are taken out of the journals.
+
+## With the WiFi wait (2026-12-07, 09:36 to 09:45)
+
+RESEARCH.md, "With the WiFi wait". A boot of the build with the wait in the WiFi function's prepare callback
+and record 0x34 (package 2ded1b79): `go 30` at level 2 at 09:39 (woke), Corey's run with the lid closed at
+09:44:57 and the charger in about a minute later (not timed), the rows after the Mac had restarted by itself
+(`uptime -s`: 09:47:57). `fix-*`. The rows after the restart, `ea b1 6e ff 04 00 00` and `a5 29 00 03 80`:
+dark, USB-C_plug; the third attempt of that boot (the re-entry after the dark wake) reached the entry's
+step 0x29 and panicked at the enclave's sleep request, which got no answer in 5 s (error 110, no reply, no
+DEV_DISABLE).
