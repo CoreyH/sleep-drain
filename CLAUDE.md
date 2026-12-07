@@ -126,7 +126,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   boot left its reason (the notes' attempt number, bit 7 clear: compare it with the notes and with the row saved before
   the run), the enclave's answer is waited for 35 s
   where the head waits 5, and each wake logs how long the enclave took ("local debug: sleep request read
-  after"). `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
+  after"). Since 12-07, 15:30 (the fourth form) a request the enclave never read in those 35 s is a refused
+  sleep, not a panic: record 0x33, the Mac resumes, the journal has the last 32 messages to and from the
+  enclave and two minutes of what its mailbox and power word did, and no further deep sleep is staged in
+  that boot (restart after it). `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
   panic. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME [--remove OTHER]]`: the helper and the rule,

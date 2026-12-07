@@ -483,9 +483,9 @@ def head_checks(tmp, cc, names):
           "s2rhd: a traced sleep's result and whether its wake was dark outlast a restart", now + later)
     # detail records: the value a restart takes is the one the patch puts second
     text = open(HEAD_PATCH).read()
-    check(text.count("pm_dark_detail(0x31, -ret, c->state, c->answered ? c->reply_result : other,") == 1
+    check(text.count("pm_dark_detail(refuse ? 0x33 : 0x31, -ret, c->state,\n+\t\t\t       c->answered ? c->reply_result : other,") == 1
           and text.count("pm_dark_detail(0x32, -c->gate_ret, 0,") == 1
-          and text.index("pm_dark_detail(0x31,") < text.index('panic("SEP SLEEP failed after send') and
+          and text.index("pm_dark_detail(refuse ? 0x33 : 0x31,") < text.index('panic("SEP SLEEP failed after send') and
           text.index("pm_dark_detail(0x32,") < text.index('panic("SEP SLEEP did not gate after send'),
           "s2rhd's patch writes 0x31 and 0x32 before the enclave's two panics, the power word second in 0x31, where a restart takes it")
     seven, _ = written("l", "0", "D", "0x31", "110", "0xf4", "0xff", "4", "p")
@@ -495,7 +495,7 @@ def head_checks(tmp, cc, names):
           and "power word's low byte was lost in the restart" in later and "PANICKED" in later,
           "s2rhd: 0x31 keeps the error, the reply's result and the flags through a restart, and loses the power word", now + later)
     # the layout of 12-07: the flags' bit 7, and with no answer an endpoint in the result's place
-    flags = text[text.index("pm_dark_detail(0x31,"):text.index('panic("SEP SLEEP failed after send')]
+    flags = text[text.index("pm_dark_detail(refuse ? 0x33 : 0x31,"):text.index('panic("SEP SLEEP failed after send')]
     check(all(w in flags for w in ("apple_mbox_send_empty(c->mbox) ? 8 : 0", "c->dbg_before ? 0x10 : 0", "c->dbg_after ? 0x20 : 0",
                                    "c->dbg_before + c->dbg_after > 1 ? 0x40 : 0", "| 0x80)")),
           "s2rhd's patch of 12-07 puts the mailbox's state and the enclave's other messages in 0x31's flags")
@@ -573,9 +573,39 @@ def head_checks(tmp, cc, names):
           and wait.index("!sep_ps_down(c->state = readl(c->ps))") < wait.index("apple_mbox_send_empty(c->mbox)) {\n+\t\t\tc->dbg_read_us")
           < wait.index("ret = apple_mbox_poll_one(c->mbox);")
           and "c->dbg_read_at < SEP_PM_TIMEOUT_US ? 0x20 : 0x40" in wait
-          and wait.index("apple_sleep_dark_extra(") < wait.index("pm_dark_detail(0x31,"),
+          and wait.index("apple_sleep_dark_extra(") < wait.index("pm_dark_detail(refuse ? 0x33 : 0x31,"),
           "s2rhd's patch waits 35 s for the enclave's answer, reads the outbox only under the wait's own condition, and "
           "leaves the stamp's bits before the record")
+    # The fourth form: a request never read is a refusal with a record of its own, not the head's panic.
+    refusal = wait[wait.index("+\t\tbool refuse = "):]
+    check("bool refuse = ret == -ETIMEDOUT && !c->answered && up && c->dbg_read_us == ~0ULL &&\n"
+          "+\t\t\t      c->answer_us >= SEP_PM_ANSWER_US && !apple_mbox_send_empty(c->mbox);" in refusal
+          and refusal.index("pm_dark_detail(refuse ? 0x33 : 0x31,") < refusal.index("if (refuse) {")
+          < refusal.index("apple_sleep_dark_extra(0);") < refusal.index("c->sent = false;")
+          < refusal.index("WRITE_ONCE(sep_dbg_refused, true);") < refusal.index("apple_dart_sleep_restore(c->dart);")
+          < refusal.index("return ret;")
+          and text.count('panic("SEP SLEEP failed after send') == 1,
+          "s2rhd's fourth form refuses only a request never read in the whole wait with the domain on, writes 0x33 for it, "
+          "clears the stamp's bits, and still panics for every other failure after the send")
+    check(text.count("+\tif (READ_ONCE(sep_dbg_refused)) {") == 1
+          and text.index("WRITE_ONCE(sep_dbg_refused, true);") < text.index("+\tif (READ_ONCE(sep_dbg_refused)) {")
+          < text.index("+\t\treturn -EBUSY;", text.index("+\tif (READ_ONCE(sep_dbg_refused)) {")),
+          "s2rhd's fourth form stages no second request in a boot after such a refusal")
+    guard = text[text.index("+static int sep_dbg_outbox("):text.index("+static u32 sep_dbg_dump(")]
+    check("if ((state & SEP_PS_DEV_DISABLE) || !FIELD_GET(SEP_PS_ACTUAL, state))\n+\t\treturn -1;" in guard
+          and text.count("sep_dbg_outbox(") == 3 and "apple_mbox_send_empty(sep_dbg_mbox)" not in text,
+          "s2rhd's fourth form reads the mailbox after the refusal only while the enclave's power word reads on")
+    seven, _ = written("l", "0", "A", "1", "X", "0x10", "D", "0x33", "110", "0xf4", "0xff", "0x84")
+    now, later = both(seven)
+    check(seven[0] == 0x11 and seven[1] == 0x33 and "detail 0x33: the enclave NEVER READ its sleep request and the sleep was REFUSED" in later
+          and "no panic mark (bit 7 of the first byte), as it should be" in later and "PANICKED after this record" not in later
+          and "After a 0x33 the system resumed" in later and "never read empty in the 35 s" in later,
+          "s2rhd, the fourth form: a refusal's record reads as one, with its stamp, and isn't called a panic", (seven, later))
+    seven, _ = written("l", "0", "A", "1", "X", "0x10", "D", "0x33", "110", "0xf4", "0xff", "0x84", "p")
+    later = both(seven)[1]
+    check(seven[1] == 0xB3 and "the kernel panicked LATER in that boot" in later and "not at the enclave's request" in later
+          and "as the record says it was about to" not in later,
+          "s2rhd, the fourth form: a panic after a refusal marks the record and is read as a later one", (seven, later))
     seven, _ = written("l", "0", "D", "0x32", "110", "0", "2", "0x0f", "p")
     now, later = both(seven)
     check("did NOT power-gate, error -110" in later and "DEV_DISABLE" in later and "ends in 0x0f" in later, "s2rhd: 0x32 loses nothing in a restart", later)

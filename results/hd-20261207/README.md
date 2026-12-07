@@ -64,3 +64,13 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   lock screen's, the fingerprint daemon's and the helper's lines between the lid event and the sleep, picked
   from the full journal by hand (the user's name taken out). `lid-probe.sh`: the awake
   probe of the enclave under a closed lid (not run yet).
+- Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
+  request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
+  sleep is refused, and after the resume the driver logs the last 32 messages either way with their times
+  against the request, then the mailbox and the power word at 10 ms, 100 ms, 1 s, 5 s, 30 s and 120 s
+  (the mailbox only while the power word reads on) with whatever went either way since. One such sleep a
+  boot: the next deep sleep is refused at the enclave's suspend. Every other failure after the send still
+  panics. Its package is 0cfba116; the third form's was 8c3c41d4. `lid-go.sh` here is the script as it runs with this form:
+  after a sleep that didn't wake it stops and saves the kernel's lines twice, at once and after 135 s.
+  Reading the dump: a "tx" line is a send attempted (written before the mailbox call), and if every line
+  reads "after the request" the table of 32 has lost what came before it.
