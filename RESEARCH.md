@@ -5426,6 +5426,74 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The cause: the gpio power domain goes off under the enclave in every deep-sleep entry; kept on, the closed-lid sleeps work, five of five (2026-12-07, 15:45-16:40)
+
+Four boots (7, 8 and 10 on `s2rhd`, 9 on the regular kernel), all on battery, nothing traced
+(`results/hd-20261207/boot7-20261207/` to `boot10-20261207/`).
+
+**The lid close alone does nothing** (boot 7, `lid-probe.sh`, no sleep, logind's lid handling inhibited): the
+enclave answered every read of `/dev/hwrng`, 6 before the close, 158 under the lid (118 s shut; dense for
+15 s, none of ours for 45 s, dense again) and 20 after, in 16 to 35 ms. The lock, fprintd and the display's
+power-off 6 s after the close all happened as in the failing runs.
+
+**A deep-sleep entry that stops short of the request leaves the enclave deaf, with the lid open** (boot 7,
+`lid-refuse.sh open refuse_late`: the sleep driver's own test parameter, refused at `.enter`'s last check,
+before `before_enclave` and the request). After it 0 of 45 reads were answered, and the mailbox's control
+word (`sep-mbox-peek`, read-only) read `A2I_CONTROL 0x00810801`: host to enclave not empty and full, the
+other way empty. The state of the closed-lid failures, made on demand, with no request ever sent.
+
+**The PM core's test levels say where** (boot 8, lid open, `lid-refuse.sh open freezer devices platform
+...`; each level suspends that far, waits 5 s and resumes, and `.enter` is never reached): freezer 6 of 6
+reads answered after it, devices 6 of 6, platform 0 of 6 (`A2I_CONTROL 0x00400401`, not empty). So the
+late and noirq phase with the platform's `.prepare` and `.prepare_late`, or their undoing. The regular
+kernel's s2idle does not do it (boot 9, `regular-s2idle-check.sh`: 8 of 8 answered after a 15 s sleep).
+
+**What that phase does to the enclave is in the tree's own words.** `sep_pm_keep_domains()` in
+`pm_shim.c`: "on some SoCs it needs power domains besides its own: once one of them is switched off, it
+stops reading its mailbox for good. A node that lists more than one domain gets all of them attached
+here ... and taken out of system sleep, which would otherwise switch a domain off in the noirq phase once
+its other users had suspended." The enclave's node lists `<&ps_sep>, <&ps_gpio>` in `t8103.dtsi`,
+`t8112.dtsi`, `t8122.dtsi`, `t8132.dtsi`, `t8140.dtsi` and `t8142-j813-sep.dtsi`, and `<&ps_sep>` alone in
+`t600x-die0.dtsi` (and `t602x-die0.dtsi`, `t604x.dtsi`). With one domain the function does nothing, so
+on this Mac the gpio domain (`power-controller@120`, whose user is `pinctrl@39b028000`) goes off in the
+noirq phase of every deep-sleep entry. The T6000 sleep code knows half of it: `t6000_before_enclave()`
+raises the domain again right before the request ("SEP answers its sleep request only with the GPIO domain
+on"). Between the two the enclave runs with the domain off.
+
+**The fifth form keeps it on** (`kernel-head-dark-wake.patch`, package a6fe190e; the fourth form plus one
+`postcore_initcall` in `sleep.c`, which is built in): on T6000 it adds the gpio domain's phandle to the
+`power-domains` of the `apple,sep` node in the live tree, before `apple_sep` (a module) can probe, so the
+driver sees what T8103's tree gives it. No register is written by it. `apple_sleep.sep_gpio=0` leaves the
+tree alone. In boot 10 the kernel's line, two cells in the live property and two `genpd` suppliers under
+the enclave's device show it took. (The image changes with it, so the installer wanted a boot of the
+regular kernel in between: boot 9.)
+
+**With it** (boot 10):
+
+| | fourth form | fifth form |
+|---|---|---|
+| `pm_test` platform, lid open: reads answered after | 0 of 6 | 6 of 6 |
+| `pm_test` processors, core | not reached | 6 of 6 each |
+| `refuse_late`, lid open | 0 of 45 | 11 of 11 |
+| timed sleep, lid open | woke (43 of 43 today) | woke (1 of 1; request read after 28 us) |
+| timed sleeps under a closed lid, first one 1.4 s after the close | 1 of 6 slept (with the plain lid closes) | 5 of 5 woke |
+
+The five closed-lid sleeps were one lid close (16:35:25 to 16:39:05, `lid-go.sh boot10 1.4 5 5 5 5`,
+logind's lid handling inhibited): each request read after 29 or 30 us and answered after 13.7 ms.
+
+**What is shown and what isn't.** Shown: keeping the gpio domain on is enough to keep the enclave reading
+through a stopped entry, and with it the closed-lid sleeps work. Not shown: what the enclave does with
+that domain, and why a closed lid makes it hit the gap between the domain's power-off and
+`before_enclave` nearly every time while an open lid nearly never does (43 of 43 woke, but 5 s in that
+state with the lid open is enough: the platform level). Five sleeps is also a small number beside an
+intermittent failure that let one of six through. olivergreg's Mac, where the unmodified head slept under
+a closed lid 8 of 8, has the same tree; why it gets away with the gap isn't known either (system firmware
+26.5.2 there, 26.6.2 here).
+
+**For upstream** the change is one line in `t600x-die0.dtsi`'s `sep` node, `power-domains = <&ps_sep>,
+<&ps_gpio>;`, after which `t6000_before_enclave()` has nothing left to do; whether T602x and T604x want
+the same is theirs to say. A comment with the table above is drafted for Corey's OK.
+
 ### The refused sleep's account: the host sent the enclave nothing for 38 s before the request, and the enclave stayed deaf with the system awake and the lid open again (2026-12-07, 15:30-15:40)
 
 `s2rhd` in its fourth form (package 0cfba116), boot 6, on battery at 79%, nothing traced

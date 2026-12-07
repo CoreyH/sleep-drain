@@ -1,0 +1,5 @@
+15:59:32.338 A2I_CONTROL 0x00810801 (host to enclave: NOT empty, full) I2A_CONTROL 0x00020001 (enclave to host: empty)
+15:59:32.538 A2I_CONTROL 0x00810801 (host to enclave: NOT empty, full) I2A_CONTROL 0x00020001 (enclave to host: empty)
+15:59:32.738 A2I_CONTROL 0x00810801 (host to enclave: NOT empty, full) I2A_CONTROL 0x00020001 (enclave to host: empty)
+15:59:32.938 A2I_CONTROL 0x00810801 (host to enclave: NOT empty, full) I2A_CONTROL 0x00020001 (enclave to host: empty)
+15:59:33.139 A2I_CONTROL 0x00810801 (host to enclave: NOT empty, full) I2A_CONTROL 0x00020001 (enclave to host: empty)

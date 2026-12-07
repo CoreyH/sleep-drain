@@ -595,6 +595,13 @@ def head_checks(tmp, cc, names):
     check("if ((state & SEP_PS_DEV_DISABLE) || !FIELD_GET(SEP_PS_ACTUAL, state))\n+\t\treturn -1;" in guard
           and text.count("sep_dbg_outbox(") == 3 and "apple_mbox_send_empty(sep_dbg_mbox)" not in text,
           "s2rhd's fourth form reads the mailbox after the refusal only while the enclave's power word reads on")
+    fix = text[text.index("+static int __init sleep_dbg_sep_gpio_init(void)"):text.index("+postcore_initcall(sleep_dbg_sep_gpio_init);")]
+    check('if (!sleep_dbg_sep_gpio || !of_machine_is_compatible("apple,t6000"))\n+\t\treturn 0;' in fix
+          and "len != sizeof(__be32)" in fix and "val[0] = old[0];" in fix
+          and "val[1] = cpu_to_be32(gpio->phandle);" in fix and "of_update_property(sep, new)" in fix
+          and "writel" not in fix and "regmap" not in fix,
+          "s2rhd's fifth form adds the gpio domain to the enclave's node only on T6000, only to a one-domain node, "
+          "keeps the node's own domain first, and writes no register")
     seven, _ = written("l", "0", "A", "1", "X", "0x10", "D", "0x33", "110", "0xf4", "0xff", "0x84")
     now, later = both(seven)
     check(seven[0] == 0x11 and seven[1] == 0x33 and "detail 0x33: the enclave NEVER READ its sleep request and the sleep was REFUSED" in later

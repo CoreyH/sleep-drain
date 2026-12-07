@@ -1,0 +1,29 @@
+16:30:38.038 start: open refuse_late; kernel 7.3.0-s2rhd; mem_sleep s2idle [deep]; ac=0 battery=65%; lid closed: false
+16:30:38.061 before lid=false hwrng: 128 bytes rc=0 in 17696 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:30:38.591 before lid=false hwrng: 128 bytes rc=0 in 21676 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:30:39.123 before lid=false hwrng: 128 bytes rc=0 in 17750 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:30:39.650 == refuse_late: alarm on rtc1 in 90 s: status 0
+16:30:39.652 refuse_late reads Y
+16:30:40.609 refuse_late: the write of mem returned 1 after 927 ms: Device or resource busy; lid closed: false
+16:30:40.629 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 16074 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:41.063 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 24442 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:41.514 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 29908 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:41.944 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 18528 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:42.381 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 19573 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:42.815 after-refuse_late lid=false hwrng: 128 bytes rc=0 in 20314 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:43.229 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+16:30:43.431 refuse_late: 6 of 6 reads answered
+16:30:43.484 end lid=false hwrng: 128 bytes rc=0 in 17858 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:44.527 end lid=false hwrng: 128 bytes rc=0 in 25024 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:45.563 end lid=false hwrng: 128 bytes rc=0 in 21741 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:46.602 end lid=false hwrng: 128 bytes rc=0 in 18996 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:47.647 end lid=false hwrng: 128 bytes rc=0 in 23735 us; sensor=online touchid=ready sleep=awake sleeps=4 unhandled=0
+16:30:48.664 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+== the kernel's lines since the start
+[  231.472020] kernel: PM: suspend entry (deep)
+[  232.381593] kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+[  232.382173] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[  232.382270] kernel: apple-sleep 28e080000.sleep-controller: test: refused at the last check (refuse_late)
+[  232.383130] kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+[  232.394011] kernel: PM: suspend exit
+16:30:48.877 end, lid closed: false; dead=0
