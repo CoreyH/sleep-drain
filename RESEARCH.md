@@ -5445,8 +5445,9 @@ this Mac's rows at the PR's exact head, with one local difference that runs in t
 (upstream has them off for T6000), without the head's note 0x7c and with 0x7b moved.
 
 **The fourth sleep was the traced one and didn't come back.** `sleep-test trace 2` at 11:02:46, `go 30` at
-11:02:53 (the dry run, 36 s after the third wake); "writing mem, alarm 30 s on rtc1" is the journal's last
-line. The Mac restarted by itself into the regular kernel (up at 11:04:41). After it:
+11:02:53 (the dry run, 36 s after the third wake); sleep-test's own "writing mem, alarm 30 s on rtc1" at 11:02:53.40
+is the last line of that boot's journal (read on the Mac: a user-space line, and the excerpt kept here has
+the kernel's lines only, the last at 11:02:51). The Mac restarted by itself into the regular kernel (up at 11:04:41). After it:
 
     0x6000: 00 30 00 30 00 00 00 00 ea b1 6e ff 84 00 00 00
     0x8308: a5 29 00 04 80

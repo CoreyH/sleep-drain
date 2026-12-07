@@ -69,8 +69,11 @@ morning's lid run included. The next boot of `s2rhd` (armed), **everything at le
   A wake at the lid is the result upstream's head is owed. The dark login screen: `notes` and `decode` after
   the restart say where (0xb1 untraced would put the enclave's timeout on the dark wake after all).
 - If it woke: `go 30` four more times (a fourth and later untraced sleep in one boot on this head).
-- Last, since it may end the boot: `trace 1`, `go 30`; if that wakes, `trace 2`, `go 30`. Level 1 has the
-  crumbs' SPMI writes without the one-at-a-time order: it splits the two.
+- Last, since it may end the boot: `trace 1`, `go 30`, and no second traced sleep after it. Level 1 has the
+  crumbs' SPMI writes without the one-at-a-time order. One traced sleep per boot, at the same place after
+  the same untraced sleeps: a level 2 right after a level 1 that woke would be one sleep later, and which
+  sleep of the boot it is may itself matter. Level 2 at that place is another boot's, if the answer is
+  still wanted then.
 - Then the row for the PR (an OK from Corey first): the untraced sleeps at 784a855d on aura 1.0.0b20, the
   lid run's result, RyanTheTide's two questions answered.
 
