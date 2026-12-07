@@ -1,0 +1,9 @@
+0x6008 reads 0x11: not a wake's reason (bit 7 clear). Beside a detail record (0x30..0x3f) of s2rhd's build of 12-07's afternoon or later it is that record's stamp (below; such a record gets one unless a trace is on and a wake of its boot left a reason here); b
+0x600d and 0x600e read 0: they take a write and read back in the same boot and are lost in a restart (the runs of November; the records of 2026-12-03 and 12-04). Read as a record that lost them: this layout writes the first byte after the three it stands for, 
+the kernel PANICKED after this record was written (bit 7 of the first byte), as the record says it was about to:
+detail 0x31: the enclave's sleep request FAILED after it was sent, error -110 (ETIMEDOUT); the reply's result isn't one (no answer); no answer was read, the wait for the answer ran out; the power word's low byte was lost in the restart
+the mailbox at that moment: the enclave had NOT read the request (its inbox not empty), or its domain read as off and the mailbox was left alone (the power word's low byte, where it survived, says which)
+the enclave sent nothing else around the request
+That is pm_shim.c's sep_pm_commit_stop(), called from the sleep driver's .enter after its note 0x29: every device was suspended, and the request is the entry's commit decision.
+the stamp at 0x6008 (0x11), if s2rhd's build of 12-07's afternoon or later wrote this record: written right after it, in sleep attempt 1 of its boot counted mod 16 (the notes' own count, the fourth byte of the 0x8308 row). A stamp that differs from the notes' 
+the stamp's own bits for this record: the enclave's inbox was EMPTY just ahead of the request, and it never read empty in the 35 s this build waits for the answer (5 s in the PR's head)

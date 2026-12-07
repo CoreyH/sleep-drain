@@ -1,0 +1,25 @@
+round 1: systemctl suspend at 14:18:32
+14:18:34.028602 kernel: PM: suspend entry (deep)
+14:18:57.330459 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+14:18:57.348152 kernel: apple_sep 396400000.sep: local debug: sleep request read after 29 us, answered after 13682 us; outbox empty before it: 1
+14:18:57.367532 kernel: PM: suspend exit
+round 2: systemctl suspend at 14:19:15
+14:19:16.923335 kernel: PM: suspend entry (deep)
+14:19:39.402511 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+14:19:39.407592 kernel: apple_sep 396400000.sep: local debug: sleep request read after 565 us, answered after 16269 us; outbox empty before it: 1
+14:19:39.413506 kernel: PM: suspend exit
+round 3: systemctl suspend at 14:19:57
+14:19:58.930947 kernel: PM: suspend entry (deep)
+14:20:23.509949 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+14:20:23.523991 kernel: apple_sep 396400000.sep: local debug: sleep request read after 30 us, answered after 13657 us; outbox empty before it: 1
+14:20:23.531517 kernel: PM: suspend exit
+round 4: systemctl suspend at 14:20:41
+14:20:43.026711 kernel: PM: suspend entry (deep)
+14:21:09.685639 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+14:21:09.695920 kernel: apple_sep 396400000.sep: local debug: sleep request read after 29 us, answered after 13658 us; outbox empty before it: 1
+14:21:09.702712 kernel: PM: suspend exit
+round 5: systemctl suspend at 14:21:27
+14:21:29.277499 kernel: PM: suspend entry (deep)
+14:21:50.209745 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+14:21:50.215803 kernel: apple_sep 396400000.sep: local debug: sleep request read after 857 us, answered after 15830 us; outbox empty before it: 1
+14:21:50.222509 kernel: PM: suspend exit

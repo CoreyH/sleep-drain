@@ -1,0 +1,22 @@
+Dec 07 14:22:30.280864 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 623 ms held, valid floor 0 published
+Dec 07 14:22:30.657803 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=132% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:32.440130 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1781 ms held, valid floor 0 published
+Dec 07 14:22:32.619832 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=66% sum=90% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:34.338864 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1719 ms held, valid floor 0 published
+Dec 07 14:22:34.801836 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=93% sum=178% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 14:22:36.453852 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1651 ms held, valid floor 0 published
+Dec 07 14:22:37.346841 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=112% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:37.874866 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 527 ms held, valid floor 0 published
+Dec 07 14:22:38.991827 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:39.674840 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 683 ms held, valid floor 0 published
+Dec 07 14:22:46.852808 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=200% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:47.410861 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 560 ms held, valid floor 0 published
+Dec 07 14:22:50.812913 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=144% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 14:22:51.159715 systemd-logind[967]: Lid closed.
+Dec 07 14:22:51.160602 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 14:22:51.217859 systemd-logind[967]: Suspending...
+Dec 07 14:22:51.976161 systemd-sleep[23252]: Successfully froze unit 'user.slice'.
+Dec 07 14:22:51.985796 systemd-sleep[23256]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 07 14:22:52.620092 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1807 ms held, valid floor 0 published
+Dec 07 14:22:52.637243 systemd-sleep[23252]: Performing sleep operation 'suspend'...
+Dec 07 14:22:52.637926 kernel: PM: suspend entry (deep)

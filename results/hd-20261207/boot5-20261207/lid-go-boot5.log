@@ -1,0 +1,3 @@
+14:39:22.068 start: delays 1.4 10 10 10 10; kernel 7.3.0-s2rhd; ac=0 battery=90%; lid closed: false
+14:40:00.057 lid closed
+14:40:01.525 run 1: 1.4 s waited, lid closed: true, starting go 30

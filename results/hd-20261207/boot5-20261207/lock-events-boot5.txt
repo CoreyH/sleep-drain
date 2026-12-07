@@ -1,0 +1,13 @@
+Dec 07 14:39:59.952836 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 14:39:59.949203 systemd-logind[962]: Lid closed.
+Dec 07 14:40:00.074575 omarchy-shell[1443]:  DEBUG qml: omarchy lock 2026-12-07T13:40:00.075Z lock-requested
+Dec 07 14:40:00.074575 omarchy-shell[1443]:  DEBUG qml: omarchy lock 2026-12-07T13:40:00.075Z lock-pending: screen-stabilizing
+Dec 07 14:40:00.093240 systemd[1]: Starting Fingerprint Authentication Daemon...
+Dec 07 14:40:00.238467 systemd[1]: Started Fingerprint Authentication Daemon.
+Dec 07 14:40:00.581022 omarchy-shell[1443]:  DEBUG qml: omarchy lock 2026-12-07T13:40:00.581Z session-locked=true
+Dec 07 14:40:00.656048 omarchy-shell[1443]:  DEBUG qml: omarchy lock 2026-12-07T13:40:00.656Z secure=true
+Dec 07 14:40:00.661545 omarchy-shell[7807]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 14:40:00.661545 omarchy-shell[7807]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 14:40:00.665871 omarchy-shell[7807]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 14:40:00.666971 omarchy-shell[1443]:  DEBUG qml: omarchy lock 2026-12-07T13:40:00.667Z fingerprint-unreached: streak=1
+Dec 07 14:40:01.630275 unknown: sleep-test 7894-1796650801: writing mem, alarm 30 s on rtc1

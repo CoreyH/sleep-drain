@@ -5426,6 +5426,81 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A timed sleep under a closed lid dies too, with logind's lid handling inhibited: not the radios flag, not logind, not the hooks (2026-12-07, 14:00-15:00)
+
+`s2rhd` at 784a855d in its third form (package 8c3c41d4), on battery, nothing traced, two boots
+(`results/hd-20261207/boot4-20261207/`, `boot5-20261207/`).
+
+| what | how many | woke |
+|---|---|---|
+| `go 30`, WiFi and Bluetooth soft-blocked around the suspend's start (14:04 to 14:14) | 13 | 13 |
+| `systemctl suspend`, lid open, woken by a key (14:18 to 14:21) | 5 | 5 |
+| Corey's lid close with the `radios-off` flag removed (14:22:51) | 1 | 0 |
+| `go 30` started 1.5 s after a lid close, logind's lid handling inhibited (14:40:01) | 1 | 0 |
+
+**The radios aren't it.** The thirteen blocks landed from 77 ms before the kernel's suspend began to 10 ms
+after (`timing-boot4-radio.txt`; two within 4 ms, as the hook's own block is), and every one woke with the
+enclave's usual times (read after 28 to 30 us, answered after 13.6 to 13.7 ms; the boot's first 563 us and
+26 ms). And the lid close of 14:22 ran with the flag removed (`sleep-drain-radios on` at 14:22; the hook's
+pre line says `radios=on`, no rfkill line) and died as the two before it: notes `a5 29 00 13 80`, the record
+`b1 6e ff 84` with the stamp 0x13 (attempt 19, the enclave's inbox empty just ahead of the request, the
+request never read in 35 s, nothing else from the enclave).
+
+**logind's whole road isn't it either.** The five `systemctl suspend` went through logind, the lock screen,
+our two hooks and the freeze of `user.slice`, with the lid open: all woke (the request read after 29, 565,
+30, 29 and 857 us, answered after 13.7 to 16.3 ms).
+
+**The closed lid is enough.** Boot 5: `lid-go.sh` held a `handle-lid-switch` inhibitor, waited for logind's
+`LidClosed`, and 1.4 s later started the helper's `go 30` (which writes `/sys/power/state` itself: no logind
+suspend, no hook). Lid closed 14:39:59.95 (the SMC's HID event `03 01 00`), "writing mem" 14:40:01.63, and
+the Mac restarted by itself (up 14:41:50). Notes `a5 29 00 01 80`; the record `b1 6e ff 84`, stamp 0x11:
+attempt 1, the same three facts. The row before the run held stamp 0x13, so this record is this run's. The
+four sleeps that were to follow never ran.
+
+**The count on this head, untraced:** 43 of 43 with the lid open (38 timed, 5 through logind); 1 of 5 under
+a closed lid (11:22 woke and went on through a charger's dark wake; 12:11, 13:27, 14:22 and 14:40 died in
+their first entry at the enclave's request). Counts, not odds: the five lid sleeps are five moments Corey
+chose, each within 2 s of the close.
+
+**What still runs at the lid event with logind inhibited:** the compositor's own lid binding
+(`omarchy-system-lid-close`: the lock screen and `omarchy-hyprland-monitor-clamshell`). In boot 5's journal
+(`lock-events-boot5.txt`) the lock was asked for at 14:40:00.07, the fingerprint daemon was started at .09, the session read locked
+at .58, and the lock's fingerprint PAM session ended 4 ms after it began with "cannot retrieve
+authentication info" (.666), without the kernel's "verify: refusing before touching the sensor" line that
+the same lock leaves with the lid open. So user space isn't cleared: a lock under a closed lid differs from
+one under an open lid in what it asks of the fingerprint stack.
+
+**What the source says** (784a855d, read, not run):
+- The kernel never looks at the lid before a sleep: `MSLD` is read at the wake and in the resume
+  (`macsmc.c`, `macsmc-input.c`, `dcp.c`), nothing in the enclave driver or `sleep-t6000.h` reads it, and
+  `pm.rs` and `pm_shim.c` are the same as at dea5e8b9. The order up to the request (`before_enclave`: the
+  GPIO domain raised, note 0x29, then `sep_pm_commit_stop()`) is the same in both heads too.
+- **The same signature is in the driver's own words.** `rng_sleep_prepare()` (`sep.rs`): "On a T6000 a
+  request sent while devices were suspended was never answered, and the enclave did not read its mailbox
+  again after the resume." And `t6000_before_enclave()`: "SEP answers its sleep request only with the GPIO
+  domain on." So an enclave that is asked something while a domain it needs is off stops reading for good.
+  The outbox was empty before the SLEEP request each time, so if that is what happens here the enclave had
+  taken whatever came before and was stuck on it. A lead: what was sent, and by whom, isn't recorded.
+- Between acf9c9fd (the last head with closed-lid rows from its author, 2 of 2) and 784a855d the merge of
+  `main` changed the enclave driver's sensor side by hundreds of lines (`sbio.rs`, `sensor.rs`,
+  `sensor_shim.c`, `spi-apple.c`, the new `touchid_busy.c`).
+
+**The earlier heads, from this notebook:** the first entry under a closed lid worked on 305ef36c (12-03,
+two) and on dea5e8b9 (12-04 at 12:42, 13:29 and 14:11; 12-07 at 09:44): six of six, each of them dying
+later, at or after the charger's dark wake. The 09:44 run's re-entry after its dark wake ended at this same
+step with the same error, the lid closed throughout. So the step isn't new; failing in the first entry is.
+
+**Upstream** (aurora-silicon/linux#3534, 13:41 UTC): the author's exact-head row is 4 of 4 timed sleeps on
+an unmodified build, lid open; a second tester is building the exact head for a J316s row; the readiness
+check lacks only a code owner's approval. No closed-lid row at 784a855d but ours. A comment is drafted
+(`~/.local/share/sleep-drain/hd-20261207/upstream-draft-1207.md`) and waits for Corey's OK.
+
+**Not shown:** that the lid's physical state does it without user space (the lock ran in every failing
+case); that an unmodified head fails (all five ran with the local debug patch, four with its 35 s wait);
+whether the enclave stops answering at the close itself, awake (`lid-probe.sh` is written for that: a read
+of `/dev/hwrng` every half second under an inhibited closed lid; its baseline on the regular kernel was
+18 to 22 ms a read, and the lid wasn't closed before it gave up).
+
 ### The enclave answers in 14 ms or not at all in 35 s; timed sleeps never fail untraced and lid sleeps do, and a lid sleep runs our own radios-off (2026-12-07, 13:30)
 
 **The boot** (`results/hd-20261207/boot3-20261207/`): `s2rhd` at 784a855d in its third form (package
