@@ -59,6 +59,29 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 15:45: the fourth form's run is in: nothing went to the enclave for 38 s before the request,
+and it stayed deaf after the resume and after the lid opened** (RESEARCH.md, "The refused sleep's account";
+`results/hd-20261207/boot6-20261207/`). Upstream, olivergreg's unmodified exact head slept under a closed
+lid 8 of 8 on the same model (system firmware 26.5.2; ours is 26.6.2). Of the block below, the fourth
+form's run is done; the rest stands in this order:
+- **The awake probe on `s2rhd`**, a fresh boot (`sleep-test arm s2rhd`, Corey's restart):
+  `pkexec bash ~/.local/share/sleep-drain/hd-20261207/lid-probe.sh boot7` (a password), the lid shut for
+  two minutes, then open. Does `/dev/hwrng` stop answering at the close with no sleep at all? The probe
+  reads for 15 s after the close, is quiet for 45 s (the failing sleep followed 38 s of silence) and reads
+  again from 60 s on, which is why the lid stays shut for two minutes and not one. (Run that way at 15:49:
+  its result is the next PR's.)
+  - Deaf at the close: the lid itself. Then the same probe from a text console (no Hyprland lid binding, no
+    lock), and on the regular kernel (is every lid close on this Mac doing this?).
+  - Alive through it: the suspend under a closed lid. `lid-go.sh boot7 1.4` in the same boot for the
+    failure with the probe's record before it; then the suspend's steps one at a time under a shut lid.
+- **A second upstream comment**, with Corey's OK, once the probe has run: what the table named (nothing
+  sent for 38 s; never read after the resume or the lid's opening), the answer to olivergreg's fprintd
+  lead (Omarchy's unit lacks the line, and nothing reached the enclave at the close), the firmware
+  difference. No more than one.
+- **olivergreg's lead, cheaply:** a drop-in with `DeviceAllow=char-input r` for fprintd and one `lid-go.sh`.
+  Only after the probe: if the enclave is deaf at the close with no fprintd contact, this isn't it.
+- This boot (6) is spent: no further deep sleep is staged in it, and its enclave doesn't answer.
+
 **2026-12-07, 15:00: a timed sleep under a closed lid dies too; the radios flag, logind and the hooks are
 cleared** (RESEARCH.md, "A timed sleep under a closed lid dies too"; `results/hd-20261207/boot4-20261207/`,
 `boot5-20261207/`). The block below is done: both of its trials ran and neither found the radios. Next, in

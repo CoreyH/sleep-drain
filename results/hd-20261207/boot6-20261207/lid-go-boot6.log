@@ -1,0 +1,9 @@
+15:30:51.726 start: delays 1.4; kernel 7.3.0-s2rhd; ac=0 battery=79%; lid closed: false
+15:32:30.956 lid closed
+15:32:32.416 run 1: 1.4 s waited, lid closed: true, starting go 30
+15:33:16.151 run 1: rc=1 after 43682 ms, lid closed: true: /usr/local/lib/sleep-drain/sleep-test: line 207: echo: write error: Connection timed out
+15:33:16.159 run 1: the enclave never read the sleep request (the wait's own count ran to 35000000 us); the sleep was refused where the head panics, and the sleep driver's "refused before SEP SLEEP was sent" is this refusal: the request WAS sent and is still in the mailbox. At this resume, 42727992 us after the request: outbox empty 0 (-1: not read, the domain reads off), power word 0x1f0003ff; outbox empty before the request: 1. No further deep sleep in this boot. The messages before it (a received one's time is when Linux read it):
+15:33:16.191 run 1: post-mortem (now) saved: 35 local debug lines
+15:35:31.257 run 1: post-mortem (later) saved: 46 local debug lines
+15:35:31.267 done: 1 runs started, 1 with a status that isn't 0; waiting for the lid to open
+15:35:34.822 lid closed: false: the inhibitor ends

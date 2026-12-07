@@ -1,0 +1,71 @@
+# The lock and fprintd at the lid close (15:32:30.9), the lid's opening (15:35:34.7) and the lock of 15:38:49, from the journal of boot 6;
+# picked by hand, the user's name replaced by USER. Times are local (UTC+1).
+Dec 07 15:32:30.904196 systemd-logind[963]: Lid closed.
+Dec 07 15:32:30.996238 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:32:30.996Z lock-requested
+Dec 07 15:32:30.996238 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:32:30.996Z lock-pending: screen-stabilizing
+Dec 07 15:32:31.012266 systemd[1]: Starting Fingerprint Authentication Daemon...
+Dec 07 15:32:31.125097 systemd[1]: Started Fingerprint Authentication Daemon.
+Dec 07 15:32:31.500987 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:32:31.501Z session-locked=true
+Dec 07 15:32:31.561163 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:32:31.561Z secure=true
+Dec 07 15:32:31.569185 omarchy-shell[9845]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:32:31.569185 omarchy-shell[9845]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:32:31.573113 omarchy-shell[9845]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:32:31.574646 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:32:31.575Z fingerprint-unreached: streak=1
+Dec 07 15:33:16.115779 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:16.115Z fingerprint-resume: streak=1
+Dec 07 15:33:16.385183 omarchy-shell[10103]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:16.385183 omarchy-shell[10103]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:16.393796 omarchy-shell[10103]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:16.395795 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:16.396Z fingerprint-unreached: streak=1
+Dec 07 15:33:17.413708 omarchy-shell[10105]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:17.413708 omarchy-shell[10105]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:17.421365 omarchy-shell[10105]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:17.423742 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:17.423Z fingerprint-unreached: streak=1
+Dec 07 15:33:18.446904 omarchy-shell[10106]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:18.446904 omarchy-shell[10106]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:18.454265 omarchy-shell[10106]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:18.457816 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:18.458Z fingerprint-unreached: streak=1
+Dec 07 15:33:19.476256 omarchy-shell[10120]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:19.476256 omarchy-shell[10120]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:19.496197 omarchy-shell[10120]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:19.496291 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:19.494Z fingerprint-unreached: streak=1
+Dec 07 15:33:20.517276 omarchy-shell[10121]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:20.517276 omarchy-shell[10121]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:20.528539 omarchy-shell[10121]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:20.528720 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:20.527Z fingerprint-unreached: streak=1
+Dec 07 15:33:21.550057 omarchy-shell[10122]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:21.550057 omarchy-shell[10122]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:21.560223 omarchy-shell[10122]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:21.563000 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:21.563Z fingerprint-unreached: streak=2
+Dec 07 15:33:23.583835 omarchy-shell[10123]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:23.586039 omarchy-shell[10123]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:23.595096 omarchy-shell[10123]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:23.599356 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:23.599Z fingerprint-unavailable: streak=3
+Dec 07 15:33:27.617577 omarchy-shell[10131]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:33:27.617577 omarchy-shell[10131]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:33:27.626083 omarchy-shell[10131]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:33:27.628134 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:33:27.628Z fingerprint-unreached: streak=4
+Dec 07 15:33:44.283074 systemd[1]: fprintd.service: Deactivated successfully.
+Dec 07 15:35:34.749422 systemd-logind[963]: Lid opened.
+Dec 07 15:35:35.035455 omarchy-shell[10793]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:35:35.035455 omarchy-shell[10793]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-fingerprint" in dir "/etc/pam.d"
+Dec 07 15:35:35.041714 systemd[1]: Starting Fingerprint Authentication Daemon...
+Dec 07 15:35:35.670471 systemd[1]: Started Fingerprint Authentication Daemon.
+Dec 07 15:35:36.225994 fprintd[10824]: Device reported an error during verify: verification failed: the secure enclave refused a step (driver status 2)
+Dec 07 15:35:36.226671 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 15:35:36.227465 omarchy-shell[10793]: quickshell.service.pam.subprocess: Relaying pam message: "Place your right index finger on the fingerprint reader" echo: 1 error: 0 responseRequired: 0
+Dec 07 15:35:36.231828 omarchy-shell[10793]: quickshell.service.pam.subprocess: Error while authenticating: "Authentication service cannot retrieve authentication info" (code 9)
+Dec 07 15:35:36.232419 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:35:36.232Z fingerprint-unreached: streak=5
+Dec 07 15:35:37.783033 omarchy-shell[11313]: quickshell.service.pam.subprocess: Waiting for parent confirmation...
+Dec 07 15:35:37.783033 omarchy-shell[11313]: quickshell.service.pam.subprocess: Starting pam session for user "USER" with config "omarchy-lock-password" in dir "/etc/pam.d"
+Dec 07 15:35:37.809428 omarchy-shell[11313]: quickshell.service.pam.subprocess: Relaying pam message: "Password: " echo: 0 error: 0 responseRequired: 1
+Dec 07 15:35:37.833075 omarchy-shell[11313]: quickshell.service.pam.subprocess: Got response for request.quickshell.service.pam.subprocess: Authenticated successfully.
+Dec 07 15:35:37.836258 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:35:37.836Z secure=false
+Dec 07 15:35:37.836258 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:35:37.836Z session-locked=false
+Dec 07 15:35:37.839099 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:35:37.837Z session-locked=false
+Dec 07 15:35:37.839139 omarchy-shell[1442]:  DEBUG qml: omarchy lock 2026-12-07T14:35:37.839Z unlocked
+Dec 07 15:36:06.280759 systemd[1]: fprintd.service: Deactivated successfully.
+Dec 07 15:38:49.375678 systemd[1]: Starting Fingerprint Authentication Daemon...
+Dec 07 15:38:50.002812 systemd[1]: Started Fingerprint Authentication Daemon.
+Dec 07 15:38:50.515370 fprintd[12335]: Device reported an error during verify: verification failed: the secure enclave refused a step (driver status 2)
+Dec 07 15:38:50.516069 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or device-view identity proof did not complete. This is not a non-matching finger
+Dec 07 15:39:21.298510 systemd[1]: fprintd.service: Deactivated successfully.

@@ -1,0 +1,4 @@
+go 30: starting (sleep-test 9954-1796653952); trace: level 0, the next deep sleep a dry run: N
+/usr/local/lib/sleep-drain/sleep-test: line 207: echo: write error: Connection timed out
+go 30: write returned 1 after 44 s, and no 'back from sleep' line: NOT a wake
+[  135.403976] apple-sleep 28e080000.sleep-controller: refused before SEP SLEEP was sent: -110

@@ -1,0 +1,6 @@
+15:39:29.663 start: kernel 7.3.0-s2rhd; rng_current apple-sep; ac=0; lid closed: false
+15:39:31.711 read 1: 0 bytes rc=1 in 2044731 us; sensor=online touchid=ready stac=online sleep=awake unhandled=0
+15:39:34.784 read 2: 0 bytes rc=1 in 2061143 us; sensor=online touchid=ready stac=online sleep=awake unhandled=0
+15:39:38.881 read 3: 0 bytes rc=1 in 3082979 us; sensor=online touchid=ready stac=online sleep=awake unhandled=0
+15:39:41.954 read 4: 0 bytes rc=1 in 2057654 us; sensor=online touchid=ready stac=online sleep=awake unhandled=0
+15:39:45.024 read 5: 0 bytes rc=1 in 2053672 us; sensor=online touchid=ready stac=online sleep=awake unhandled=0
