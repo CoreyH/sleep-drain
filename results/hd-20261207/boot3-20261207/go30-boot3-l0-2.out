@@ -1,0 +1,5 @@
+13:11:02
+go 30: starting (sleep-test 5898-1796645462); trace: level 0, the next deep sleep a dry run: N
+go 30: WOKE after 31 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+rc=0
+13:11:33

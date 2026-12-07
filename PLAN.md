@@ -59,6 +59,31 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-07, 13:45: the enclave is stuck, not slow, when it fails; `go` never fails untraced and the lid
+does; the lid's sleeps run our `radios-off`** (RESEARCH.md, "The enclave answers in 14 ms or not at all";
+`results/hd-20261207/boot3-20261207/`). The next boot of `s2rhd` (to be armed; Corey has the Mac until
+about 14:10), everything untraced, each step said to Corey before it runs:
+- `status`, `names`, `syms`, `notes`.
+- **The radios, without the lid:** `rfkill block wlan; rfkill block bluetooth` as the user (`/dev/rfkill`
+  has the ACL) around a `go 30`, unblocked after the wake. The gap matters and `go` isn't instant: in boot
+  3's sixteen its "writing mem" line came 27 to 58 ms after pkexec started and "PM: suspend entry" 19 to
+  68 ms after that (`results/hd-20261207/boot3-20261207/timing-boot3.txt`), while the hook's block at 13:27:42.278 is the journal's last line but one, a few ms before the
+  suspend. So the block goes in the background, timed to land inside the helper's run (`go` started, the
+  block 40 to 120 ms later, the offset stepped), and **each run's gap is read from the journal** (the
+  rfkill line against "PM: suspend entry") before a clean run counts for anything. If no offset gets under
+  about 10 ms, the helper gets a step for it (a change to `direct/sleep-test`, with its review). A failure
+  here puts it on the radios' teardown racing the suspend, which a plain user can do to this kernel and
+  so is upstream's to hear after all.
+- **The lid, with the radios left alone:** `pkexec /usr/local/bin/sleep-drain-radios on` (it removes the
+  flag; a password), then Corey's lid closes, five, 20 s each. All five waking, against two of three with
+  the flag, points the same way from
+  the other side; a failure says the flag isn't needed and the row for upstream stands as a plain lid close.
+- Whichever it is, the rest of the lid's path is next in the same manner (the snapshot's reads, a
+  `systemctl suspend` with the lid open).
+- Put the flag back (`sleep-drain-radios off`) when the day's runs are over, if a night is still to be
+  measured with it.
+- The PR's row waits for this: "it fails at a lid close" is only true of a lid close with our hook so far.
+
 **2026-12-07, 13:00: the lid-and-charger sleep worked once untraced; the enclave's timeout is intermittent
 and not the trace's** (RESEARCH.md, "Untraced, one lid-and-charger sleep works";
 `results/hd-20261207/boot2-20261207/`). The block below is superseded where it blames the trace. `s2rhd` is

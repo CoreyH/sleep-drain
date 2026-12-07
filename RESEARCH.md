@@ -5426,6 +5426,65 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The enclave answers in 14 ms or not at all in 35 s; timed sleeps never fail untraced and lid sleeps do, and a lid sleep runs our own radios-off (2026-12-07, 13:30)
+
+**The boot** (`results/hd-20261207/boot3-20261207/`): `s2rhd` at 784a855d in its third form (package
+8c3c41d4: the enclave's times, 35 s for its answer, the stamp), up at 13:08:51, on battery, nothing traced.
+
+**Sixteen timed sleeps, sixteen wakes, and the enclave's times are flat.** Ten `go 30` in a row (13:10 to
+13:17), then six more each started 0.7 s after a `fprintd-verify` (13:18 to 13:22: the daemon started, the
+driver refused the verify "before touching the sensor", as it does at the lock screen in this boot). The
+line after every wake:
+
+| | the request read after | answered after | outbox empty before it |
+|---|---|---|---|
+| the boot's first | 28 us | 23.7 ms | yes |
+| the other fifteen | 27 to 30 us | 13.61 to 13.71 ms | yes |
+
+No tail: nothing within two orders of magnitude of the head's 5 s. The outbox's "empty" bit does what the
+record takes it for (it reads empty 28 us after a send that works). A fingerprint verify right before the
+sleep changes nothing.
+
+**Then Corey's first lid close of the boot (13:27:40, on battery, attempt 17) didn't come back.** After
+the hard boot:
+
+    0x6000: 00 30 00 30 00 00 00 00 11 b1 6e ff 84 00 00 00
+    0x8308: a5 29 00 11 80
+
+The stamp is new (0x6008 read 0xea before the boot) and its number is the notes' (17 mod 16): this record
+is this sleep's, so the panic is shown this time and not inferred. Stamp bits 0x10 alone: **the outbox was
+empty right before the request went in, and it never read empty in 35 s.** Flags 0x84 as before: no answer,
+no DEV_DISABLE, the wait ran out, nothing else from the enclave. So it is not slow: a powered enclave that
+took its mail in 28 us sixteen times in that boot didn't take it in 35 s, with nothing queued ahead of the
+request.
+
+**What separates the sleeps that fail, as far as today goes:**
+
+| how the sleep was asked | untraced, today | ended at the enclave's request |
+|---|---|---|
+| `sleep-test go` (a write to `/sys/power/state`) | 25 (3 + 2 + 4 + 16) | 0 |
+| the lid, through logind: the first entry | 3 (11:22, 12:11, 13:27) | 2 (12:11, 13:27) |
+| a dark wake's re-entry under the closed lid | 1 (11:24) | 0 |
+
+(Traced at level 2: one `go` and one re-entry ended there, 11:02 and 09:45, and the lid's first entry of
+09:44 slept.) Those are counts and no more: the sleeps differ in build, in their boot's history and in the
+path, three lid sleeps are three, and of the two that failed only 13:27's has a record that is shown to be
+its own (12:11's bytes were the boot before's). They say where to look next, not that chance is out.
+
+**And a lid sleep here isn't a plain one: it runs our own hook with `radios-off`.** `/etc/sleep-drain/` has
+`radios-off` and `off-after`; `sleep-drain-log`'s pre step soft-blocks WiFi and Bluetooth through rfkill
+(the journal's "rfkill: Wi-Fi now disabled by radio killswitch" 2 ms before "Performing sleep operation",
+`radios=off` in `/var/log/sleep-drain.log`'s pre lines of all three), reads debugfs for its snapshot, and
+systemd freezes `user.slice`; logind's path also has NetworkManager take the link down and the lock screen
+start. `go` has none of that. So what the lid adds is, in the order they can be tried: the radios blocked
+a few milliseconds before the suspend starts; the snapshot's reads; the freeze and the rest of logind's
+path; the lid itself (the SMC's lid state, the panel).
+
+**Not shown:** which of those it is, or whether it is any (the lid sleeps that worked had them all); why a
+blocked radio would stop the enclave reading. **And until a lid sleep fails without our hook's flag, this
+is not a failure of the PR's head to report upstream:** every lid sleep on record since 12-02 ran with
+`radios-off`.
+
 ### Untraced, one lid-and-charger sleep works on the head and the next lid close dies at the enclave's request: intermittent, and not the trace (2026-12-07, midday)
 
 **The boot** (`results/hd-20261207/boot2-20261207/`): the same kernel and bundle as the section below, up at
