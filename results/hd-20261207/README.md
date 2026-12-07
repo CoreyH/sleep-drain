@@ -84,3 +84,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   after a sleep that didn't wake it stops and saves the kernel's lines twice, at once and after 135 s.
   Reading the dump: a "tx" line is a send attempted (written before the mailbox call), and if every line
   reads "after the request" the table of 32 has lost what came before it.
+- Since 12-07, 16:20, its fifth form (RESEARCH.md, "A sleep entry that stops short leaves the enclave deaf"):
+  the fourth form plus one initcall in `sleep.c` that adds the gpio power domain to the enclave's node in the
+  live tree on T6000 (`power-domains = <&ps_sep>, <&ps_gpio>`, as T8103's tree has it), so that `apple_sep`
+  keeps that domain on through a sleep's noirq phase. `apple_sleep.sep_gpio=0` on the command line leaves the
+  tree alone. Its package is a6fe190e; the fourth form's was 0cfba116.
