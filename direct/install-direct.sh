@@ -79,7 +79,7 @@ step() { # step CMD...: the command shown, run, its status shown and returned
 }
 
 main() {
-  local f rc live want out first other pin
+  local f rc live want out first other pin switched=0
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
@@ -167,6 +167,7 @@ main() {
     # that was live then (its record matched). With this kernel's bundle in place no such arm passes any more, so one
     # more unselect here ends that: nothing of a test kernel's is selected until this run's own arm (review, 12-07).
     if ((rc == 0 && other)); then
+      switched=1
       step "$T" unselect
       rc=$?
     fi
@@ -176,7 +177,10 @@ main() {
     # the stock loader shown in place, a test kernel's is taken back (test-kernel unselect leaves any other kind). If
     # the stock can't be shown either, the live loader is something else or unread: nothing more is changed, and
     # ref-loader's words above say what to do before any restart.
-    if "$RL" verify-recipe > /dev/null 2>&1; then
+    if ((switched)); then
+      # The bundle is this kernel's now, and the unselect after the switch failed (an arm holding the lock, say).
+      echo "install-direct: this kernel's bundle IS installed (sha256 $want), but a selection for the next boot could not be taken back. Selected now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). If that is another test kernel, it would boot on a bundle that isn't its own: DO NOT RESTART before 'sleep-test status' shows no such selection ('sleep-test restore' clears it and puts the stock loader back)"
+    elif "$RL" verify-recipe > /dev/null 2>&1; then
       step "$T" unselect || echo "install-direct: a selection for the next boot could NOT be taken back"
     elif ((other)) && "$RL" status 2> /dev/null | head -n 1 | grep -q ": the bundle ref-loader installed"; then
       echo "install-direct: the live second stage is still the other bundle ref-loader installed: it boots what it booted before. This kernel isn't selected and can't be (sleep-test arm asks for its own bundle)"
