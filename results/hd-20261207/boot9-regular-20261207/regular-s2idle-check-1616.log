@@ -1,0 +1,37 @@
+16:21:35.390 start: kernel 7.3.0-4-1-ARCH; mem_sleep [s2idle]; rng_current apple-sep; ac=0 battery=67%
+16:21:35.412 before hwrng: 128 bytes rc=0 in 15895 us; sensor=online touchid=ready sleep=awake sleeps=0
+16:21:35.940 before hwrng: 128 bytes rc=0 in 20597 us; sensor=online touchid=ready sleep=awake sleeps=0
+16:21:36.469 before hwrng: 128 bytes rc=0 in 19997 us; sensor=online touchid=ready sleep=awake sleeps=0
+16:21:36.979 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+rtcwake: wakeup from "freeze" using rtc1 at Mon Dec  7 15:21:53 2026
+16:21:52.896 rtcwake returned 0
+16:21:52.917 after hwrng: 128 bytes rc=0 in 19664 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:53.441 after hwrng: 128 bytes rc=0 in 18582 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:53.974 after hwrng: 128 bytes rc=0 in 23106 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:54.507 after hwrng: 128 bytes rc=0 in 22678 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:55.046 after hwrng: 128 bytes rc=0 in 23899 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:55.582 after hwrng: 128 bytes rc=0 in 24449 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:56.118 after hwrng: 128 bytes rc=0 in 23696 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:56.650 after hwrng: 128 bytes rc=0 in 21208 us; sensor=online touchid=ready sleep=awake sleeps=1
+16:21:57.160 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+== the kernel's lines since the start
+[  311.332024] kernel: PM: suspend entry (s2idle)
+[  312.054774] kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+[  312.055421] kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+[  312.062586] kernel: PM: suspend exit
+== the installer
+everything of s2rhd is in place
+rc=0
+recorded for sleep-test arm: s2rhd runs on the bundle sha256 9886c033a1f6f4658b4a1fc076d6f0dbcf1e9b29fd29acb0a42a506be69acf04
+$ /usr/local/lib/sleep-drain/sleep-test arm s2rhd
+armed: the next boot is aurora-test-s2rhd
+rc=0
+s2rdw	7.3.0-s2rdw	in grub.cfg; safe entry: in grub.cfg
+s2rhd	7.3.0-s2rhd	in grub.cfg; safe entry: in grub.cfg, boots next
+linux-modules-cleanup.service is on this system, and what systemd would run for it leaves test kernels' module trees alone: the drop-in's command and no other (/etc/systemd/system/linux-modules-cleanup.service.d/sleep-drain-test-kernels.conf is there)
+7.3.0-4-1-ARCH
+7.3.0-s2rdw
+7.3.0-s2rhd
+install-direct: done. The next boot is the experimental kernel s2rhd through the aura bundle.
+install-direct: exit status 0; the transcript is /var/log/sleep-drain/install-direct-20261207T162157-75dzik.log
+installer exit 0

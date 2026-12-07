@@ -1,0 +1,60 @@
+16:28:27.345 start: open platform processors core; kernel 7.3.0-s2rhd; mem_sleep s2idle [deep]; ac=0 battery=65%; lid closed: false
+16:28:27.366 before lid=false hwrng: 128 bytes rc=0 in 14706 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+16:28:27.900 before lid=false hwrng: 128 bytes rc=0 in 26332 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+16:28:28.435 before lid=false hwrng: 128 bytes rc=0 in 21769 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+16:28:28.963 == platform: alarm on rtc1 in 90 s: status 0
+16:28:28.965 pm_test reads none core processors [platform] devices freezer
+16:28:34.965 platform: the write of mem returned 0 after 5965 ms; lid closed: false
+16:28:34.986 after-platform lid=false hwrng: 128 bytes rc=0 in 15693 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:35.419 after-platform lid=false hwrng: 128 bytes rc=0 in 22883 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:35.865 after-platform lid=false hwrng: 128 bytes rc=0 in 26437 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:36.307 after-platform lid=false hwrng: 128 bytes rc=0 in 22123 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:36.745 after-platform lid=false hwrng: 128 bytes rc=0 in 18189 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:37.184 after-platform lid=false hwrng: 128 bytes rc=0 in 21488 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+16:28:37.601 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+16:28:37.803 platform: 6 of 6 reads answered
+16:28:37.850 == processors: alarm on rtc1 in 90 s: status 0
+16:28:37.851 pm_test reads none core [processors] platform devices freezer
+16:28:43.956 processors: the write of mem returned 0 after 6091 ms; lid closed: false
+16:28:43.976 after-processors lid=false hwrng: 128 bytes rc=0 in 15578 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:44.404 after-processors lid=false hwrng: 128 bytes rc=0 in 18692 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:44.842 after-processors lid=false hwrng: 128 bytes rc=0 in 19176 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:45.282 after-processors lid=false hwrng: 128 bytes rc=0 in 23385 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:45.728 after-processors lid=false hwrng: 128 bytes rc=0 in 28617 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:46.169 after-processors lid=false hwrng: 128 bytes rc=0 in 20861 us; sensor=online touchid=ready sleep=awake sleeps=2 unhandled=0
+16:28:46.584 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+16:28:46.787 processors: 6 of 6 reads answered
+16:28:46.829 == core: alarm on rtc1 in 90 s: status 0
+16:28:46.830 pm_test reads none [core] processors platform devices freezer
+16:28:52.760 core: the write of mem returned 0 after 5913 ms; lid closed: false
+16:28:52.778 after-core lid=false hwrng: 128 bytes rc=0 in 12221 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:53.213 after-core lid=false hwrng: 128 bytes rc=0 in 25517 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:53.653 after-core lid=false hwrng: 128 bytes rc=0 in 21885 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:54.090 after-core lid=false hwrng: 128 bytes rc=0 in 17223 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:54.533 after-core lid=false hwrng: 128 bytes rc=0 in 28164 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:54.973 after-core lid=false hwrng: 128 bytes rc=0 in 22087 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:55.388 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+16:28:55.590 core: 6 of 6 reads answered
+16:28:55.631 end lid=false hwrng: 128 bytes rc=0 in 16852 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:56.663 end lid=false hwrng: 128 bytes rc=0 in 19003 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:57.700 end lid=false hwrng: 128 bytes rc=0 in 22076 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:58.751 end lid=false hwrng: 128 bytes rc=0 in 26664 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:28:59.798 end lid=false hwrng: 128 bytes rc=0 in 25656 us; sensor=online touchid=ready sleep=awake sleeps=3 unhandled=0
+16:29:00.815 A2I_CONTROL 0x00020001 (host to enclave: empty) I2A_CONTROL 0x00020001 (enclave to host: empty)
+== the kernel's lines since the start
+[  105.795207] kernel: PM: suspend entry (deep)
+[  111.751925] kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+[  111.752528] kernel: PM: suspend debug: Waiting for 5 second(s).
+[  111.753409] kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+[  111.759020] kernel: PM: suspend exit
+[  114.659041] kernel: PM: suspend entry (deep)
+[  120.743189] kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+[  120.743827] kernel: PM: suspend debug: Waiting for 5 second(s).
+[  120.745078] kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+[  120.751908] kernel: PM: suspend exit
+[  123.642205] kernel: PM: suspend entry (deep)
+[  124.540137] kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+[  124.541060] kernel: PM: suspend debug: Waiting for 5 second(s).
+[  124.542035] kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+[  124.547130] kernel: PM: suspend exit
+16:29:01.032 end, lid closed: false; dead=0

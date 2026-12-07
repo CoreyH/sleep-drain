@@ -129,7 +129,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   after"). Since 12-07, 15:30 (the fourth form) a request the enclave never read in those 35 s is a refused
   sleep, not a panic: record 0x33, the Mac resumes, the journal has the last 32 messages to and from the
   enclave and two minutes of what its mailbox and power word did, and no further deep sleep is staged in
-  that boot (restart after it). `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
+  that boot (restart after it). Since 12-07, 16:20 (the fifth form) it also adds the gpio power domain to the enclave's
+  node in the live tree, so that `apple_sep` keeps it on through a sleep (`apple_sleep.sep_gpio=0` on the command line
+  leaves the tree alone); that changes the kernel image, which the installer replaces only from another kernel's boot. `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
   panic. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME [--remove OTHER]]`: the helper and the rule,

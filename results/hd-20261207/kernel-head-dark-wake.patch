@@ -615,7 +615,7 @@ index d3fb021fbedd..2601dc24c5e0 100644
  	.smc_before_peers = true,
  	.enclave_first = true,
 diff --git i/drivers/soc/apple/sleep.c w/drivers/soc/apple/sleep.c
-index 124160f88973..5e877af6f2a4 100644
+index 124160f88973..7407d4ceb576 100644
 --- i/drivers/soc/apple/sleep.c
 +++ w/drivers/soc/apple/sleep.c
 @@ -5978,7 +5978,7 @@ static void sleep_spmi_sources_report(struct apple_sleep *s)
@@ -864,6 +864,72 @@ index 124160f88973..5e877af6f2a4 100644
  	/*
  	 * Deep becomes the default sleep state, unless mem_sleep_default= chose another or the
  	 * device tree leaves out a part it needs.
+@@ -11680,6 +11896,65 @@ static struct platform_driver apple_sleep_driver = {
+ 	},
+ 	.probe = apple_sleep_probe,
+ };
++/*
++ * local debug (sleep-drain, fifth form): on T6000 the enclave's node lists one power domain, its own, where
++ * T8103, T8112, T8122, T8132 and T8140 list two (<&ps_sep>, <&ps_gpio>). apple_sep keeps every listed domain
++ * on through a sleep's noirq phase only where there is more than one (sep_pm_keep_domains(): "once one of
++ * them is switched off, it stops reading its mailbox for good"), so here the gpio domain goes off with its
++ * last user in every deep-sleep entry and comes back in t6000_before_enclave(), right before the request.
++ * This adds the gpio domain to the live tree's node before apple_sep (a module) can probe, as the other
++ * SoCs' trees have it. No register is written here. apple_sleep.sep_gpio=0 leaves the tree alone.
++ */
++static bool sleep_dbg_sep_gpio = true;
++module_param_named(sep_gpio, sleep_dbg_sep_gpio, bool, 0444);
++
++static int __init sleep_dbg_sep_gpio_init(void)
++{
++	struct device_node *sep, *np, *gpio = NULL;
++	struct property *new;
++	const __be32 *old;
++	const char *label;
++	__be32 *val;
++	int len, ret;
++
++	if (!sleep_dbg_sep_gpio || !of_machine_is_compatible("apple,t6000"))
++		return 0;
++	sep = of_find_compatible_node(NULL, NULL, "apple,sep");
++	if (!sep)
++		return 0;
++	old = of_get_property(sep, "power-domains", &len);
++	for_each_node_with_property(np, "#power-domain-cells") {
++		if (!of_property_read_string(np, "label", &label) && !strcmp(label, "gpio")) {
++			gpio = np;	/* keeps the loop's reference */
++			break;
++		}
++	}
++	if (!old || len != sizeof(__be32) || !gpio || !gpio->phandle) {
++		pr_warn("apple-sleep: local debug: the enclave's node left alone (power-domains %d bytes, gpio domain %s)\n",
++			old ? len : -1, gpio ? "found" : "not found");
++		goto out;
++	}
++	new = kzalloc(sizeof(*new), GFP_KERNEL);
++	val = kcalloc(2, sizeof(*val), GFP_KERNEL);
++	if (!new || !val || !(new->name = kstrdup("power-domains", GFP_KERNEL))) {
++		kfree(val);
++		kfree(new);
++		goto out;
++	}
++	val[0] = old[0];
++	val[1] = cpu_to_be32(gpio->phandle);
++	new->value = val;
++	new->length = 2 * sizeof(*val);
++	ret = of_update_property(sep, new);
++	pr_info("apple-sleep: local debug: the enclave's node now lists the gpio domain beside its own (%pOF), as T8103's does: %d\n",
++		gpio, ret);
++out:
++	of_node_put(gpio);
++	of_node_put(sep);
++	return 0;
++}
++postcore_initcall(sleep_dbg_sep_gpio_init);
++
+ builtin_platform_driver(apple_sleep_driver);
+ 
+ #if IS_ENABLED(CONFIG_APPLE_SOC_SLEEP_KUNIT_TEST)
 diff --git i/include/linux/soc/apple/mailbox.h w/include/linux/soc/apple/mailbox.h
 index 35ee4ed03d7d..c8a5556f4706 100644
 --- i/include/linux/soc/apple/mailbox.h

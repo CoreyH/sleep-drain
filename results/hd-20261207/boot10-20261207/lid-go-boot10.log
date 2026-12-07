@@ -1,0 +1,19 @@
+16:32:48.179 start: delays 1.4 5 5 5 5; kernel 7.3.0-s2rhd; ac=0 battery=64%; lid closed: false
+16:35:25.314 lid closed
+16:35:26.780 run 1: 1.4 s waited, lid closed: true, starting go 30
+16:35:59.215 run 1: rc=0 after 32368 ms, lid closed: true: go 30: WOKE after 33 s: boot object resumes 1 -> 2; wake source: NUB.SPMISw3IRQ
+16:35:59.222 run 1: sleep request read after 29 us, answered after 13706 us; outbox empty before it: 1
+16:36:04.271 run 2: 5 s waited, lid closed: true, starting go 30
+16:36:36.212 run 2: rc=0 after 31890 ms, lid closed: true: go 30: WOKE after 32 s: boot object resumes 2 -> 3; wake source: NUB.SPMISw3IRQ
+16:36:36.219 run 2: sleep request read after 29 us, answered after 13685 us; outbox empty before it: 1
+16:36:41.262 run 3: 5 s waited, lid closed: true, starting go 30
+16:37:13.225 run 3: rc=0 after 31920 ms, lid closed: true: go 30: WOKE after 32 s: boot object resumes 3 -> 4; wake source: NUB.SPMISw3IRQ
+16:37:13.232 run 3: sleep request read after 29 us, answered after 13688 us; outbox empty before it: 1
+16:37:18.285 run 4: 5 s waited, lid closed: true, starting go 30
+16:37:49.982 run 4: rc=0 after 31632 ms, lid closed: true: go 30: WOKE after 31 s: boot object resumes 4 -> 5; wake source: NUB.SPMISw3IRQ
+16:37:49.990 run 4: sleep request read after 29 us, answered after 13705 us; outbox empty before it: 1
+16:37:55.040 run 5: 5 s waited, lid closed: true, starting go 30
+16:38:26.998 run 5: rc=0 after 31902 ms, lid closed: true: go 30: WOKE after 31 s: boot object resumes 5 -> 6; wake source: NUB.SPMISw3IRQ
+16:38:27.006 run 5: sleep request read after 30 us, answered after 13730 us; outbox empty before it: 1
+16:38:27.015 done: 5 runs started, 0 with a status that isn't 0; waiting for the lid to open
+16:39:05.411 lid closed: false: the inhibitor ends

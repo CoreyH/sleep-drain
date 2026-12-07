@@ -62,8 +62,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   request (`notes-after-restart5.txt`, `decode-after-restart5.txt`: stamp 0x11, attempt 1), the other four
   never ran. `journal-boot5-end.txt`: the kernel's and logind's lines up to it. `lock-events-boot5.txt`: the
   lock screen's, the fingerprint daemon's and the helper's lines between the lid event and the sleep, picked
-  from the full journal by hand (the user's name taken out). `lid-probe.sh`: the awake
-  probe of the enclave under a closed lid (not run yet).
+  from the full journal by hand (the user's name taken out). (The awake probe's script moved to
+  `boot7-20261207/`, where it ran.)
 - `boot6-20261207/`: the sixth boot, the fourth form (RESEARCH.md, "The refused sleep's account").
   `lid-go-boot6.log`, `go30-boot6-1.out`: one timed sleep 1.4 s after a lid close, refused after the enclave
   left its request unread for 35 s. `lid-go-boot6-postmortem-{now,later}.txt`: the driver's account at the
@@ -74,6 +74,22 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `hwrng-read-boot6-lidopen.log`: five root reads of the enclave's random source four minutes after the lid
   opened, all empty (the script as filed writes to its standard output only; as run it made the log itself, as root).
   `status-boot6.txt`: the helper's status before the run.
+- `boot7-20261207/`: the seventh boot, the fourth form (RESEARCH.md, "The cause: the gpio power domain goes
+  off under the enclave"). `lid-probe.sh`, `lid-probe-boot7.log`: the awake probe through a two-minute lid
+  close, every read answered (the script as filed writes to its standard output only; as run it made its
+  log itself, as root). `lid-refuse-boot7-open-refuse_late.log`: one entry refused at the driver's last
+  check, lid open, by the first version of `lid-refuse.sh` (`boot8-20261207/` has the script): no read
+  answered after it. `sep-mbox-peek.c`, `sep-mbox-peek-boot7-after-refuse-open.txt`: the mailbox's two
+  control words, read-only through /dev/mem, after that.
+- `boot8-20261207/`: `lid-refuse.sh` and `lid-refuse-boot8-open-ladder.log`: the PM core's test levels in
+  turn, lid open: freezer and devices leave the enclave answering, platform doesn't.
+- `boot9-regular-20261207/`: the regular kernel. `regular-s2idle-check.sh` and its log: the enclave answers
+  after a 15 s s2idle sleep; then the installer's last lines for the fifth form.
+- `boot10-20261207/`: the fifth form. `lid-refuse-boot10-open-ladder.log` (platform, processors, core: all
+  answered), `lid-refuse-boot10-open-refuse_late.log` (answered), `go30-boot10-open-1.out` (a timed sleep,
+  lid open: woke), `lid-go-boot10.log` and `go30-boot10-{1..5}.out` (five timed sleeps under one lid close:
+  all woke), `journal-boot10.txt` (the fixup's line from the boot, then the kernel's and logind's lines,
+  16:28 to 16:39), `journal-boot10-lid.txt` (three plain lid closes, 16:47 to 16:51: all slept and woke).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
   sleep is refused, and after the resume the driver logs the last 32 messages either way with their times
@@ -84,3 +100,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   after a sleep that didn't wake it stops and saves the kernel's lines twice, at once and after 135 s.
   Reading the dump: a "tx" line is a send attempted (written before the mailbox call), and if every line
   reads "after the request" the table of 32 has lost what came before it.
+- Since 12-07, 16:20, its fifth form (RESEARCH.md, "A sleep entry that stops short leaves the enclave deaf"):
+  the fourth form plus one initcall in `sleep.c` that adds the gpio power domain to the enclave's node in the
+  live tree on T6000 (`power-domains = <&ps_sep>, <&ps_gpio>`, as T8103's tree has it), so that `apple_sep`
+  keeps that domain on through a sleep's noirq phase. `apple_sleep.sep_gpio=0` on the command line leaves the
+  tree alone. Its package is a6fe190e; the fourth form's was 0cfba116.

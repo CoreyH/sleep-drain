@@ -1,0 +1,62 @@
+15:55:42.057 start: open refuse_late; kernel 7.3.0-s2rhd; mem_sleep s2idle [deep]; ac=0 battery=74%; lid closed: false
+15:55:42.080 before lid=false hwrng: 128 bytes rc=0 in 15242 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+15:55:42.606 before lid=false hwrng: 128 bytes rc=0 in 18726 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+15:55:43.143 before lid=false hwrng: 128 bytes rc=0 in 19780 us; sensor=online touchid=ready sleep=awake sleeps=0 unhandled=0
+15:55:43.675 alarm on rtc1 in 90 s: status 0
+15:55:43.676 refuse_late reads Y
+15:55:44.649 the write of mem returned 1 after 940 ms: /home/corey/.local/share/sleep-drain/hd-20261207/lid-refuse.sh: line 55: echo: write error: Device or resource busy; lid closed: false
+15:55:44.652 after: refuse_late reads N, pm_test [none] core processors platform devices freezer
+15:55:48.900 after lid=false hwrng: 0 bytes rc=124 in 4240079 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:55:51.358 after lid=false hwrng: 0 bytes rc=1 in 2045952 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:55:55.451 after lid=false hwrng: 0 bytes rc=124 in 3669857 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:55:57.884 after lid=false hwrng: 0 bytes rc=1 in 2008680 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:01.309 after lid=false hwrng: 0 bytes rc=124 in 3005054 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:03.772 after lid=false hwrng: 0 bytes rc=1 in 2043447 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:06.204 after lid=false hwrng: 0 bytes rc=1 in 2016730 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:08.635 after lid=false hwrng: 0 bytes rc=1 in 2012998 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:11.580 after lid=false hwrng: 0 bytes rc=1 in 2521111 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:15.002 after lid=false hwrng: 0 bytes rc=124 in 3003704 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:17.468 after lid=false hwrng: 0 bytes rc=1 in 2046679 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:19.900 after lid=false hwrng: 0 bytes rc=1 in 2012417 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:21.097 after lid=false hwrng: 0 bytes rc=1 in 778235 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:23.533 after lid=false hwrng: 0 bytes rc=1 in 2018701 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:28.457 after lid=false hwrng: 0 bytes rc=124 in 4507645 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:30.888 after lid=false hwrng: 0 bytes rc=1 in 2014309 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:33.322 after lid=false hwrng: 0 bytes rc=1 in 2015584 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:35.753 after lid=false hwrng: 0 bytes rc=1 in 2011717 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:39.175 after lid=false hwrng: 0 bytes rc=124 in 3004796 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:41.643 after lid=false hwrng: 0 bytes rc=1 in 2048541 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:44.073 after lid=false hwrng: 0 bytes rc=1 in 2011208 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:46.506 after lid=false hwrng: 0 bytes rc=1 in 2015681 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:48.937 after lid=false hwrng: 0 bytes rc=1 in 2011383 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:52.360 after lid=false hwrng: 0 bytes rc=124 in 3006282 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:54.826 after lid=false hwrng: 0 bytes rc=1 in 2045705 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:57.257 after lid=false hwrng: 0 bytes rc=1 in 2018478 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:56:59.688 after lid=false hwrng: 0 bytes rc=1 in 2012686 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:02.506 after lid=false hwrng: 0 bytes rc=1 in 2398936 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:05.932 after lid=false hwrng: 0 bytes rc=124 in 3004547 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:08.393 after lid=false hwrng: 0 bytes rc=1 in 2042432 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:10.826 after lid=false hwrng: 0 bytes rc=1 in 2013537 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:13.257 after lid=false hwrng: 0 bytes rc=1 in 2011441 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:15.690 after lid=false hwrng: 0 bytes rc=1 in 2014091 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:19.116 after lid=false hwrng: 0 bytes rc=124 in 3005175 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:21.577 after lid=false hwrng: 0 bytes rc=1 in 2043136 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:24.009 after lid=false hwrng: 0 bytes rc=1 in 2012928 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:26.441 after lid=false hwrng: 0 bytes rc=1 in 2015128 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:28.875 after lid=false hwrng: 0 bytes rc=1 in 2017271 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:32.300 after lid=false hwrng: 0 bytes rc=124 in 3006257 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:34.761 after lid=false hwrng: 0 bytes rc=1 in 2043794 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:37.193 end lid=false hwrng: 0 bytes rc=1 in 2011464 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:40.266 end lid=false hwrng: 0 bytes rc=1 in 2054023 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:44.291 end lid=false hwrng: 0 bytes rc=124 in 3006308 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:47.369 end lid=false hwrng: 0 bytes rc=1 in 2061446 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+15:57:50.442 end lid=false hwrng: 0 bytes rc=1 in 2054407 us; sensor=online touchid=ready sleep=awake sleeps=1 unhandled=0
+== the kernel's lines since the start
+Dec 07 15:55:43.712399 kernel: PM: suspend entry (deep)
+Dec 07 15:55:44.639467 kernel: apple-dcp 38bc00000.dcp: dcp_poweroff() done
+Dec 07 15:55:44.640355 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+Dec 07 15:55:44.640463 kernel: apple-sleep 28e080000.sleep-controller: test: refused at the last check (refuse_late)
+Dec 07 15:55:44.641381 kernel: apple-dcp 38bc00000.dcp: dcp_poweron() starting
+Dec 07 15:55:44.648740 kernel: PM: suspend exit
+Dec 07 15:55:46.663748 kernel: apple_sep 396400000.sep: hwrng: read produced nothing (ETIMEDOUT); further failures will not be logged
+15:57:51.470 end, lid closed: false
