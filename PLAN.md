@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-04. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-07. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,24 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-07, 11:30: untraced the head sleeps (3 of 3); traced at level 2 its fourth sleep ended at the
+enclave's request, unread** (RESEARCH.md, "The PR's head of 12-07 sleeps and wakes untraced";
+`results/hd-20261207/boot1-20261207/`). The trace is now the suspect for the enclave's timeouts, this
+morning's lid run included. The next boot of `s2rhd` (armed), **everything at level 0** until the last step:
+- `sleep-test status`, `dark-crumbs names` and `syms` (a detail record needs them), `notes` saved.
+- `go 30` twice, untraced: the boot is as the last one was.
+- Corey's lid-and-charger run, untraced: on battery, lid closed, 30 s, the charger in, a minute, lid open.
+  A wake at the lid is the result upstream's head is owed. The dark login screen: `notes` and `decode` after
+  the restart say where (0xb1 untraced would put the enclave's timeout on the dark wake after all).
+- If it woke: `go 30` four more times (a fourth and later untraced sleep in one boot on this head).
+- Last, since it may end the boot: `trace 1`, `go 30`, and no second traced sleep after it. Level 1 has the
+  crumbs' SPMI writes without the one-at-a-time order. One traced sleep per boot, at the same place after
+  the same untraced sleeps: a level 2 right after a level 1 that woke would be one sleep later, and which
+  sleep of the boot it is may itself matter. Level 2 at that place is another boot's, if the answer is
+  still wanted then.
+- Then the row for the PR (an OK from Corey first): the untraced sleeps at 784a855d on aura 1.0.0b20, the
+  lid run's result, RyanTheTide's two questions answered.
 
 **2026-12-07, 10:30: the PR's head of 12-07 is built with the trace, with a bundle of its own** (RESEARCH.md,
 "The PR's head of 12-07 with the trace"; `results/hd-20261207/`). The block below still holds from its second

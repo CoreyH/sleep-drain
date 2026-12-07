@@ -1,0 +1,12 @@
+Dec 07 11:02:34.775285 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 6790 ms held, valid floor 0 published
+Dec 07 11:02:34.984251 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=87% sum=103% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 07 11:02:38.651289 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+Dec 07 11:02:38.652020 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 168)
+Dec 07 11:02:39.765279 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 4780 ms held, valid floor 0 published
+Dec 07 11:02:40.574238 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=100% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:02:41.447281 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 872 ms held, valid floor 0 published
+Dec 07 11:02:41.729362 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=94% sum=98% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:02:42.914296 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1184 ms held, valid floor 0 published
+Dec 07 11:02:43.411243 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=59% sum=93% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 07 11:02:50.559280 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 7148 ms held, valid floor 0 published
+Dec 07 11:02:51.606247 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=96% sum=102% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001

@@ -1,0 +1,5 @@
+11:00:19
+go 30: starting (sleep-test 5613-1796637619); trace: level 0, the next deep sleep a dry run: N
+go 30: WOKE after 15 s: boot object resumes 0 -> 1; wake source: SMC.OutboxNotEmpty
+rc=0
+11:00:34
