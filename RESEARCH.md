@@ -5521,7 +5521,9 @@ What it added:
 **For upstream** the change is either the line in the node or the pin controller's syscore mark in
 `sleep-t6000.h`, as T6020 and T8103 have it: theirs to choose. As the line, it is in `t600x-die0.dtsi`'s `sep` node, `power-domains = <&ps_sep>,
 <&ps_gpio>;`, after which `t6000_before_enclave()` has nothing left to do; whether T602x and T604x want
-the same is theirs to say. A comment with the table above is drafted for Corey's OK.
+the same is theirs to say. The comment with both tables, the two covers T6000 lacks and the withdrawn lead
+was posted at 15:54 UTC with Corey's OK ("yes, post it"): aurora-silicon/linux#3534,
+issuecomment-7487703535. The PR was still open at 784a855d, with nothing new since olivergreg's rows.
 
 ### The refused sleep's account: the host sent the enclave nothing for 38 s before the request, and the enclave stayed deaf with the system awake and the lid open again (2026-12-07, 15:30-15:40)
 

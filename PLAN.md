@@ -65,13 +65,14 @@ domain goes off under the enclave"; `results/hd-20261207/boot7-20261207/` to `bo
 its fifth form (package a6fe190e): the enclave's node gets the gpio domain in the live tree, as the other
 SoCs' trees list it. The block below is done or overtaken. Next, in this order:
 - **Plain lid closes on the fifth form** (logind's suspend, the hooks, no alarm; wake by opening): done,
-  3 of 3 (16:47 to 16:51). Next a lid close with the charger plugged in under it (the dark wake and
+  3 of 3 (16:47 to 16:51). Next (tomorrow) a lid close with the charger plugged in under it (the dark wake and
   the re-entry: the failure of 12-03 that started this), and a night.
-- **The upstream comment**, with Corey's OK: the table (the platform level and `refuse_late` kill the
-  enclave with the lid open; with `<&ps_gpio>` in the node they don't, and closed-lid sleeps work), the
-  one-line change to `t600x-die0.dtsi`, and that the earlier lead (`rng_sleep_prepare()`, Touch ID) is
-  withdrawn: the host sent the enclave nothing in the 38 s before the failing request. It answers
-  olivergreg's fprintd lead too. One comment.
+- **The upstream comment** is posted (15:54 UTC, Corey's "yes, post it"; aurora-silicon/linux#3534,
+  issuecomment-7487703535). Watch the thread: which form upstream wants (the node's second domain, or the
+  pin controller's syscore mark in `sleep-t6000.h` as T6020 and T8103 have it), and whether anyone's
+  unmodified build goes deaf after `pm_test` platform. A further post needs a new OK.
+- **Tomorrow (Corey, 12-07: "we'll have to do the next tests tomorrow"):** the charger under a closed lid
+  (close on battery, 30 s, plug in, a minute, unplug, 30 s, open), then more lid closes for the count.
 - **A proper build of the fix**: the line in the `.dtsi` instead of the initcall, which needs a bundle with
   the new trees (`install-direct.sh` takes a bundle per build), once upstream has said how it wants it.
 - **Why the lid matters** is open: what the enclave does with the gpio domain, and how often with the lid
