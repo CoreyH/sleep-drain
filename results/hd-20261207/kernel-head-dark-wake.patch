@@ -110,7 +110,7 @@ index eff85975f5ab..fdec08a2003a 100644
  {
  	unsigned long flags;
 diff --git i/drivers/soc/apple/pm_shim.c w/drivers/soc/apple/pm_shim.c
-index b4e622a885a3..bde42c230997 100644
+index b4e622a885a3..a1f4a5456a65 100644
 --- i/drivers/soc/apple/pm_shim.c
 +++ w/drivers/soc/apple/pm_shim.c
 @@ -232,6 +232,8 @@ static struct sep_pm_commit {
@@ -151,7 +151,7 @@ index b4e622a885a3..bde42c230997 100644
  
  	sep_pm_commit_take_rx(c, true);
  	/* No SLEEP sent yet: drain what was already waiting. */
-@@ -346,9 +363,26 @@ static int sep_pm_commit_stop(void *data)
+@@ -346,9 +363,28 @@ static int sep_pm_commit_stop(void *data)
  	if (c->answered && c->reply_result)
  		ret = -EREMOTEIO;
  	/* Native cmsgSLEEP errors/abort/timeout are fatal, never cancellation. */
@@ -163,14 +163,16 @@ index b4e622a885a3..bde42c230997 100644
 +		 * enclave sent (0xff: none). The flags: 1 answered, 2 DEV_DISABLE, 4 the wait ran
 +		 * out, 8 the enclave has read everything sent to it (the request too), 0x10 it
 +		 * sent something before the request that waited here, 0x20 something after it,
-+		 * 0x40 more than one such message, 0x80 this layout.
++		 * 0x40 more than one such message, 0x80 this layout. The mailbox is read for bit
++		 * 8 only with the domain reading on, as the wait above leaves it alone otherwise.
 +		 */
 +		u8 other = c->dbg_before || c->dbg_after ? c->dbg_ep : 0xff;
++		bool up = !(c->state & SEP_PS_DEV_DISABLE) && FIELD_GET(SEP_PS_ACTUAL, c->state);
 +
 +		pm_dark_detail(0x31, -ret, c->state, c->answered ? c->reply_result : other,
 +			       (c->answered ? 1 : 0) | (c->state & SEP_PS_DEV_DISABLE ? 2 : 0) |
 +			       (c->answer_us >= SEP_PM_TIMEOUT_US ? 4 : 0) |
-+			       (apple_mbox_send_empty(c->mbox) ? 8 : 0) |
++			       (up && apple_mbox_send_empty(c->mbox) ? 8 : 0) |
 +			       (c->dbg_before ? 0x10 : 0) | (c->dbg_after ? 0x20 : 0) |
 +			       (c->dbg_before + c->dbg_after > 1 ? 0x40 : 0) | 0x80);
  		panic("SEP SLEEP failed after send: ret %d reply_valid %d result %#x state %#x",
@@ -179,7 +181,7 @@ index b4e622a885a3..bde42c230997 100644
  	/*
  	 * Native success-only receive close. No mailbox access follows it. The
  	 * held RX IRQ adapts native workloop exclusion; access-until-close is
-@@ -358,8 +392,11 @@ static int sep_pm_commit_stop(void *data)
+@@ -358,8 +394,11 @@ static int sep_pm_commit_stop(void *data)
  	c->gate_ret = readl_poll_timeout_atomic(c->ps, c->state, sep_ps_down(c->state),
  						SEP_PM_POLL_US, SEP_PM_TIMEOUT_US);
  	c->gate_valid = true;
@@ -193,7 +195,7 @@ index b4e622a885a3..bde42c230997 100644
  	return 0;
  }
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
-index d3fb021fbedd..36052192ed13 100644
+index d3fb021fbedd..2601dc24c5e0 100644
 --- i/drivers/soc/apple/sleep-t6000.h
 +++ w/drivers/soc/apple/sleep-t6000.h
 @@ -1750,6 +1750,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
@@ -205,7 +207,42 @@ index d3fb021fbedd..36052192ed13 100644
  	t6000_wdt_arm(s, 125);
  
  	/* 10. Final PMGR, clock, fabric p-state and SIO state for the S2R sequencer */
-@@ -2076,7 +2078,7 @@ static const struct apple_sleep_soc t6000_sleep_soc = {
+@@ -1766,7 +1768,11 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+ 
+ 	/* 12. Every interrupt line masked here, so the timer's is the last write */
+ 	t6000_aic_mask_all();
+-	sleep_note(s, 0x7c);
++	/*
++	 * local: no note 0x7c here. With the notes on (they are off upstream) it would be an SPMI
++	 * exchange after the late state, the alarm's vector and the mask, where "the timer's is
++	 * the last write"; nothing has run that. 0x7a stays the last note of an entry.
++	 */
+ 	t6000_wdt_arm(s, 150);
+ }
+ 
+@@ -1777,7 +1783,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+ 	u32 val;
+ 	u64 qval;
+ 
+-	sleep_note(s, 0x7b);
++	/* local: note 0x7b moved below, to where the clocks of the late state are back */
+ 	/* For the rest of the wake, until .finish puts WD1 back */
+ 	t6000_wdt_arm(s, T6000_WDT_WAKE_SECS);
+ 
+@@ -1841,6 +1847,12 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+ 		}
+ 		t->late_state_saved = false;
+ 	}
++	/*
++	 * local: the wake's note, here and not at the function's start: the late state has the
++	 * NUB's clock generator at its sleep value until the lines above, and whether the PMU's
++	 * SPMI controller runs from it isn't known. It now says "woken, and the clocks are back".
++	 */
++	sleep_note(s, 0x7b);
+ 
+ 	/*
+ 	 * The complexes' targets. AFR's was already 0 when the commit read it, after the GPU's
+@@ -2076,7 +2088,7 @@ static const struct apple_sleep_soc t6000_sleep_soc = {
  	.boot_wfi_delay_ms = 3,
  	/* The safety net is WD1, owned from .begin through .end. */
  	.wdt_wd1 = true,

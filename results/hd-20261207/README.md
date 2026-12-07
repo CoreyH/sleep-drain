@@ -16,7 +16,10 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
     0x20 one after it, 0x40 more than one. With no answer the third value is the endpoint of one such message
     (the first after the request, or without one the last before it; 0xff: none).
   - `drivers/soc/apple/mailbox.c`, `include/linux/soc/apple/mailbox.h`: `apple_mbox_send_empty()`, a read of
-    the outbox's control word for that bit.
+    the outbox's control word for that bit, made only with the enclave's domain reading on.
+  - `drivers/soc/apple/sleep-t6000.h`, beside the notes' switch: this head's note 0x7c (after the entry's last
+    steps) is taken out, and the wake's note 0x7b comes after the late state's clocks are put back, not
+    before. Upstream has the notes off for T6000, so neither place has run with an SPMI exchange in it.
 - `package.sha256`: the package `direct/install-direct.sh s2rhd` installs
   (`~/.local/share/sleep-drain/hd-20261207/`, built by its `build.sh`, which refuses a tree that isn't that
   head with exactly this patch). The config is the one of 12-04 through `olddefconfig`, with the PM core's

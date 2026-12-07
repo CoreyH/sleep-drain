@@ -143,6 +143,15 @@ arm)
   st=$(/usr/local/bin/ref-loader status 2>&1) || die "ref-loader status failed: $(tail -n 1 <<< "$st")"
   [[ $(head -n 1 <<< "$st") == *": the bundle ref-loader installed"* ]] ||
     die "the live second stage isn't the bundle ref-loader installed: $(head -n 1 <<< "$st")"
+  # And it is the one this kernel was installed for: a bundle carries one build's device trees, and a name outlives a
+  # build. install-direct.sh writes the record, in a directory only root writes, when it has shown that bundle live.
+  pin=/var/lib/sleep-drain/direct/bundle-$name.sha256
+  [[ -f $pin && ! -L $pin && $(stat -c '%u' "$pin") == 0 ]] ||
+    die "no bundle is recorded for $name: run direct/install-direct.sh $name, which installs its bundle and records it"
+  want=$(tr -d '[:space:]' < "$pin")
+  [[ $want =~ ^[0-9a-f]{64}$ ]] || die "the bundle recorded for $name doesn't read as a sha256"
+  [[ $(head -n 1 <<< "$st") == "m1n1/boot.bin: sha256 $want "* ]] ||
+    die "the live second stage isn't the bundle $name was installed for (sha256 $want): $(head -n 1 <<< "$st"). install-direct.sh $name puts it in place"
   [[ -f /usr/lib/modules/7.3.0-$name/modules.dep ]] || die "that kernel's modules aren't there (7.3.0-$name)"
   grub-reboot "$ENTRY" || die "grub-reboot failed"
   env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"

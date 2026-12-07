@@ -2,7 +2,8 @@
 # As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME [--remove OTHER]]): the sleep-test helper and
 # its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw or s2rhd:
 # sleep-test's header says what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the
-# second stage swapped for the unmodified aura bundle, unless the live one already is that file. The kernel packages and
+# second stage swapped for that kernel's unmodified aura bundle, unless the live one already is that file (over another
+# bundle of ours the stock goes back first), and the bundle recorded for sleep-test arm. The kernel packages and
 # the bundle are local builds, outside the repo (below). --remove OTHER takes another experimental kernel off /boot
 # first, if it is installed: the partition (499 MiB) holds two of them, at about 75 MiB each, beside what is there.
 #
@@ -58,6 +59,7 @@ s2rhd) BUNDLE=$L/hd-20261207/boot.bin.aura-b20 ;;
 *) BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203 ;;
 esac
 T=/usr/local/bin/test-kernel
+EMPTY_SHA=e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 # of nothing: a file tar couldn't take out
 RL=/usr/local/bin/ref-loader
 LOGDIR=/var/log/sleep-drain
 
@@ -77,7 +79,7 @@ step() { # step CMD...: the command shown, run, its status shown and returned
 }
 
 main() {
-  local f rc live want out
+  local f rc live want out first other pin
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
@@ -105,6 +107,11 @@ main() {
       echo "$OTHER isn't installed: nothing to remove"
     fi
   fi
+  # Which bundle this kernel was installed for, for sleep-test arm: taken away before the kernel can change, written
+  # again below once that bundle is shown as the live second stage. A name outlives a build, and a bundle is one build's.
+  pin=/var/lib/sleep-drain/direct/bundle-$NAME.sha256
+  step install -d -o root -g root -m 755 /var/lib/sleep-drain/direct || return
+  step rm -f -- "$pin" || return
   if [[ $(uname -r) == "7.3.0-$NAME" ]]; then
     echo "this boot is $NAME itself: the kernel is left as installed"
     [[ -f /usr/lib/modules/7.3.0-$NAME/modules.dep ]] || { echo "install-direct: its modules aren't there"; return 1; }
@@ -114,26 +121,48 @@ main() {
     fi
     step "$T" install "$PKG" "$NAME" || return
   fi
+  # The kernel on /boot is the package's, whichever way it got there: a name outlives a build (s2rhd was the head of
+  # 12-03 and is the head of 12-07, both 7.3.0-s2rhd), and in a boot of NAME itself nothing above replaced it. Before
+  # the loader is touched: a bundle is built for one kernel's device trees (found in review, 2026-12-07).
+  want=$(tar --zstd -xOf "$PKG" "usr/lib/modules/7.3.0-$NAME/vmlinuz" | sha256sum | cut -d' ' -f1)
+  live=$(sha256sum < "/boot/aurora-test/$NAME/vmlinuz" | cut -d' ' -f1)
+  if [[ ${#want} != 64 || $want == "$EMPTY_SHA" || $live != "$want" ]]; then
+    echo "install-direct: /boot/aurora-test/$NAME/vmlinuz (sha256 ${live:-unread}) isn't the package's kernel (sha256 ${want:-unread})."
+    [[ $(uname -r) != "7.3.0-$NAME" ]] ||
+      echo "install-direct: this boot is an earlier build of $NAME, which can't be replaced while it runs: restart into the regular kernel and run this again."
+    echo "install-direct: the loader and the selection are left as they were"
+    return 1
+  fi
+  echo "the kernel on /boot is the package's (vmlinuz sha256 $want)"
   # The loader, before anything is selected: an interruption or a failure here leaves no selection of this run's on a
-  # loader that isn't the bundle. It is left alone only if the live file is the bundle by ref-loader's own status: that
-  # reads it from the device and fails if it can't. The hash here, through the page cache, only chooses which of the
-  # two to ask for.
+  # loader that isn't the bundle. What is live is ref-loader's own status to say: it reads the file from the device and
+  # fails if it can't. Three cases: this kernel's bundle already (left alone); another bundle ref-loader installed (a
+  # kernel's of another build: ref-loader installs only over the stock, so a test kernel's selection is taken back,
+  # the stock put back, and then this bundle installed; found in review, 2026-12-07); anything else goes to ref-loader
+  # install, which writes only over the stock it can show.
   want=$(sha256sum < "$BUNDLE" | cut -d' ' -f1)
-  live=$(sha256sum < /boot/m1n1/boot.bin | cut -d' ' -f1)
-  if [[ -n $want && $live == "$want" ]]; then
-    echo "\$ $RL status"
-    out=$("$RL" status 2>&1)
-    rc=$?
-    echo "$out"
-    echo "rc=$rc"
-    if ((rc == 0)) && [[ $(head -n 1 <<< "$out") != "m1n1/boot.bin: sha256 $want "* ]]; then
-      echo "install-direct: ref-loader's status doesn't name the bundle (sha256 $want) as the live file"
-      rc=1
-    fi
-    ((rc)) || echo "the live second stage already is the bundle (sha256 $want, read from the device): not written again"
+  [[ ${#want} == 64 && $want != "$EMPTY_SHA" ]] || { echo "install-direct: $BUNDLE can't be read: nothing more done"; return 1; }
+  echo "\$ $RL status"
+  out=$("$RL" status 2>&1)
+  rc=$?
+  echo "$out"
+  echo "rc=$rc"
+  first=$(head -n 1 <<< "$out")
+  other=0
+  if ((rc == 0)) && [[ $first == "m1n1/boot.bin: sha256 $want "*": the bundle ref-loader installed"* ]]; then
+    echo "the live second stage already is this kernel's bundle (sha256 $want, read from the device): not written again"
   else
-    step "$RL" install --recovery-checked "$BUNDLE"
-    rc=$?
+    rc=0
+    if [[ $first == "m1n1/boot.bin: sha256 "*": the bundle ref-loader installed"* ]]; then
+      other=1
+      echo "the live second stage is another bundle ref-loader installed, not this kernel's (sha256 $want): the stock goes back first"
+      step "$T" unselect && step "$RL" restore
+      rc=$?
+    fi
+    if ((rc == 0)); then
+      step "$RL" install --recovery-checked "$BUNDLE"
+      rc=$?
+    fi
   fi
   if ((rc)); then
     # The bundle isn't shown in place, and this run has selected nothing. A selection from before may be pending: with
@@ -142,6 +171,8 @@ main() {
     # ref-loader's words above say what to do before any restart.
     if "$RL" verify-recipe > /dev/null 2>&1; then
       step "$T" unselect || echo "install-direct: a selection for the next boot could NOT be taken back"
+    elif ((other)) && "$RL" status 2> /dev/null | head -n 1 | grep -q ": the bundle ref-loader installed"; then
+      echo "install-direct: the live second stage is still the other bundle ref-loader installed: it boots what it booted before. This kernel isn't selected and can't be (sleep-test arm asks for its own bundle)"
     else
       echo "install-direct: the live loader is shown neither as the bundle nor as the stock. Selected for the next boot now: $(grub-editenv /boot/grub/grubenv list 2> /dev/null | grep '^next_entry=' || echo nothing). DO NOT RESTART before ref-loader status and what it says above are dealt with"
     fi
@@ -151,6 +182,10 @@ main() {
   # clean-up as the manager would run it included (test-kernel check; exit 0 only if so). In a boot of NAME itself no
   # install above has looked at that.
   step "$T" check "$NAME" || return
+  # The loader is this kernel's bundle (shown above, or just installed and read back by ref-loader): say so to arm.
+  printf '%s\n' "$want" > "$pin.new" && chmod 644 "$pin.new" && mv -f -- "$pin.new" "$pin" ||
+    { echo "install-direct: $pin couldn't be written: nothing selected"; return 1; }
+  echo "recorded for sleep-test arm: $NAME runs on the bundle sha256 $want"
   # The selection, last, by the helper just installed: its arm holds test-kernel's lock while it checks that the live
   # second stage is the bundle ref-loader installed and selects the entry, and its restore holds the same lock while
   # it puts the stock loader back. So a restore can't come between the check and the selection.

@@ -129,7 +129,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   another experimental kernel off `/boot` first if asked (it holds two), that kernel reinstalled, the aura bundle if it isn't the live one, and the
   kernel selected last; it stops at the first step that fails, with that
   step's status, and its transcript goes to `/var/log/sleep-drain/`), not by
-  `install.sh`. `arm` needs the bundle as the live second stage, and neither it
+  `install.sh`. `arm` needs the bundle the installer recorded for that kernel as the live second stage (a bundle is one build's), and neither it
   nor `restore` touches a pending selection that isn't an experimental
   kernel's (a safe boot somebody asked for). Undo by
   deleting the rule. A restart still needs Corey, for the disk's password.

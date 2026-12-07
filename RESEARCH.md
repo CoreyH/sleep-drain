@@ -5428,7 +5428,7 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
 
 ### The PR's head of 12-07 with the trace, on a bundle of its own; what the enclave's record will say next time (2026-12-07, late morning)
 
-**The kernel** (`results/hd-20261207/`, package 6a4dd6cb): aurora-silicon/linux#3534 at 784a855d with the
+**The kernel** (`results/hd-20261207/`, package 1551ae8a): aurora-silicon/linux#3534 at 784a855d with the
 trace alone. The old patch's trace applies to it line for line; our WiFi wait, the SMC count and the T6000
 wake reasons are dropped for that head's own. Still `7.3.0-s2rhd`: the name is "the PR's head".
 
@@ -5466,7 +5466,26 @@ None is shown.
 and 8 "the enclave had read everything sent to it", 0x10 "it sent a message before the request, which
 waited under the held interrupt", 0x20 "one after it", 0x40 "more than one"; with no answer the third value
 is that message's endpoint (0x13 is xART's). Unread request: (2). Read, with a message waiting: (1), and the
-endpoint says whose. Read, nothing waiting: (3) or (4).
+endpoint says whose. Read, nothing waiting: (3) or (4). The mailbox is read for that bit only with the
+enclave's domain reading on.
+
+**From the two reviews of this build** (Pullfrog, and a subagent's adversarial pass; all taken):
+- **The notes at this head.** They are off upstream for T6000, and this head has a note our switch would
+  have made live: 0x7c after the entry's last steps (the late clock state, the alarm's vector, every
+  interrupt masked), an SPMI exchange where "the timer's is the last write". Taken out of our build. And
+  the wake's note 0x7b came before the late state's clocks are put back, the NUB's clock generator among
+  them; whether the PMU's SPMI controller runs from it isn't known. Moved to right after that restore: it
+  now says "woken, and the clocks are back". 0x7a is still the last note of an entry.
+- **The installer.** `ref-loader install` writes only over the stock loader, so replacing one bundle with
+  another is a restore first; the installer does that now (a test kernel's selection taken back before
+  it). A name outlives a build, so the installer checks that the kernel on `/boot` is the package's before
+  it touches the loader, and `sleep-test arm` takes a kernel only on the bundle the installer recorded for
+  it (`/var/lib/sleep-drain/direct/bundle-NAME.sha256`): `arm s2rdw` now needs `install-direct.sh s2rdw`
+  first, which puts its bundle back.
+- **Not new, noted:** this head keeps WD1 armed from `.begin` (120 s) and after the wake (90 s), so a
+  callback that hangs can be ended by WD1's reset before the PM core's 60 s watchdog panics: the last crumb
+  then, no record. And whether aura 1.0.0b20 writes the PMU's scratch itself isn't checked: the row saved
+  before a run is what tells.
 
 ### With the WiFi wait the suspend after the dark wake gets through every device, and the enclave doesn't answer its sleep request (2026-12-07, 09:36-09:48)
 

@@ -510,6 +510,18 @@ def head_checks(tmp, cc, names):
     later = both(seven)[1]
     check("error -121" in later and "the reply's result reads 0x03" in later and "the enclave answered" in later and "sent nothing else" in later,
           "s2rhd, 12-07: 0x31 with an answer that reports an error keeps the result", later)
+    seven, _ = written("l", "0", "D", "0x31", "121", "0x0f", "0x13", "0x99", "p")
+    later = both(seven)[1]
+    check("the reply's result reads 0x13" in later and "one message that isn't the answer, before the request" in later
+          and "endpoint isn't kept" in later and "endpoint 0x13" not in later,
+          "s2rhd, 12-07: with an answer the third value is its result, never read as an endpoint", later)
+    seven, _ = written("l", "0", "D", "0x31", "112", "0x02", "0xff", "0x86", "p")
+    later = both(seven)[1]
+    check("mailbox wasn't read" in later and "had NOT read" not in later and "DEV_DISABLE" in later,
+          "s2rhd, 12-07: with DEV_DISABLE the mailbox isn't read, and the decoder doesn't say the request was unread", later)
+    check("up && apple_mbox_send_empty(c->mbox) ? 8 : 0" in flags and
+          text.count("bool up = !(c->state & SEP_PS_DEV_DISABLE) && FIELD_GET(SEP_PS_ACTUAL, c->state);") == 1,
+          "s2rhd's patch of 12-07 reads the mailbox for that bit only with the enclave's domain reading on")
     seven, _ = written("l", "0", "D", "0x32", "110", "0", "2", "0x0f", "p")
     now, later = both(seven)
     check("did NOT power-gate, error -110" in later and "DEV_DISABLE" in later and "ends in 0x0f" in later, "s2rhd: 0x32 loses nothing in a restart", later)
