@@ -23,13 +23,13 @@ case $NAME in
 s2rpr) PKG=$L/pr3534-20261130/linux-s2rpr-7.3.0-s2rpr.pkg.tar.zst ;;
 s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
 s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
-s2rhd) PKG=$L/hd-20261204/linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst ;;
+s2rhd) PKG=$L/hd-20261207/linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst ;;
 *) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw or s2rhd" >&2; exit 2 ;;
 esac
 # The packages the repo records by hash: results/<directory>/package.sha256.
 case $NAME in
 s2rdw) REC=dw-20261203 ;;
-s2rhd) REC=hd-20261204 ;;
+s2rhd) REC=hd-20261207 ;;
 *) REC= ;;
 esac
 OTHER=
@@ -44,13 +44,19 @@ if (($# == 3)) && [[ $2 == --remove ]]; then
 elif (($# > 1)); then
   echo "install-direct: [NAME [--remove OTHER]]" >&2; exit 2
 fi
-# One bundle for all: the t600x device trees of s2rpr, s2rcf and s2rdw are the same files (checked when s2rcf and
-# s2rdw were built: each build.sh compares them with the PR's). s2rhd's own differ (main's CPU frequency and PMP
-# tables, nothing of the sleep controller's) and it runs on the bundle's all the same: one variable, the kernel. Since 2026-12-03 it is the bundle of 11-30 built again on the
-# updated system (`ref-loader build`): the same aura binary (the first 4063232 bytes of boot.bin.aura, 26c1a85
-# unmodified) and the same six device trees, byte for byte up to where U-Boot starts, then the U-Boot installed now
-# (uboot-aurora 2026.07.aurora12). ref-loader refuses a bundle that doesn't end with the installed U-Boot.
-BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203
+# The bundle. For s2rpr, s2rcf and s2rdw it is the one of 2026-12-03: the aura binary of 11-30 (the first 4063232
+# bytes of boot.bin.aura, 26c1a85 unmodified), the six t600x device trees of the PR's build of 11-30 (the same files
+# for all three kernels: each build.sh compares them), then the U-Boot installed on 12-03.
+# For s2rhd since 2026-12-07 (aurora-silicon/linux#3534 at 784a855d) it is a bundle of its own: aura 1.0.0b20's
+# released second stage (aura.bin of aura-1.0.0b20-stage2.zip, its sha256 checked against the release's list) and
+# that kernel's own six device trees, which is what the PR's author ran that head on, then the installed U-Boot.
+# The head of 12-03 ran on the older bundle's trees; this one's differ in more than tables (results/hd-20261207/).
+# ref-loader refuses a bundle that doesn't end with the installed U-Boot: after a U-Boot update, build it again.
+# While a bundle is installed every Linux boot goes through it, the regular kernel's too.
+case $NAME in
+s2rhd) BUNDLE=$L/hd-20261207/boot.bin.aura-b20 ;;
+*) BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203 ;;
+esac
 T=/usr/local/bin/test-kernel
 RL=/usr/local/bin/ref-loader
 LOGDIR=/var/log/sleep-drain

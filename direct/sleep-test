@@ -27,13 +27,13 @@
 #           the kernel can leave crumbs in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep after
 #           it (`trace`; off until asked for, since the first build's full trace ended a sleep in a panic at the
 #           enclave's sleep request); `notes` shows them in its 0x6000 row, and direct/dark-crumbs reads them
-#   s2rhd   aurora-silicon/linux#3534 at dea5e8b9 (its head of 2026-12-03, with main merged: the Bluetooth driver no
-#           longer waits in a dark wake's re-entry for a firmware boot that can't run, which is where s2rdw hung on
-#           12-04) with results/hd-20261204/kernel-head-dark-wake.patch: s2rdw's patch carried over, T6000's wake
-#           reason bits (c02b26ef's, which that head lacks), the crumbs laid out so that the bytes a restart takes
-#           (0x600d, 0x600e) are the ones a reader can do without, the reason of each wake at 0x6008 from trace
-#           level 1, and the PM core's watchdog (a device callback that hangs for 60 s is a panic). It runs on the
-#           same bundle: on the PR's device trees of 11-30, not its own, which differ (main's CPU and PMP tables)
+#   s2rhd   aurora-silicon/linux#3534's head with results/hd-20261207/kernel-head-dark-wake.patch, the trace alone:
+#           the crumbs laid out so that the bytes a restart takes (0x600d, 0x600e) are the ones a reader can do
+#           without, the reason of each wake at 0x6008 from trace level 1, a record for every panic in a trace, and
+#           the PM core's watchdog (a device callback that hangs for 60 s is a panic). Since 2026-12-07 the head is
+#           784a855d, which has its own WiFi wait, dark-wake count and T6000 wake reasons, and it runs on a bundle
+#           of its own (aura 1.0.0b20 and that kernel's device trees). Before that it was dea5e8b9, the head of
+#           12-03, with our WiFi wait and count, on the older bundle (results/hd-20261204/)
 # All with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.

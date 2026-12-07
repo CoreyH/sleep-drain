@@ -1,0 +1,26 @@
+# The PR's head of 12-07 with the trace, 7.3.0-s2rhd (2026-12-07)
+
+RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", says what it is for.
+
+- `kernel-head-dark-wake.patch`: everything changed against aurora-silicon/linux#3534's head of 2026-12-07,
+  784a855dc50712830bc4b632787a53545d1289e9. It is `results/hd-20261204/kernel-head-dark-wake.patch` carried
+  over, **the trace alone**: that head has a wait for the WiFi function's firmware setup, the SMC's dark-wake
+  count on a board without a policy and T6000's wake reasons of its own, so ours are dropped. Six of the old
+  patch's nine files apply as they are (`kernel/power/suspend.c`, `include/linux/suspend.h` after a context
+  conflict, `drivers/base/power/main.c`, `drivers/soc/apple/sleep.c`, `sleep-t6000.h`, `sleep.h`: the same
+  changed lines); `drivers/mfd/macsmc.c` keeps the one call that records a wake's reason; the WiFi driver is
+  untouched. New in it:
+  - `drivers/soc/apple/pm_shim.c`: the enclave's record 0x31 says more (RESEARCH.md, the same section). Its
+    flags have bit 7 for this layout and four more: 8 the enclave had read everything sent to it (the request
+    too), 0x10 it sent a message before the request that waited while the driver held the receive interrupt,
+    0x20 one after it, 0x40 more than one. With no answer the third value is the endpoint of one such message
+    (the first after the request, or without one the last before it; 0xff: none).
+  - `drivers/soc/apple/mailbox.c`, `include/linux/soc/apple/mailbox.h`: `apple_mbox_send_empty()`, a read of
+    the outbox's control word for that bit.
+- `package.sha256`: the package `direct/install-direct.sh s2rhd` installs
+  (`~/.local/share/sleep-drain/hd-20261207/`, built by its `build.sh`, which refuses a tree that isn't that
+  head with exactly this patch). The config is the one of 12-04 through `olddefconfig`, with the PM core's
+  watchdog (60 s).
+- `bundle.txt`: the second stage this kernel runs on, and what it was built from: aura 1.0.0b20's released
+  `aura.bin` (the release's own sha256 list checked), this kernel's six t600x device trees, the installed
+  U-Boot. `ref-loader build` made it; it is installed by `install-direct.sh`.

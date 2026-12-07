@@ -1,0 +1,18 @@
+The second stage 7.3.0-s2rhd (aurora-silicon/linux#3534 at 784a855d) runs on, built 2026-12-07 by
+`ref-loader build <aura.bin> <list of the six device trees> boot.bin.aura-b20`:
+
+9886c033a1f6f4658b4a1fc076d6f0dbcf1e9b29fd29acb0a42a506be69acf04  boot.bin.aura-b20 (5244150 bytes)
+
+In its order:
+23aef0ae7d009f99df821e7303824aa999f41c69291ba59f274420343297138e  aura.bin (3915776 bytes), from aura-1.0.0b20-stage2.zip of
+    the release v1.0.0b20 of aurora-silicon/aura (commit faaeed17, RELEASE=1 CHAINLOADING=1 ESP_STAGE2=1); the zip's
+    sha256 checked against the release's SHA256SUMS
+34a42a1f40d479febde37d0f34a785d28898a3f537b83e80b68fe0f3fc274251  t6000-j314s.dtb
+9c21bfd324a7d5af6e1097161bb0ca7ca9001d05d75992f8d96fdb137dead0ec  t6000-j316s.dtb
+29d0a5faab36fafacf96798334cb86eb4abf72fabe9f36452caea34a8480d586  t6001-j314c.dtb
+d8ca75c98f37e4621cfbe5a586a6852d9480cb3a2bf5d349064508fcefa923dc  t6001-j316c.dtb
+410e8144f1b58a5f3e23829807f1f93a90c43d9c44ffd28c162c8db2ffcfbd2f  t6001-j375c.dtb
+e29e65bc04a7a1518ac334310a87d2d1cf9b0d34ec0806fa503c499f760f49dd  t6002-j375d.dtb
+    the kernel build's own (the package of package.sha256), all six different from the head of 12-03's
+then /usr/lib/asahi-boot/u-boot-nodtb.bin of uboot-aurora 2026.07.aurora12, gzip'd (400969 bytes), and no
+configuration lines, as the stock bundle ends.
