@@ -5426,6 +5426,69 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The PR's head of 12-07 sleeps and wakes untraced, three of three; its traced sleep ends at the enclave's sleep request, left unread (2026-12-07, 11:00)
+
+**The boot** (`results/hd-20261207/boot1-20261207/`): `s2rhd` at 784a855d with the trace alone (package
+1551ae8a), through the bundle of aura 1.0.0b20, on battery. The scratch still held the morning's record
+(`ea b1 6e ff 04`, notes `a5 29 00 03 80`): aura's two boots hadn't written over 0x6008 to 0x600c.
+
+**Three untraced deep sleeps, as a user has them (level 0), all woke:**
+
+| `go 30` at | woke after | resumes | wake source |
+|---|---|---|---|
+| 11:00:19 | 15 s | 0 -> 1 | `SMC.OutboxNotEmpty` (Corey pressed a key) |
+| 11:00:54 | 31 s | 1 -> 2 | `NUB.SPMISw3IRQ` (the alarm) |
+| 11:01:45 | 31 s | 2 -> 3 | `NUB.SPMISw3IRQ` |
+
+"the enclave is back from its sleep request" after each, notes `a5 7e 03 03 80` after the third. Those are
+this Mac's rows at the PR's exact head, with one local difference that runs in them: the PMU notes are on
+(upstream has them off for T6000), without the head's note 0x7c and with 0x7b moved.
+
+**The fourth sleep was the traced one and didn't come back.** `sleep-test trace 2` at 11:02:46, `go 30` at
+11:02:53 (the dry run, 36 s after the third wake); "writing mem, alarm 30 s on rtc1" is the journal's last
+line. The Mac restarted by itself into the regular kernel (up at 11:04:41). After it:
+
+    0x6000: 00 30 00 30 00 00 00 00 ea b1 6e ff 84 00 00 00
+    0x8308: a5 29 00 04 80
+
+Notes: attempt 4 got to step 0x29, the last before the enclave's request. The record (0xea at 0x6008 is the
+morning's, level 2 writes a reason only at a wake): 0xb1, the panic's bit on detail 0x31, error 110, flags
+0x84. In the layout of this build: the wait for the answer ran its 5 s out, nothing answered, no
+DEV_DISABLE, **the enclave hadn't read the request** (bit 8 clear), and it sent nothing before or after it
+(0x10 and 0x20 clear, the endpoint 0xff). The power word's low byte is the one the restart loses, but the
+code settles it: -ETIMEDOUT comes out of the answer's wait only with the word's actual state not 0
+(`pm_shim.c`, `sep_pm_commit_stop()`), so the domain read on, the outbox's control word was read, and it
+wasn't empty. For five seconds a powered enclave didn't take its mail.
+
+**What that does to the candidates** (the section below): the enclave waiting for a reply of the host's
+(xART or any other endpoint) would have left a message, and there is none. The record is the second
+candidate, an enclave that isn't reading, and says nothing about why.
+
+**And this wasn't a dark wake.** Every sleep on record that ended at this step, and the traced ones that
+didn't:
+
+| when | kernel | trace | which sleep of its boot | end |
+|---|---|---|---|---|
+| 12-03 16:16 | `s2rdw`, first build | every phase (3) | the first | panic at 0x29, its reason not recorded |
+| 12-04, three boots | `s2rhd` dea5e8b9 | 1, 2, 2 | the first (the dry run) | woke |
+| 12-07 09:39 | `s2rhd` dea5e8b9 + WiFi wait | 2 | the first (the dry run) | woke |
+| 12-07 09:45 | the same boot | 2 | the third entry, 1 s after a dark wake | the request timed out |
+| 12-07 11:02 | `s2rhd` 784a855d | 2 | the fourth, 36 s after a wake | the request timed out, unread |
+
+Untraced, no sleep has ended there: twelve in a row on 11-30, every `go` of 12-02 and 12-03, today's three.
+So what the three failures share is a running trace, and the two at level 2 a sleep that wasn't its boot's
+first: the enclave had been through a sleep and a wake. At level 2 the trace changes three things before the
+request: the devices' callbacks run one at a time, each after an SPMI write to the PMU, and the phases take
+longer for both.
+
+**Not shown:** which of the three it is; whether the first-sleep/later-sleep split is real (four and two);
+whether an untraced fourth sleep on this head passes (today's fourth was the traced one; the twelve of
+11-30 were another head). **And it takes back part of this morning's reading:** "with the WiFi wait the
+suspend after the dark wake gets to the enclave, which doesn't answer" was a level-2 run, so the timeout
+there may be the trace's and not the dark wake's. The lid-and-charger sleep hasn't run untraced since any
+WiFi wait existed, ours or upstream's. That is the next run, at level 0: the notes and the detail records
+are written at any level, so a failure still says where.
+
 ### The PR's head of 12-07 with the trace, on a bundle of its own; what the enclave's record will say next time (2026-12-07, late morning)
 
 **The kernel** (`results/hd-20261207/`, package 1551ae8a): aurora-silicon/linux#3534 at 784a855d with the

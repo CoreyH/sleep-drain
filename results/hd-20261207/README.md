@@ -27,3 +27,10 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
 - `bundle.txt`: the second stage this kernel runs on, and what it was built from: aura 1.0.0b20's released
   `aura.bin` (the release's own sha256 list checked), this kernel's six t600x device trees, the installed
   U-Boot. `ref-loader build` made it; it is installed by `install-direct.sh`.
+- `boot1-20261207/`: the first boot of this build (RESEARCH.md, "The PR's head of 12-07 sleeps and wakes
+  untraced"). `go30-boot1-l0-{1,2,3}.out`: three untraced deep sleeps, all woke; `journal-boot1-l0.txt` their
+  kernel lines; `notes-boot1-before.txt` and `notes-boot1-after-l0.txt` the PMU's rows around them.
+  `go30-boot1-l2.out`: the level-2 dry run that didn't come back (its first lines; the Mac restarted);
+  `journal-boot1-end.txt` the kernel's last lines before it; `notes-after-restart1.txt` the rows after:
+  `ea b1 6e ff 84`, the enclave's sleep request timed out with the request unread, notes `a5 29 00 04 80`.
+  The names and symbols of that boot (`dark-crumbs names`, `syms`) aren't here: a 0x31 record needs neither.
