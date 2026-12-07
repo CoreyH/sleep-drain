@@ -5464,7 +5464,7 @@ chose, each within 2 s of the close.
 
 **What still runs at the lid event with logind inhibited:** the compositor's own lid binding
 (`omarchy-system-lid-close`: the lock screen and `omarchy-hyprland-monitor-clamshell`). In boot 5's journal
-the lock was asked for at 14:40:00.07, the fingerprint daemon was started at .09, the session read locked
+(`lock-events-boot5.txt`) the lock was asked for at 14:40:00.07, the fingerprint daemon was started at .09, the session read locked
 at .58, and the lock's fingerprint PAM session ended 4 ms after it began with "cannot retrieve
 authentication info" (.666), without the kernel's "verify: refusing before touching the sensor" line that
 the same lock leaves with the lid open. So user space isn't cleared: a lock under a closed lid differs from

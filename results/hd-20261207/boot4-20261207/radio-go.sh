@@ -14,7 +14,7 @@ pkexec /usr/local/lib/sleep-drain/sleep-test go 30 > "$out" 2>&1 &
 pid=$!
 sleep "$off"
 t1=$(now)
-rfkill block wlan bluetooth
+rfkill block wlan bluetooth; brc=$?
 t2=$(now)
 wait $pid; rc=$?
 t3=$(now)
@@ -31,4 +31,6 @@ awk -v t0="$t0" -v t1="$t1" -v t2="$t2" -v t3="$t3" -v w="$w" -v e="$e" -v off="
     label, off, rc, (t1/1e9 - s0) * 1000, (t2/1e9 - s0) * 1000, (t2 - t1) / 1e6, (w - s0) * 1000, (e - s0) * 1000, (e - t2/1e9) * 1000, (t3 - t0) / 1e9 }'
 sed -n 2p "$out" | cut -c1-110
 echo "  $dbg"
+# Added after boot 4's thirteen runs, whose block status wasn't recorded (timing-boot4-radio.txt).
+echo "  rfkill block status: $brc"
 exit $rc

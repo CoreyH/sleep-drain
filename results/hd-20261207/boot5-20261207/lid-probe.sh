@@ -21,7 +21,8 @@ lid() {
 probe() {
   local t0 t1 n rc
   t0=$(date +%s%N)
-  n=$(timeout 3 dd if=/dev/hwrng bs=128 count=1 status=none 2>/dev/null | wc -c); rc=${PIPESTATUS[0]}
+  # pipefail inside the substitution: a read that timed out (124) or failed is the status, not wc's
+  n=$(set -o pipefail; timeout 3 dd if=/dev/hwrng bs=128 count=1 status=none 2>/dev/null | wc -c); rc=$?
   t1=$(date +%s%N)
   echo "$(date +%T.%3N) $1 lid=$(lid) hwrng: $n bytes rc=$rc in $(((t1 - t0) / 1000)) us; sensor=$(cat $d/sensor) touchid=$(cat $d/touchid) stac=$(cat $d/stac) sleep=$(cat $d/sleep) unhandled=$(cat $d/unhandled_messages) xarm_failures=$(cat $d/xarm_failures)" >> "$log"
   sync "$log"

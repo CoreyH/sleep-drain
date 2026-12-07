@@ -24,3 +24,8 @@ run  suspend entry    block done to suspend entry   request read after   answere
 
 The hook's own block at 13:27 (boot 3) was the journal's last line but one, a few ms before the suspend:
 runs 9 and 13 are that close, 1 and 11 overlap it.
+
+A weakness (Pullfrog, #174): the script didn't record `rfkill block`'s exit status in these runs, and the
+journal kept here has kernel lines only, none of which marks a soft block. So these thirteen show that the
+call returned at the times above, not that each block took effect. The script records the status now. The
+radios' part doesn't rest on them alone: the lid close of 14:22 died with the flag removed.

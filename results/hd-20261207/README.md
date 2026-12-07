@@ -60,5 +60,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
 - `boot5-20261207/`: the fifth boot. `lid-go.sh`, `lid-go-boot5.log`, `go30-boot5-1.out`: timed sleeps under a
   closed lid with logind's lid handling inhibited; the first, 1.5 s after the close, ended at the enclave's
   request (`notes-after-restart5.txt`, `decode-after-restart5.txt`: stamp 0x11, attempt 1), the other four
-  never ran. `journal-boot5-end.txt`: the kernel's and logind's lines up to it. `lid-probe.sh`: the awake
+  never ran. `journal-boot5-end.txt`: the kernel's and logind's lines up to it. `lock-events-boot5.txt`: the
+  lock screen's, the fingerprint daemon's and the helper's lines between the lid event and the sleep, picked
+  from the full journal by hand (the user's name taken out). `lid-probe.sh`: the awake
   probe of the enclave under a closed lid (not run yet).
