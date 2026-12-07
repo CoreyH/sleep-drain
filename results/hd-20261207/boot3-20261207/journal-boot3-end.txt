@@ -1,0 +1,5 @@
+Dec 07 13:27:40.756363 systemd-logind[964]: Lid closed.
+Dec 07 13:27:40.760919 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 07 13:27:40.826053 systemd-logind[964]: Suspending...
+Dec 07 13:27:41.567100 systemd-sleep[12037]: Successfully froze unit 'user.slice'.
+Dec 07 13:27:41.577711 systemd-sleep[12042]: sleep-drain-off-after: pre not-armed why=deep-sleep
