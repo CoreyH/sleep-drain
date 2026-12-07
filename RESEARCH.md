@@ -5459,10 +5459,12 @@ the suspend phase (three of three did without it, two of them at the WiFi functi
 **Not shown:** that the wait is what made the difference (one run, and no line from it), and why the
 enclave doesn't answer.
 
-**The same panic once before:** 12-03, 16:16, `s2rdw`'s first build, a plain timed sleep with every phase
-traced ("The trace's dry run ended in a panic at the enclave's sleep request"): notes `a5 29 00 01 80`, the
-panic's bit on a noirq crumb, its values not recorded then. That one was put down to the trace (PMU writes
-in the late and noirq phases, or the time they take). Level 2 writes nothing there.
+**An earlier panic at the same step:** 12-03, 16:16, `s2rdw`'s first build, a plain timed sleep with every
+phase traced ("The trace's dry run ended in a panic at the enclave's sleep request"): notes `a5 29 00 01 80`
+and the panic's bit on a noirq crumb. Its values weren't recorded then, so which of that function's two
+panics it was (no answer to the request, or the domain not gating after an answer) isn't known: this is the
+one timeout on record. That one was put down to the trace (PMU writes in the late and noirq phases, or the
+time they take). Level 2 writes nothing there.
 
 **What the source says about the two sleeps' difference** (`drivers/soc/apple/sep.rs`, `pm_shim.c`, read,
 not run): after a real wake the driver's resume kicks the enclave and waits for its wake messages
