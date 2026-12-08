@@ -134,10 +134,11 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   that boot (restart after it). Since 12-07, 16:20 (the fifth form) it also adds the gpio power domain to the enclave's
   node in the live tree, so that `apple_sep` keeps it on through a sleep (`apple_sleep.sep_gpio=0` on the command line
   leaves the tree alone); that changes the kernel image, which the installer replaces only from another kernel's boot. `s2rhd` also has the PM core's watchdog: a device callback that hangs for 60 s is a
-  panic. Since 12-08 (the sixth form) each of a deep sleep's six device phases also has 75 s, at any trace level: then a
-  record and a panic (0x3f: the device the PM core was waiting for, whole, and the one it waited for it for; 0x30: no such
-  wait, the last callback started and where the suspending task waits), before the sleep's hardware watchdog resets the Mac
-  at 120 s with nothing said. The disk is writable in such a boot: a
+  panic. Since 12-08 (the sixth form) each of a deep sleep's six device phases also has 70 s, at any trace level
+  (`pm_dark_phase_secs=0` on the command line: off): then a record and a panic (0x3f: the device the PM core was waiting
+  for, whole, and the one it waited for it for, or one device twice for a callback that hadn't returned; 0x30: neither,
+  where the suspending task waits), before the sleep's hardware watchdog resets the Mac with nothing said (90 s after a
+  wake, 120 s on the way in). No record after a failure is still inconclusive. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME [--remove OTHER]]`: the helper and the rule,
   another experimental kernel off `/boot` first if asked (it holds two), that kernel reinstalled, the aura bundle if it isn't the live one, and the

@@ -120,9 +120,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   live tree on T6000 (`power-domains = <&ps_sep>, <&ps_gpio>`, as T8103's tree has it), so that `apple_sep`
   keeps that domain on through a sleep's noirq phase. `apple_sleep.sep_gpio=0` on the command line leaves the
   tree alone. Its package is a6fe190e; the fourth form's was 0cfba116.
-- Since 12-08, 13:09, its sixth form (RESEARCH.md, "The sixth form"): the fifth plus a timer of 75 s on each
-  of a deep sleep's six device phases, at any trace level. When it fires: record 0x3f (a task is in one of
-  the PM core's waits for another device: that device's crc16 whole, the waiting device's low byte after a
-  restart) or 0x30 (none is: the last callback started, and the function the suspending task waits in), then
-  a panic. `drivers/base/power/main.c` notes the waits and each callback's start for it. Its package is
-  d6a9e6a1; the fifth form's was a6fe190e.
+- Since 12-08, 13:36, its sixth form (RESEARCH.md, "The sixth form"): the fifth plus 70 s for each of a deep
+  sleep's six device phases, at any trace level, on two timers pinned to two CPUs (the hardware watchdog has
+  90 s after a wake; `pm_dark_phase_secs=0` switches it off). When the time is up: record 0x3f (a task is in
+  one of the PM core's waits for another device: that device's crc16 whole, the waiting device's low byte
+  after a restart; or, the same device twice, a callback that hasn't returned and nobody waits for) or 0x30
+  (neither: the last callback started in the phase, and the function the suspending task waits in), then a
+  panic. `drivers/base/power/main.c` notes the waits and each callback's start and return for it. Its
+  package is 6e39c6f8; the fifth form's was a6fe190e.

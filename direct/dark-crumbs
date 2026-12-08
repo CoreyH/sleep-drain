@@ -64,12 +64,15 @@ which it leaves the low byte:
   0x37  an oops while a trace runs: the last crumb's device, and the function the oops is in (its
       caller, where the pc isn't in the kernel's text: a call through a bad pointer)
 s2rhd's sixth form (2026-12-08) has two more, for a device phase of the sleep that doesn't end in
-75 s where the PM core's watchdog has nothing to find (it then panics, as that watchdog does):
+70 s (pm_dark_phase_secs) where the PM core's watchdog has nothing to find (it then panics, as that
+watchdog does):
   0x3f  a task is in one of the PM core's own waits for a device: crc16 of the name of the device
       the wait is for in the first two values (a restart leaves the low byte), crc16 of the name
-      of the device waited ON in the last two (whole)
-  0x30  no task is: crc16 of the name of the device whose callback was the last started, at any
-      level (low byte left), and crc16 of the name of the function the suspending task waits in
+      of the device waited ON in the last two (whole). With no such wait and a callback that
+      hasn't returned: that callback's device in both pairs
+  0x30  neither: crc16 of the name of the device whose callback was the last started in that phase
+      (0: none; low byte left), and crc16 of the name of the function the suspending task waits in
+      (0: it wasn't waiting)
   0x35  (the build of 12-04, 13:50) a panic out of an SError while a trace runs: the last crumb's
       device, and the function the SError interrupted
   0x36  (the same build) any other panic while a trace runs: the last crumb's device, and the
@@ -407,26 +410,49 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
         out.append("The watchdog covers a device's suspend and resume callbacks and the wait for its lock, not the late, "
                    "noirq and early phases.")
     elif not old and phase == 0x3F:
-        out.append("detail 0x3f: a device phase of the sleep didn't end in 75 s (the panic is \"PM: a device phase of the "
-                   "sleep didn't end in 75 s\"), with a task in one of the PM core's own waits for another device (its "
-                   "parent, a supplier, a child, a consumer), which the core's watchdog doesn't cover. The device that "
-                   "was waited ON, whose completion never came: " + detail_device(p[2], p[3], names))
-        out.append("The device the wait was for (the one being suspended or resumed): "
-                   + ("none noted (a wait outside the core's four, device_pm_wait_for_dev() for one)" if not p[0] and not p[1] and p[1] is not None
-                      else detail_device(p[0], p[1], names)))
-        out.append("Of several waits it is the one at the end of a chain, the oldest of those. A name that no line of the "
-                   "names file has is a device that came after the list was taken: one registered during the sleep "
-                   "(a port's partner at a plug, portN-partner, is one), whose completion the core never signals again "
-                   "once a first wait has taken its one token.")
+        head = ("detail 0x3f: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: a "
+                "device phase of the sleep didn't end in N s\")")
+        if p[0] == p[2] and p[1] in (p[3], None):
+            out.append(head + ", no task was in one of the PM core's own waits for a device, and a callback hadn't "
+                       "returned: the oldest such is that of " + detail_device(p[2], p[3], names))
+            out.append("Nobody waited for that device, so where its task stood isn't in the record: the function is the "
+                       "device's callback of that phase (prepare and complete count), or something it called."
+                       + (" Read from the first value's low byte being the device's own: 1 time in 256 that is another "
+                          "device, in a wait for this one." if p[1] is None else ""))
+        else:
+            out.append(head + ", with a task in one of the PM core's own waits for another device (its parent, a "
+                       "supplier, a child, a consumer), which the core's watchdog doesn't cover. The device that was "
+                       "waited ON, whose completion hadn't come: " + detail_device(p[2], p[3], names))
+            if not p[0] and not p[1]:
+                by = ("none noted (a wait outside the core's four, device_pm_wait_for_dev() for one)" if p[1] is not None
+                      else "none noted (a wait outside the core's four), or " + detail_device(p[0], p[1], names))
+            else:
+                by = detail_device(p[0], p[1], names)
+            out.append("The device the wait was for (the one being suspended or resumed): " + by)
+            out.append("Of several waits it is the one at the end of a chain, the oldest of those. The device waited on "
+                       "either is still in its own callback (the usual case in the late, early and noirq phases, which "
+                       "have no watchdog), or its completion never comes. A name that no line of the names file has: a "
+                       "device registered after the list was taken (during the sleep, a port's partner at a plug for "
+                       "one, whose completion the core doesn't signal again once a first wait has taken its one token) "
+                       "is one reading; a names file of another boot, or an incomplete one, reads the same.")
     elif not old and phase == 0x30:
-        out.append("detail 0x30: a device phase of the sleep didn't end in 75 s (the panic is \"PM: a device phase of the "
-                   "sleep didn't end in 75 s\"), and no task was in one of the PM core's own waits for a device. The "
-                   "suspending task waits in " + detail_function(p[2], p[3], syms))
-        out.append("The last device callback started before it (in any phase, traced or not) was that of a device whose "
-                   + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
-                   + ". In the late, early and noirq phases, which the core's watchdog doesn't cover, that callback is the "
-                   "first suspect; if the function is async_synchronize_full's, the task is waiting for callbacks that run "
-                   "on other threads.")
+        head = ("detail 0x30: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: a "
+                "device phase of the sleep didn't end in N s\"), no task was in one of the PM core's own waits for a "
+                "device, and no device callback was under way. The suspending task ")
+        if not p[2] and not p[3]:
+            out.append(head + "wasn't waiting: it runs (a loop, a poll), or its stack gave nothing.")
+        else:
+            out.append(head + "waits in " + detail_function(p[2], p[3], syms))
+        if not p[0] and not p[1]:
+            out.append("No device callback had started in that phase"
+                       + (" (or the last one's name has a crc16 that ends in 0x00: " + detail_device(p[0], p[1], names) + ")"
+                          if p[1] is None else "") + ".")
+        else:
+            out.append("The last device callback started in that phase, which had returned, was that of a device whose "
+                       + detail_device(p[0], p[1], names).replace("its name has ", "name has ", 1)
+                       + ". A weak hint: what holds the phase is outside a callback (a wait for a probe, for work the "
+                       "callbacks queued; async_synchronize_full's would be callbacks on other threads, and none was "
+                       "noted).")
     elif not old and phase in (0x34, 0x35, 0x36):
         if phase == 0x34:
             out.append("detail 0x34: a panic out of an SError while a trace ran, and the SError arrived inside the handling "

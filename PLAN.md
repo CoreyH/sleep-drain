@@ -59,7 +59,7 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-08, 14:00: three more runs worked (level 2 twice, level 1 once); `s2rhd`'s sixth form is built and
+**2026-12-08, 13:40: three more runs worked (level 2 twice, level 1 once); `s2rhd`'s sixth form is built and
 not installed** (RESEARCH.md, "The sixth form" and "Boot 12"). Two of six died today; the level, the radios,
 the port, the boot's age and the time awake don't sort them; the battery's level does (52%, 70% died; 79% and
 up worked), a lead. Boot 12 (fifth form, level 1) is still up, on battery, Corey draining it. Next, in order:
@@ -72,8 +72,9 @@ up worked), a lead. Boot 12 (fifth form, level 1) is still up, on battery, Corey
 - **The low-battery run:** at 65% or less, the usual one (lid closed on battery, the charger in after 30 s,
   four minutes untouched, open). A failure: after the restart `notes`, then `dark-crumbs decode --names
   names-boot13.txt --syms syms-boot13.txt` on the 0x6000 row: record 0x3f names the device the PM core was
-  waiting for, 0x30 the last callback started and the suspending task's function, and no record at all
-  means not a hang the kernel's timers see (a fault, or every CPU stopped).
+  waiting for (or, with one device twice, the device whose callback hadn't returned), 0x30 the suspending
+  task's function. **No record is inconclusive**, not a finding: the timers' CPUs both dead, the hardware
+  watchdog (90 s after a wake) first, a fault, or a write that failed all read the same.
 - If runs at 65% or less work three times: the battery isn't it. Then the six-trial routine in one lid close.
 - **Then `s2rmn`** as below, and with Corey's OK a report upstream once a record names the place.
 
