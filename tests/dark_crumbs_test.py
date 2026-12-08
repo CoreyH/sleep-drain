@@ -103,6 +103,9 @@ def without_stuck(writer):
                       "\tif (fn(rec, sizeof(rec), false))\n\t\tWRITE_ONCE(dark_phase, phase);\n\telse\n\t\tdark_skipped++;\n", 1)
     out = out.replace("\t/* Also where no crumb of this trace was written yet: the device's two values are 0 then. */\n"
                       "\tif (!cause && !pm_dark_detail_phase(phase) && pm_dark_tracing())\n\t\tcause = dark_panic_where();\n", "", 1)
+    # the seventh form's wider range of detail records (0x70 to 0x7f too)
+    out = out.replace("\t/* 0x30 to 0x3f, and 0x70 to 0x7f: a crumb's phase is below 0x30, its bit 6 a dry run's */\n"
+                      "\treturn (phase & 0x30) == 0x30;\n", "\treturn (phase & 0x70) == 0x30;\n", 1)
     return re.sub(r"^/\*\n \* The name kallsyms has for @addr.*?^static u8 dark_panic_where\(.*?^\}\n\n", "", out, count=1, flags=re.S | re.M)
 
 
@@ -219,6 +222,9 @@ static int panicked;
 /* The second clock the phase's timer asks, and the stamp's bits (drivers/soc/apple/sleep.c's, in the head's model below). */
 typedef uint64_t u64;
 void apple_sleep_dark_extra(unsigned char bits);
+/* ATC3's power words as the phase's timer reads them (drivers/soc/apple/sleep-t6000.h in the seventh form) */
+static unsigned char words_now[2];
+static void apple_sleep_dark_words(unsigned char out[2]) { out[0] = words_now[0]; out[1] = words_now[1]; }
 static u64 clock_ns = 5000000000ull;
 #define sched_clock() clock_ns
 #define NSEC_PER_SEC 1000000000ull
@@ -392,6 +398,13 @@ int main(int argc, char **argv)
 			i += 1;
 		} else if (kind == 'g') {	/* that task's callback returned */
 			pm_dark_ended();
+		} else if (kind == 'm') {	/* "m N": the code the task runs got as far as mark N */
+			pm_dark_mark(strtoul(argv[i + 1], NULL, 0));
+			i += 1;
+		} else if (kind == 'x') {	/* "x A B": what ATC3's power words read as, in the record's two bytes */
+			words_now[0] = strtoul(argv[i + 1], NULL, 0);
+			words_now[1] = strtoul(argv[i + 2], NULL, 0);
+			i += 2;
 		} else if (kind == 'M') {	/* "M N": pm_dark_phase_secs */
 			pm_dark_phase_secs = strtoul(argv[i + 1], NULL, 0);
 			i += 1;
@@ -947,6 +960,73 @@ def phase_checks(tmp, exe, written, hrow, text):
                      "oops=armed00:2,0:0", "oops=after00", "oops=armed11:2,5:3000", "oops=after00"],
           "sixth form: a \"mem\" sleep's phase alone has the two timers, 70 s, on the task's CPU and another (one, where "
           "there is no other); pm_dark_phase_secs sets the time and 0 takes them away; the phase's end takes both off", f)
+    # The seventh form: a callback that stands and said how far it got (0x71).
+    phy = "1303000000.phy"
+    seven, n = written(*sleep, "x", "0xff", "0xf0", "t", "1", "G", phy, "m", "0x10", "m", "0x11", "t", "0", *main, "p")
+    now, later = both(seven)
+    check(seven[1:] == rec(0x71, 0x11 | (crc(phy) & 0xFF) << 8, 0xF0FF) and seven[0] >> 4 == 6,
+          "seventh form: a callback that hasn't returned and left a mark is recorded as 0x71 with its last mark, its device's "
+          "low byte and the two bytes of ATC3's power words, the phase in the stamp", [f"{x:02x}" for x in seven])
+    check("detail 0x71:" in now and "The mark 0x11: at the first register access of the AUX power-down" in now
+          and "Bit 7 clear: within the PHY's own resume callback" in now and "a crc16 that ends in 0x00: one of 1303000000.phy." in now
+          and "its crc16's low byte was lost in the restart" in later and "The mark 0x11: at the first register access" in later
+          and "the phase that didn't end: 6, resume (then complete)" in later,
+          "seventh form: the decoder names the mark, the device while its byte is there, and the phase", later)
+    check("ATC3_USB (0x2922800e8, the PHY block's own) target 0xf, actual 0xf; ATC3_USB_AON (0x2922800a0) actual 0xf; "
+          "ATC3_COMMON (0x28e080300) actual 0x0." in later and "not on: ATC3_COMMON." in later,
+          "seventh form: the decoder reads the three power words and says which wasn't on", later)
+    seven, n = written(*sleep, "x", "0x0f", "0xff", "t", "1", "G", phy, "m", "0x13", "t", "0", *main, "p")
+    later = both(seven)[1]
+    check("ATC3_USB (0x2922800e8, the PHY block's own) target 0xf, actual 0x0;" in later
+          and "not on: ATC3_USB (ATC3_USB's target was on: its state didn't follow)." in later,
+          "seventh form: an ATC3_USB whose state didn't follow its target is said so", later)
+    seven, n = written(*sleep, "x", "0xff", "0xff", "t", "1", "G", phy, "m", "0x97", "t", "0", *main, "p")
+    later = both(seven)[1]
+    check("All three were ON then (0xf)" in later and "The mark 0x97: SLEEP_BIG cleared: in the poll" in later
+          and "Bit 7: this was an operation on the PHY that another device's callback asked for" in later,
+          "seventh form: three words that read on are said with what that leaves open, and bit 7 of a mark is read", later)
+    seven, n = written(*sleep, "x", "0xff", "0xff", "t", "1", "G", phy, "m", "0x17", "t", "2", "B", "289c00000.dcp", "w", phy,
+                       "t", "0", *main, "p")
+    check(seven[1:] == rec(0x71, 0x17 | (crc(phy) & 0xFF) << 8, 0xFFFF),
+          "seventh form: a marked callback that stands goes ahead of the wait for its device", [f"{x:02x}" for x in seven])
+    seven, n = written(*sleep, "x", "0xff", "0xff", "t", "3", "m", "0x11", "t", "1", "G", phy, "t", "0", *main, "p")
+    check(seven[1:] == rec(0x3F, crc(phy), crc(phy)),
+          "seventh form: a mark from a task that runs no callback changes nothing: the unmarked callback's record is 0x3f's",
+          [f"{x:02x}" for x in seven])
+    seven, n = written(*sleep, "x", "0xff", "0xff", "t", "1", "G", phy, "m", "0x11", "g", "G", "soc", "t", "0", *main, "p")
+    check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")),
+          "seventh form: a task's next callback starts without the mark of the one before", [f"{x:02x}" for x in seven])
+    seven, n = written(*sleep, "x", "0xff", "0xff", "t", "1", "G", "soc", "j", "5", "t", "2", "G", phy, "m", "0x11",
+                       "t", "0", *main, "p")
+    check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")),
+          "seventh form: the record is the oldest callback's, and a younger one's mark isn't put on it", [f"{x:02x}" for x in seven])
+    seven, n = written("l", "0", "t", "1", "G", phy, "m", "0x11", "S", "h", "0", "t", "0", *main, "p")
+    check(seven[1:5] != rec(0x71, 0x11 | (crc(phy) & 0xFF) << 8, 0xFFFF)[:4] and (seven[1] & 0x7F) != 0x71,
+          "seventh form: a mark outside a \"mem\" sleep isn't kept", [f"{x:02x}" for x in seven])
+    sus = added_lines(HEAD_PATCH, "kernel/power/suspend.c")
+    check("\treturn (phase & 0x30) == 0x30;\n" in sus and "rec[0] & 0x30 == 0x30" in open(TOOL).read(),
+          "seventh form: the kernel's panic notifier and the decoder take 0x70 to 0x7f for detail records too", "")
+    atc = added_lines(HEAD_PATCH, "drivers/phy/apple/atc.c")
+    check(atc.count("pm_dark_mark(") == 2 and "\tif (atcphy->dp_only)\n\t\tpm_dark_mark(atcphy->dark_resume ? mark : mark | 0x80);\n" in atc
+          and "+\tif (atcphy->dp_only)\n+\t\tpm_dark_mark(0x01);\n \tguard(mutex)(&atcphy->lock);\n" in text
+          and atc.count("atcphy->dark_resume = false;") == 2 and atc.count("atcphy->dark_resume = true;") == 1
+          and not re.search(r"\b(writel|writeq|set32|clear32|core_set32|core_clear32|mask32|apple_tunable_apply)\(", atc),
+          "seventh form: the PHY driver's part adds marks and a log line for a DisplayPort-only PHY, and no register access", "")
+    marks = sorted(int(x, 16) for x in re.findall(r"atcphy_dark_mark\(atcphy, (0x[0-9a-f]{2})\);", atc)) + [1]
+    check(sorted(marks) == sorted(dc.MARKS) and len(set(marks)) == len(marks) and all(0 < m < 0x80 for m in marks),
+          "seventh form: every mark the PHY driver writes is one the decoder names, once each, below 0x80", marks)
+    t6k = added_lines(HEAD_PATCH, "drivers/soc/apple/sleep-t6000.h")
+    fn = t6k[t6k.index("static void t6000_atc3_words("):t6k.index("static void t6000_atc3_words(") + 400]
+    wfn = t6k[t6k.index("void apple_sleep_dark_words(u8 out[2])"):t6k.index("EXPORT_SYMBOL_GPL(apple_sleep_dark_words);")]
+    check("#define T6000_PS_AON_ATC3_USB\t\t0x0e8" in t6k
+          and "\tw[0] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB);\n\tw[1] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB_AON);\n"
+              "\tw[2] = readl(s->ps + T6000_PS_ATC3_COMMON);\n}" in fn
+          and "s->soc->ops != &t6000_sleep_ops" in wfn and "\tout[0] = w[0];\n\tout[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | "
+              "FIELD_GET(PS_ACTUAL, w[2]);\n" in wfn
+          and not re.search(r"\bwrite[lq]\(", t6k[t6k.index("static void t6000_atc3_words("):].split("static void t6000_sleep_wake(")[0])
+          and "write" not in wfn and t6k.count("T6000_PS_AON_ATC3_USB)") == 1,
+          "seventh form: the sleep driver's part reads ATC3_USB, ATC3_USB_AON and ATC3_COMMON and writes none of them: "
+          "ATC3_USB is in no list of words the driver writes", "")
     sus = added_lines(HEAD_PATCH, "kernel/power/suspend.c")
     calls = ["error = dpm_suspend_late(PMSG_SUSPEND);", "error = dpm_suspend_noirq(PMSG_SUSPEND);", "dpm_resume_noirq(PMSG_RESUME);",
              "dpm_resume_early(PMSG_RESUME);", "error = dpm_suspend_start(PMSG_SUSPEND);", "dpm_resume_end(PMSG_RESUME);"]

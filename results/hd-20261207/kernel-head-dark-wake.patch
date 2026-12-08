@@ -136,6 +136,233 @@ index 640df653629d..8392bebcec55 100644
  	if (smc->sleep_policy)
  		return;
  	/* A dark wake sleeps again, and its commit writes the key anyway. */
+diff --git i/drivers/phy/apple/atc.c w/drivers/phy/apple/atc.c
+index 2b9a6c06f17f..8f2af1dc96bf 100644
+--- i/drivers/phy/apple/atc.c
++++ w/drivers/phy/apple/atc.c
+@@ -1104,6 +1104,7 @@ struct apple_atcphy {
+ 	struct device *pd_hold;
+ 	bool pd_hold_sleep;
+ 	bool pd_hold_released;
++	bool dark_resume;	/* local debug: atcphy_resume() is under way, see atcphy_dark_mark() */
+ 
+ 	bool tunnel_dual_stream;
+ 	bool tunnel_routes_present;
+@@ -2772,6 +2773,18 @@ static int atcphy_enable_dp_aux(struct apple_atcphy *atcphy)
+ 	return 0;
+ }
+ 
++/*
++ * local debug (sleep-drain): where an operation on a DisplayPort-only PHY (the HDMI path's on a
++ * J314s) got to, for the record of a sleep's device callback that never returns
++ * (kernel/power/suspend.c, 0x71). Bit 7: not within this PHY's own resume callback, so within
++ * an operation another device's callback asked for.
++ */
++static void atcphy_dark_mark(struct apple_atcphy *atcphy, u8 mark)
++{
++	if (atcphy->dp_only)
++		pm_dark_mark(atcphy->dark_resume ? mark : mark | 0x80);
++}
++
+ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
+ {
+ 	if (atcphy->hw->has_t8140_dp) {
+@@ -2784,7 +2797,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
+ 
+ 	/* T8122 PHYs with DP support stop AUX in atcphy_dp_stop_t8122() */
+ 	if (atcphy->hw->gen != ATCPHY_GENERATION_T8122) {
++		atcphy_dark_mark(atcphy, 0x11);
+ 		set32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_AUX_PWN_DOWN);
++		atcphy_dark_mark(atcphy, 0x12);
+ 		set32(atcphy->regs.lpdptx + LPDPTX_AUX_CFG_BLK_AUX_CTRL, LPDPTX_BLK_AUX_CTRL_PWRDN);
+ 		set32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_AUX_CLAMP_EN);
+ 		clear32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_SLEEP_B_SML_IN);
+@@ -2792,7 +2807,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
+ 		clear32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_SLEEP_B_BIG_IN);
+ 		udelay(10);
+ 	}
++	atcphy_dark_mark(atcphy, 0x13);
+ 	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPTXPHY_PMA_LANE_RESET_N);
++	atcphy_dark_mark(atcphy, 0x14);
+ 	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPRX_PCLK_ENABLE);
+ 	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPTX_PCLK1_ENABLE);
+ 	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPTX_PCLK2_ENABLE);
+@@ -3346,6 +3363,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+ 	u32 reg;
+ 	int ret;
+ 
++	atcphy_dark_mark(atcphy, 0x10);
+ 	/* A fixed-USB3 port has no DisplayPort side, a CIO-only port leaves it alone */
+ 	if (atcphy->hw->gen != ATCPHY_GENERATION_T8132 && !atcphy->fixed_usb3 &&
+ 	    !atcphy->cio_only) {
+@@ -3361,6 +3379,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+ 		atcphy->usb_off_drained = true;
+ 	}
+ 
++	atcphy_dark_mark(atcphy, 0x15);
+ 	/* Enable all reset lines */
+ 	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_PHY_RESET_N);
+ 	if (atcphy->hw->gen == ATCPHY_GENERATION_T8152)
+@@ -3371,7 +3390,9 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+ 			     ATCPHY_MISC_RESET_N | ATCPHY_MISC_LANE_SWAP);
+ 	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_APB_RESET_N);
+ 
++	atcphy_dark_mark(atcphy, 0x16);
+ 	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_SLEEP_BIG);
++	atcphy_dark_mark(atcphy, 0x17);
+ 	ret = readl_poll_timeout(atcphy->regs.core + atcphy_cfg(atcphy, ATCPHY_POWER_STAT), reg,
+ 				 !(reg & ATCPHY_POWER_SLEEP_BIG), 10, 1000);
+ 	if (ret) {
+@@ -3379,6 +3400,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+ 		return ret;
+ 	}
+ 
++	atcphy_dark_mark(atcphy, 0x18);
+ 	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_SLEEP_SMALL);
+ 	ret = readl_poll_timeout(atcphy->regs.core + atcphy_cfg(atcphy, ATCPHY_POWER_STAT), reg,
+ 				 !(reg & ATCPHY_POWER_SLEEP_SMALL), 10, 1000);
+@@ -3387,6 +3409,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+ 		return ret;
+ 	}
+ 
++	atcphy_dark_mark(atcphy, 0x19);
+ 	/* A separate sync reset is asserted last, once the block sleeps */
+ 	if (atcphy->hw->sync_reset)
+ 		core_clear32(atcphy, atcphy->hw->sync_reset, ATCPHY_MISC_RESET_N);
+@@ -4853,6 +4876,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+ 		KUNIT_STATIC_STUB_REDIRECT(atcphy_configure, atcphy, mode);
+ 
+ 	lockdep_assert_held(&atcphy->lock);
++	atcphy_dark_mark(atcphy, 0x20);
+ 	if (atcphy->t8103_dummy_pending)
+ 		return -EBUSY;
+ 	if (atcphy->hw->gen == ATCPHY_GENERATION_T8132)
+@@ -4911,6 +4935,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+ 	atc_tunnel_restore(atcphy);
+ 	if (atcphy->hw->dp_t8122)
+ 		atcphy_dp_stop_t8122(atcphy);
++	atcphy_dark_mark(atcphy, 0x21);
+ 
+ 	if (mode == APPLE_ATCPHY_MODE_OFF) {
+ 		if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2 &&
+@@ -4944,9 +4969,11 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+ 	if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2)
+ 		core_clear32(atcphy, ATCPHY_POWER_CTRL, ATCPHY_POWER_PHY_RESET_N);
+ 
++	atcphy_dark_mark(atcphy, 0x22);
+ 	ret = atcphy_power_on(atcphy);
+ 	if (ret)
+ 		return ret;
++	atcphy_dark_mark(atcphy, 0x23);
+ 
+ 	if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2) {
+ 		ret = j700_usb_capture(atcphy, mode);
+@@ -4964,21 +4991,25 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+ 	if (atcphy->hw->configure_post_tunable)
+ 		atcphy->hw->configure_post_tunable(atcphy, mode);
+ 
++	atcphy_dark_mark(atcphy, 0x24);
+ 	/* Setup AUX channel if DP altmode is requested */
+ 	if (atcphy_modes[mode].enable_dp_aux) {
+ 		ret = atcphy_enable_dp_aux(atcphy);
+ 		if (ret)
+ 			return ret;
+ 	}
++	atcphy_dark_mark(atcphy, 0x25);
+ 
+ 	/* Enable clocks and configure lanes */
+ 	if (atcphy->hw->gen == ATCPHY_GENERATION_T8103) {
+ 		core_set32(atcphy, CIO3PLL_CLK_CTRL, CIO3PLL_CLK_PCLK_EN);
+ 		core_set32(atcphy, CIO3PLL_CLK_CTRL, CIO3PLL_CLK_REFCLK_EN);
+ 	}
++	atcphy_dark_mark(atcphy, 0x26);
+ 	ret = atcphy_configure_lanes(atcphy, mode);
+ 	if (ret)
+ 		return ret;
++	atcphy_dark_mark(atcphy, 0x27);
+ 
+ 	/* Take the USB3 PHY out of reset */
+ 	core_set32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_PHY_RESET_N);
+@@ -5010,6 +5041,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+ 		if (ret)
+ 			return ret;
+ 	}
++	atcphy_dark_mark(atcphy, 0x28);
+ 
+ 	atcphy->mode = mode;
+ 	atcphy->mode_dirty = false;
+@@ -5231,6 +5263,7 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+ 	 * after an incomplete replay must keep state acquired during that replay
+ 	 * so atcphy_power_off() can unwind it before clamping the core.
+ 	 */
++	atcphy_dark_mark(atcphy, 0x04);
+ 	if (!READ_ONCE(atcphy->pd_state_forgotten)) {
+ 		atcphy_forget_common_state(atcphy);
+ 		WRITE_ONCE(atcphy->pd_state_forgotten, true);
+@@ -5254,6 +5287,7 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+ 	if (!atcphy->t8132_common_owned)
+ 		atcphy->mode = APPLE_ATCPHY_MODE_OFF;
+ 
++	atcphy_dark_mark(atcphy, 0x05);
+ 	if (atcphy->dp_only) {
+ 		dev_dbg(atcphy->dev, "power domain was off, restoring mode %d\n", mode);
+ 	} else {
+@@ -5319,8 +5353,10 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+ 	    !atcphy_mux_check(atcphy, pending_mode))
+ 		mode = pending_mode;
+ 
++	atcphy_dark_mark(atcphy, 0x06);
+ 	if (mode != APPLE_ATCPHY_MODE_OFF || atcphy->t8132_common_owned) {
+ 		ret = atcphy_configure(atcphy, mode);
++		atcphy_dark_mark(atcphy, 0x07);
+ 		if (ret) {
+ 			dev_warn(atcphy->dev,
+ 				 "Failed to restore mode %d after its domain was off: %d\n",
+@@ -10417,9 +10453,14 @@ static int atcphy_resume(struct device *dev)
+ {
+ 	struct apple_atcphy *atcphy = dev_get_drvdata(dev);
+ 
++	/* local debug: the marks below 0x80 are this callback's; 0x01 waits for the lock */
++	if (atcphy->dp_only)
++		pm_dark_mark(0x01);
+ 	guard(mutex)(&atcphy->lock);
+ 	if (atcphy->cio_sleep.prepared)
+ 		return atcphy->cio_sleep.changed && !atcphy->cio_sleep.restored ? -EIO : 0;
++	atcphy->dark_resume = true;
++	atcphy_dark_mark(atcphy, 0x02);
+ 	atcphy->t8132_suspended = false;
+ 	atcphy->pd_hold_sleep = false;
+ 	/*
+@@ -10439,13 +10480,27 @@ static int atcphy_resume(struct device *dev)
+ 	 * A suspended PHY holds nothing, and its domain may drop again once system
+ 	 * resume completes: leave the restore to its next operation.
+ 	 */
+-	if (atcphy->idle_rpm && pm_runtime_status_suspended(dev))
++	if (atcphy->idle_rpm && pm_runtime_status_suspended(dev)) {
++		atcphy->dark_resume = false;
+ 		return 0;
++	}
+ 	{
+-		int ret = atcphy_restore_after_pd_off(atcphy);
++		enum atcphy_mode was = atcphy->mode;
++		bool off = READ_ONCE(atcphy->pd_was_off);
++		int ret;
++
++		atcphy_dark_mark(atcphy, 0x03);
++		ret = atcphy_restore_after_pd_off(atcphy);
++		atcphy_dark_mark(atcphy, 0x08);
+ 		atcphy_apply_axi2af_tunables(atcphy);
++		atcphy_dark_mark(atcphy, 0x09);
+ 
+ 		atcphy_rpm_sync_locked(atcphy);
++		atcphy_dark_mark(atcphy, 0x0a);
++		atcphy->dark_resume = false;
++		if (atcphy->dp_only)
++			dev_info(dev, "local debug: resume done: mode %d (was %d), the domain was noted off: %d, ret %d\n",
++				 atcphy->mode, was, off, ret);
+ 		return ret;
+ 	}
+ }
 diff --git i/drivers/soc/apple/mailbox.c w/drivers/soc/apple/mailbox.c
 index eff85975f5ab..fdec08a2003a 100644
 --- i/drivers/soc/apple/mailbox.c
@@ -607,10 +834,29 @@ index f09161f6b081..29519b639470 100644
              return;
          }
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
-index d3fb021fbedd..2601dc24c5e0 100644
+index d3fb021fbedd..fce02c30894b 100644
 --- i/drivers/soc/apple/sleep-t6000.h
 +++ w/drivers/soc/apple/sleep-t6000.h
-@@ -1750,6 +1750,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+@@ -202,6 +202,7 @@
+ #define T6000_PS_AON_ATC0_USB		0x0d0
+ #define T6000_PS_AON_ATC1_USB		0x0d8
+ #define T6000_PS_AON_ATC2_USB		0x0e0
++#define T6000_PS_AON_ATC3_USB		0x0e8	/* local debug: read only, no list here has it */
+ 
+ /* PS word fields the core doesn't name, as pmgr-pwrstate has them */
+ #define T6000_PS_RESET			BIT(31)
+@@ -576,6 +577,10 @@ static struct t6000_sleep {
+ 
+ 	u32 aon_saved[ARRAY_SIZE(t6000_aon_commit_off)];
+ 	bool aon_saved_valid;
++	/* local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON before the wake's restores and after */
++	u32 atc3_words[2][3];
++	unsigned int atc3_passes, atc3_stuck;
++	bool atc3_read;
+ 
+ 	u32 sep_pg_saved;
+ 	bool sep_pg_cleared;
+@@ -1750,6 +1755,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
  	t6000_nco_enable();
  
  	sleep_note(s, 0x7a);
@@ -619,7 +865,7 @@ index d3fb021fbedd..2601dc24c5e0 100644
  	t6000_wdt_arm(s, 125);
  
  	/* 10. Final PMGR, clock, fabric p-state and SIO state for the S2R sequencer */
-@@ -1766,7 +1768,11 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+@@ -1766,10 +1773,22 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
  
  	/* 12. Every interrupt line masked here, so the timer's is the last write */
  	t6000_aic_mask_all();
@@ -632,7 +878,18 @@ index d3fb021fbedd..2601dc24c5e0 100644
  	t6000_wdt_arm(s, 150);
  }
  
-@@ -1777,7 +1783,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
++/* local debug: the HDMI path's PHY block hangs under these three, and the first is in no list */
++static void t6000_atc3_words(struct apple_sleep *s, u32 w[3])
++{
++	w[0] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB);
++	w[1] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB_AON);
++	w[2] = readl(s->ps + T6000_PS_ATC3_COMMON);
++}
++
+ static void t6000_sleep_wake(struct apple_sleep *s)
+ {
+ 	struct t6000_sleep *t = &t6000_sleep;
+@@ -1777,7 +1796,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  	u32 val;
  	u64 qval;
  
@@ -641,7 +898,7 @@ index d3fb021fbedd..2601dc24c5e0 100644
  	/* For the rest of the wake, until .finish puts WD1 back */
  	t6000_wdt_arm(s, T6000_WDT_WAKE_SECS);
  
-@@ -1841,6 +1847,12 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+@@ -1841,6 +1860,12 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  		}
  		t->late_state_saved = false;
  	}
@@ -654,7 +911,69 @@ index d3fb021fbedd..2601dc24c5e0 100644
  
  	/*
  	 * The complexes' targets. AFR's was already 0 when the commit read it, after the GPU's
-@@ -2076,7 +2088,7 @@ static const struct apple_sleep_soc t6000_sleep_soc = {
+@@ -1913,6 +1938,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+ 		t->zeros_done = false;
+ 	}
+ 
++	t6000_atc3_words(s, t->atc3_words[0]);
+ 	/* The always-on power words the commit lowered: they kept that through the sleep */
+ 	if (t->aon_saved_valid) {
+ 		for (i = ARRAY_SIZE(t6000_aon_commit_off); i-- > 0;) {
+@@ -1929,6 +1955,10 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+ 
+ 	/* Every other PMGR domain that was on, back on */
+ 	t6000_domains_restore();
++	t6000_atc3_words(s, t->atc3_words[1]);
++	t->atc3_passes = t->domain_pass;
++	t->atc3_stuck = t->domains_stuck;
++	t->atc3_read = true;
+ 
+ 	/* The PMP's address filter and reset vector, before its driver restarts it */
+ 	for (i = 0; t->pmp_dapf && i < t->pmp_dapf_n; i++) {
+@@ -2023,6 +2053,17 @@ static void t6000_sleep_finish(struct apple_sleep *s)
+ 		t6000_wdt_arm(s, T6000_WDT_RESUME_SECS);
+ 
+ 	t6000_report_incomplete(s);
++	/* local debug: at .end, after the devices' resume (.wake's call has s->returned) */
++	if (t->atc3_read && !s->returned) {
++		u32 now[3];
++
++		t->atc3_read = false;
++		t6000_atc3_words(s, now);
++		dev_info(s->dev, "local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON at the wake %#x %#x %#x, after its restores %#x %#x %#x (last pass %u, %u words that didn't follow), now %#x %#x %#x\n",
++			 t->atc3_words[0][0], t->atc3_words[0][1], t->atc3_words[0][2],
++			 t->atc3_words[1][0], t->atc3_words[1][1], t->atc3_words[1][2],
++			 t->atc3_passes, t->atc3_stuck, now[0], now[1], now[2]);
++	}
+ 	if (t->dcs_floors) {
+ 		dev_dbg(s->dev, "T6000: minimum state cleared in %u dcs power words at the first sleep\n",
+ 			t->dcs_floors);
+@@ -2070,13 +2111,32 @@ static const struct apple_sleep_ops t6000_sleep_ops = {
+ 	.cpu_restore   = t6000_sleep_cpu_restore,
+ };
+ 
++/*
++ * local debug: for the record of a callback that stands with a mark (kernel/power/suspend.c,
++ * 0x71): ATC3_USB's low byte, then ATC3_USB_AON's actual state and ATC3_COMMON's. Reads only,
++ * from the timer that found the phase standing, on a CPU that still runs.
++ */
++void apple_sleep_dark_words(u8 out[2])
++{
++	struct apple_sleep *s = READ_ONCE(apple_sleep);
++	u32 w[3];
++
++	out[0] = out[1] = 0;
++	if (!s || s->soc->ops != &t6000_sleep_ops || !s->ps_aon || !s->ps)
++		return;
++	t6000_atc3_words(s, w);
++	out[0] = w[0];
++	out[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | FIELD_GET(PS_ACTUAL, w[2]);
++}
++EXPORT_SYMBOL_GPL(apple_sleep_dark_words);
++
+ static const struct apple_sleep_soc t6000_sleep_soc = {
+ 	.ops = &t6000_sleep_ops,
+ 	.early_context = true,
  	.boot_wfi_delay_ms = 3,
  	/* The safety net is WD1, owned from .begin through .end. */
  	.wdt_wd1 = true,
@@ -992,10 +1311,10 @@ index 35ee4ed03d7d..c8a5556f4706 100644
  int apple_mbox_ans_idle_status(struct apple_mbox *mbox, u32 *status);
  int apple_mbox_restore(struct apple_mbox *mbox);
 diff --git i/include/linux/soc/apple/sleep.h w/include/linux/soc/apple/sleep.h
-index a1f2552b96d2..e52caa9b9722 100644
+index a1f2552b96d2..6c15dcce7fd5 100644
 --- i/include/linux/soc/apple/sleep.h
 +++ w/include/linux/soc/apple/sleep.h
-@@ -340,6 +340,10 @@ bool apple_sleep_radio_wake_relayed(void);
+@@ -340,6 +340,12 @@ bool apple_sleep_radio_wake_relayed(void);
   * this sleep cut the debug link and nothing else woke the SoC, it's a dark wake.
   */
  void apple_sleep_debug_link_cut_wake(unsigned int irq);
@@ -1003,10 +1322,12 @@ index a1f2552b96d2..e52caa9b9722 100644
 +void apple_sleep_dark_reason(u64 record, bool read);
 +/* local debug (sleep-drain): three bits (0x70) for the stamp beside an untraced detail record */
 +void apple_sleep_dark_extra(u8 bits);
++/* local debug (sleep-drain): ATC3's three power words in two bytes, for a marked callback's record */
++void apple_sleep_dark_words(u8 out[2]);
  
  /* The radio's host has its port back after a real sleep, so the next commit may stop it. */
  void apple_sleep_radio_port_up(void);
-@@ -686,6 +690,14 @@ static inline void apple_sleep_debug_link_cut_wake(unsigned int irq)
+@@ -686,6 +692,19 @@ static inline void apple_sleep_debug_link_cut_wake(unsigned int irq)
  {
  }
  
@@ -1018,14 +1339,19 @@ index a1f2552b96d2..e52caa9b9722 100644
 +{
 +}
 +
++static inline void apple_sleep_dark_words(u8 out[2])
++{
++	out[0] = out[1] = 0;
++}
++
  static inline void apple_sleep_radio_port_up(void)
  {
  }
 diff --git i/include/linux/suspend.h w/include/linux/suspend.h
-index 428c485b4b3c..58e6a22e5ef4 100644
+index 428c485b4b3c..79808cab7103 100644
 --- i/include/linux/suspend.h
 +++ w/include/linux/suspend.h
-@@ -303,6 +303,36 @@ static inline bool pm_suspend_fallback_s2idle(void)
+@@ -303,6 +303,37 @@ static inline bool pm_suspend_fallback_s2idle(void)
  	return !!(pm_suspend_global_flags & PM_SUSPEND_FLAG_FALLBACK_S2IDLE);
  }
  
@@ -1043,6 +1369,7 @@ index 428c485b4b3c..58e6a22e5ef4 100644
 +void pm_dark_stuck(const char *name, struct task_struct *tsk);
 +void pm_dark_started(const char *name);
 +void pm_dark_ended(void);
++void pm_dark_mark(u8 mark);
 +struct device;
 +void pm_dark_wait_by(struct device *by);
 +void pm_dark_wait_on(struct device *on);
@@ -1062,7 +1389,7 @@ index 428c485b4b3c..58e6a22e5ef4 100644
  /* Suspend-to-idle state machnine. */
  enum s2idle_states {
  	S2IDLE_STATE_NONE,      /* Not suspended/suspending. */
-@@ -359,6 +389,17 @@ static inline void pm_consume_dark_wake(void) {}
+@@ -359,6 +390,18 @@ static inline void pm_consume_dark_wake(void) {}
  static inline bool pm_dark_wake(void) { return false; }
  static inline void pm_set_suspend_fallback_s2idle(void) {}
  static inline bool pm_suspend_fallback_s2idle(void) { return false; }
@@ -1073,6 +1400,7 @@ index 428c485b4b3c..58e6a22e5ef4 100644
 +static inline void pm_dark_stuck(const char *name, struct task_struct *tsk) {}
 +static inline void pm_dark_started(const char *name) {}
 +static inline void pm_dark_ended(void) {}
++static inline void pm_dark_mark(u8 mark) {}
 +static inline void pm_dark_wait_by(struct device *by) {}
 +static inline void pm_dark_wait_on(struct device *on) {}
 +static inline bool pm_dark_tracing(void) { return false; }
@@ -1081,7 +1409,7 @@ index 428c485b4b3c..58e6a22e5ef4 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index afa3e04dbd4b..bae045b56ef6 100644
+index afa3e04dbd4b..4931224ef8b4 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,22 @@
@@ -1183,7 +1511,7 @@ index afa3e04dbd4b..bae045b56ef6 100644
  	suspend_test_finish("resume devices");
  	trace_suspend_resume(TPS("console_resume_all"), state, true);
  	console_resume_all();
-@@ -601,6 +634,711 @@ static void suspend_finish(void)
+@@ -601,6 +634,757 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -1279,6 +1607,13 @@ index afa3e04dbd4b..bae045b56ef6 100644
 + *         of the device whose callback was the last one started in that phase (0: none), low
 + *         byte first, then crc16() of the name of the function the suspending task waits in,
 + *         as for 0x38 (0: it wasn't waiting, or its stack gave nothing)
++ *   0x71  as 0x3f's callback that hasn't returned, where that callback left a mark
++ *         (pm_dark_mark(), the last place it got to; phy-apple-atc's resume of a
++ *         DisplayPort-only PHY has them): the mark, the low byte of crc16() of its device's
++ *         name, then two bytes of ATC3's power words as read when the time was up
++ *         (apple_sleep_dark_words()): ATC3_USB's low byte (actual state in bits 7:4, target
++ *         in 3:0), then ATC3_USB_AON's actual state in bits 7:4 and ATC3_COMMON's in 3:0.
++ *         A wait for that device, if there is one, isn't in the record
 + * Both are only noted where they happen, where another CPU may be using the SPMI controller,
 + * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once; 0x35
 + * and 0x36 are read off the panic's own stack there. A panic while a trace runs whose record
@@ -1508,6 +1843,7 @@ index afa3e04dbd4b..bae045b56ef6 100644
 +	struct task_struct *tsk;	/* NULL: free */
 +	u64 since;			/* sched_clock(): the clock the phase's time is checked by */
 +	u16 crc;			/* of the name of the device whose callback it runs */
++	u8 mark;			/* the last place it said it got to, pm_dark_mark(); 0: none */
 +} dark_runs[DARK_RUNS];
 +static DEFINE_RAW_SPINLOCK(dark_wait_lock);
 +static struct task_struct *dark_phase_task;
@@ -1541,9 +1877,32 @@ index afa3e04dbd4b..bae045b56ef6 100644
 +		dark_runs[slot].tsk = current;
 +		dark_runs[slot].crc = crc;
 +		dark_runs[slot].since = sched_clock();
++		dark_runs[slot].mark = 0;
 +	}
 +	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
 +}
++
++/*
++ * The callback this task runs got as far as @mark (not 0): where it stands, if it never
++ * returns. On a task that runs no callback of a "mem" sleep: nothing.
++ */
++void pm_dark_mark(u8 mark)
++{
++	unsigned long flags;
++	int i;
++
++	if (pm_suspend_target_state != PM_SUSPEND_MEM)
++		return;
++	raw_spin_lock_irqsave(&dark_wait_lock, flags);
++	for (i = 0; i < DARK_RUNS; i++) {
++		if (dark_runs[i].tsk == current) {
++			dark_runs[i].mark = mark;
++			break;
++		}
++	}
++	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
++}
++EXPORT_SYMBOL_GPL(pm_dark_mark);
 +
 +/* It returned. */
 +void pm_dark_ended(void)
@@ -1640,7 +1999,7 @@ index afa3e04dbd4b..bae045b56ef6 100644
 +	int i, k, leaf = -1, any = -1, run = -1;
 +	bool stands = false;
 +	u16 a = 0, b = 0;
-+	u8 how;
++	u8 how, mark = 0, words[2];
 +
 +	/* Another clock's word first: no panic of a phase that hasn't had its time. */
 +	if (ran + NSEC_PER_SEC < (u64)secs * NSEC_PER_SEC) {
@@ -1691,16 +2050,30 @@ index afa3e04dbd4b..bae045b56ef6 100644
 +	} else if (run >= 0) {
 +		a = b = dark_runs[run].crc;
 +	}
++	/* The callback the record is about said where it was: that, in place of the wait for it. */
++	if (run >= 0 && (stands || leaf < 0) && dark_runs[run].mark) {
++		mark = dark_runs[run].mark;
++		a = dark_runs[run].crc;
++	}
 +	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
 +	if (leaf < 0 && run < 0) {
 +		a = READ_ONCE(dark_started_crc);
 +		b = dark_task_where(READ_ONCE(dark_phase_task), &how);
 +	}
-+	dark_cause[1] = a;
-+	dark_cause[2] = a >> 8;
-+	dark_cause[3] = b;
-+	dark_cause[4] = b >> 8;
-+	WRITE_ONCE(dark_cause[0], leaf < 0 && run < 0 ? 0x30 : 0x3f);
++	if (mark) {
++		apple_sleep_dark_words(words);
++		dark_cause[1] = mark;
++		dark_cause[2] = a;
++		dark_cause[3] = words[0];
++		dark_cause[4] = words[1];
++		WRITE_ONCE(dark_cause[0], 0x71);
++	} else {
++		dark_cause[1] = a;
++		dark_cause[2] = a >> 8;
++		dark_cause[3] = b;
++		dark_cause[4] = b >> 8;
++		WRITE_ONCE(dark_cause[0], leaf < 0 && run < 0 ? 0x30 : 0x3f);
++	}
 +	apple_sleep_dark_extra(READ_ONCE(dark_phase_no) << 4);
 +	panic("PM: phase %u of the sleep's device phases didn't end in %u s\n", READ_ONCE(dark_phase_no), secs);
 +}
@@ -1810,7 +2183,8 @@ index afa3e04dbd4b..bae045b56ef6 100644
 +
 +static bool pm_dark_detail_phase(u8 phase)
 +{
-+	return (phase & 0x70) == 0x30;
++	/* 0x30 to 0x3f, and 0x70 to 0x7f: a crumb's phase is below 0x30, its bit 6 a dry run's */
++	return (phase & 0x30) == 0x30;
 +}
 +
 +/*
@@ -1895,7 +2269,7 @@ index afa3e04dbd4b..bae045b56ef6 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -668,16 +1406,29 @@ static int enter_state(suspend_state_t state)
+@@ -668,16 +1452,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);
