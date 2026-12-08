@@ -59,6 +59,22 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 12:15: a traced failure: after the charger's dark wake the Mac dies in a main resume phase, last
+callback started `1303000000.phy`** (the HDMI path's ATC PHY; RESEARCH.md, "A failure with the trace on"). The
+wake's reason and that crumb are two records: the reason is that sleep's wake, the crumb the dark wake's
+resume or one after a re-entry called off early. The Mac restarted by itself, no panic mark. `s2rhd` is selected for the next boot. Next, in this order:
+- **Level 2, one plug:** in the test boot `dark-crumbs names` and `syms` to files (`names-boot12.txt`,
+  `syms-boot12.txt` in `~/.local/share/sleep-drain/hd-20261207/`), `sleep-test trace 2`, one `go 30` (the
+  level's dry run, lid open), the notes saved; then Corey: lid closed on battery, the charger in within a
+  minute, three minutes untouched, open. The six-trial routine isn't needed: two of three died at the first
+  plug. A failure narrows the place to the last callback started or the core's work after it; a run that
+  works is a failure not reproduced.
+- **Read while that runs:** `atcphy_resume()` and `atcphy_restore_after_pd_off()` for a PHY whose domain
+  (`atc3_usb`) or whose consumer's side is still down in a dark wake; what the sleep driver's wake puts back
+  for ATC3 (`t6000_aon_commit_off[]` lowers the four `_USB_AON` words and three of the four `_USB` ones).
+- **Then `s2rmn`** with the same routine (no trace there: only works or doesn't), and with Corey's OK a
+  report upstream: this is the merged code's failure too if `s2rmn` shows it.
+
 **2026-12-08, 10:40: the traced repeat worked; the 09:51 failure is intermittent** (RESEARCH.md, "The same
 run again, radios on, traced at level 1"; boot 11, still up, trace at level 1, `names-boot11.txt` and
 `syms-boot11.txt` in `~/.local/share/sleep-drain/hd-20261207/`). `s2rmn` is merged (#179) and not installed.
