@@ -67,7 +67,8 @@ Next, in this order:
   plug, 30 s, pull, 30 s, three times; two minutes untouched; open. In this boot if it is still up (older is
   closer to 09:51's), level 1. A failure: `notes` after the restart, `dark-crumbs decode --names
   names-boot11.txt --syms syms-boot11.txt` on the 0x6000 row.
-- If six go through: the same with the trace off (09:51 had none), then on `s2rmn`.
+- If six go through: the same with the trace off (09:51 had none; the watchdog then names a stuck callback
+  only in the main suspend and resume phases, the other four leave nothing), then on `s2rmn`.
 - **Install `s2rmn`** from the regular kernel's boot: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh
   s2rmn --remove s2rdw` (password; it swaps the bundle, after which `s2rhd` can't be armed without its own
   install). So the `s2rhd` runs come first.

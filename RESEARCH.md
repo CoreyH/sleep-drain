@@ -5459,7 +5459,11 @@ boots, 12-07 11:22's `port2` included.
 **Next:** more trials per lid close, since each plug and each pull under a closed lid is a dark wake and a
 re-entry (12-02, 16:38: `acdetach` wakes it too): close on battery, then plug, 30 s, pull, 30 s, three
 times, and two minutes untouched before the lid opens (the watchdog's 60 s, and the restart after its
-panic). The trace stays at level 1, so that a failure leaves the callback's crumb and a record.
+panic). The trace stays at level 1, so that a failure leaves the callback's crumb and a record: **the PM
+core's watchdog covers only the two main phases** (`device_suspend()` and `device_resume()` set it; the late,
+early and noirq phases in `drivers/base/power/main.c` don't), so an untraced hang in one of those four, or
+in a wait between devices, leaves nothing however long the Mac is left. 09:51's two minutes wouldn't have
+been enough by themselves.
 
 ### A closed-lid charger run on the fifth form: one wake comes back, and the Mac is found unresponsive before the sleep after it; radios on, nothing traced (2026-12-08, 09:51)
 
