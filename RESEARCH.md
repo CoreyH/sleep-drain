@@ -5426,6 +5426,46 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Boot 15: the seventh form's marks were off on this Mac (the PHY isn't `dp_only`); a good wake's power words; the marks rebuilt by the PHY's name (2026-12-08, 15:16)
+
+Boot 15: the seventh form (package 654e039d, kernel "#14 ... 15:01:49"), up 15:15:12, on battery at 50%, no
+charger, lid open, `radios=on`, level 0. `names`, `syms`, `status` saved; the row before `62 bf 00 00 0a`
+(boot 14's), notes `a5 7e 03 02 80`.
+
+- **15:16:23, `go 30`, 71 s after the kernel started: woke after 32 s.** The sleep driver's new line:
+  "ATC3_USB, ATC3_USB_AON, ATC3_COMMON at the wake 0x2ff 0x300 0x300, after its restores 0x2ff 0x3ff 0x3ff
+  (last pass 0, 0 words that didn't follow), now 0x2ff 0x3ff 0x3ff". So in a wake that works: both parents
+  come back off from the sleep (target 0, actual 0, both "was gated" flags) and are on after the wake's
+  first pass, long before the PHY's resume; **ATC3_USB's own word reads on (0x2ff: target and actual 0xf)
+  even while both parents read off**, as it reads awake. Its word doesn't show what the sleep did to the
+  block under it. One wake; what a failing one reads isn't known.
+- **The PHY's line didn't come, and that was the build's mistake, mine:** the marks and the line were for a
+  PHY with the driver's `dp_only` flag, taken from the device tree's "ATC3 is used for DisplayPort -> HDMI
+  only". The driver sets `dp_only` only for a T8122 PHY described without the `usb2phy` and `pipehandler`
+  windows (the T6030's HDMI PHY). `1303000000.phy` has both windows and the T8103 table: not `dp_only`. So
+  that build wrote no mark on this Mac, a hang in it would have left 0x3f as before, and the restore's path
+  here is the longer one (the USB controller's reset, the USB2 PHY's power-down, the PIPE's parking: "Boot
+  14", corrected). The check that would have caught it: the PHY's line in the first wake's log, which is
+  how it was found, one sleep in.
+- **The build of 15:20** (package 7f7c6a22, built 15:20; the kernel image is 654e039d's, only `phy-apple-atc.ko` differs):
+  the PHY is taken by its name (`dark_marks`, `1303000000.phy`, with "local debug: this PHY's resume leaves
+  marks" at its probe: a boot's log says whether the marks are on), and eight more marks for the path it
+  takes: the callback's first register access (`PIPEHANDLER_AON_GEN`), the first access to the `usb2phy`
+  block and three places in its power-down, and the PIPE's parking. 37 marks.
+- **15:20:57, a second `go 30` in boot 15 (still 654e039d, no marks), 4 min after the first wake: the Mac
+  didn't come back** (the regular kernel's journal starts at 15:24:22; the turn that ran it was lost with
+  it, and this is from the journal, the files' times and the PMU). Notes `a5 7e 03 02 80`: attempt 2 of
+  boot 15 came back through the sleep driver (the first sleep had made the count 1). The row reads
+  `62 bf 00 00 0a`, **byte for byte the row saved before the runs**, boot 14's record with boot 14's stamp
+  (attempt 2 there too): the same panic written again, or no record at all; these bytes can't say, as the
+  decoder warns. So: a third plain sleep that died after its wake on these builds (13:54, 14:35:50,
+  15:20:57; two woke), and nothing new about where. Each of the three boots lost its first or second sleep.
+  `results/hd-20261207/boot15-20261208/`.
+- Also on that path, read now: `atcphy_needs_pd_hold()` is true for this PHY (not `dp_only`, not
+  `fixed_usb3`), so it has the second, syscore consumer of `atc3_usb` that the driver's comment gives to a
+  PHY under a USB4 router ("hanging subsequent MMIO to the ACIO DART" without it), released in its noirq
+  suspend and taken back in its noirq resume. ATC3 has no router here. Not followed further yet.
+
 ### Boot 14: a plain sleep hangs after its wake, and the record names the callback: the resume of the HDMI path's PHY; the seventh form marks where inside it (2026-12-08, 14:35)
 
 Boot 14 (`results/hd-20261207/boot14-20261208/`): the sixth form's third build (package 960dae9f), installed
@@ -5478,10 +5518,14 @@ aurora-silicon/linux#3534; their authors' code, ours only the reading):
 - After every deep sleep `atcphy_resume_noirq()` marks the PHY's state as lost (`atcphy_sleep_lost_common()`,
   for a PHY that didn't sleep in place on a SoC whose table says `sleep_drops_common`: "ATC0_COMMON lowered
   under it ... behind its power domain's back"). So the main phase's `atcphy_resume()` takes the PHY's lock and
-  runs `atcphy_restore_after_pd_off()`. For this DisplayPort-only PHY that is `atcphy_power_off()` (the AUX
-  channel's power-down in the `lpdptx` block, then reset, clamp, APB reset and the two sleep bits in the
-  `core` block, each sleep bit polled for 1 ms), `atcphy_configure()` if its mode isn't off, then the AXI2AF
-  tunables. All of it is register access to ATC3's block; nothing in it waits long.
+  runs `atcphy_restore_after_pd_off()`. For this PHY that is the USB controller's reset and clamp
+  (`_atcphy_dwc3_reset_assert()`, the `pipehandler` block), the USB2 PHY's power-down (the `usb2phy` block),
+  `atcphy_power_off()` (the AUX channel's power-down in the `lpdptx` block, then reset, clamp, APB reset and
+  the two sleep bits in the `core` block, each sleep bit polled for 1 ms), the PIPE parked on the dummy PHY,
+  `atcphy_configure()` if its mode isn't off, then the AXI2AF tunables. All of it is register access to
+  ATC3's blocks; nothing in it waits long. (Corrected 15:20: this section first took the PHY for the
+  driver's `dp_only` kind, which skips the USB steps. `dp_only` is a T8122 PHY described without USB
+  windows; this one has them and no controller. See "Boot 15".)
 - The block's power word is `atc3_usb` (0x2922800e8, in the always-on PMGR, marked
   `apple,sleep-wakeup-path`: "The HDMI DCP keeps driving this PHY through s2idle"), under `atc3_usb_aon`
   (0x2922800a0) and `atc3_common` (0x28e080300), both `apple,always-on` on a J314 ("Needs to stay on for HDMI
@@ -5500,7 +5544,8 @@ aurora-silicon/linux#3534; their authors' code, ours only the reading):
 **The seventh form** (`results/hd-20261207/kernel-head-dark-wake.patch`, package 654e039d, built 15:03; no register is written
 that the sixth didn't write: three PMGR words are read):
 - `pm_dark_mark(mark)`: the callback a task runs says how far it got; the PM core's note of that callback
-  keeps the last mark. `phy-apple-atc` marks 28 places on a DisplayPort-only PHY's way through
+  keeps the last mark. `phy-apple-atc` marks 29 places on a `dp_only` PHY's way (which this Mac's PHY isn't:
+  the build of 15:03 wrote no mark here; "Boot 15" has the build that does) through
   `atcphy_resume()`, `atcphy_restore_after_pd_off()`, `atcphy_power_off()`, `atcphy_disable_dp_aux()` and
   `atcphy_configure()`, before and after the first access to each block (`dark-crumbs`' `MARKS`; bit 7: the
   operation ran for another device's callback, not the PHY's own resume).

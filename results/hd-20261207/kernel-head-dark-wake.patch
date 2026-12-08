@@ -137,37 +137,39 @@ index 640df653629d..8392bebcec55 100644
  		return;
  	/* A dark wake sleeps again, and its commit writes the key anyway. */
 diff --git i/drivers/phy/apple/atc.c w/drivers/phy/apple/atc.c
-index 2b9a6c06f17f..8f2af1dc96bf 100644
+index 2b9a6c06f17f..5c7a98dbcd90 100644
 --- i/drivers/phy/apple/atc.c
 +++ w/drivers/phy/apple/atc.c
-@@ -1104,6 +1104,7 @@ struct apple_atcphy {
+@@ -1104,6 +1104,8 @@ struct apple_atcphy {
  	struct device *pd_hold;
  	bool pd_hold_sleep;
  	bool pd_hold_released;
 +	bool dark_resume;	/* local debug: atcphy_resume() is under way, see atcphy_dark_mark() */
++	bool dark_marks;	/* local debug: this PHY's code leaves marks: 1303000000.phy alone */
  
  	bool tunnel_dual_stream;
  	bool tunnel_routes_present;
-@@ -2772,6 +2773,18 @@ static int atcphy_enable_dp_aux(struct apple_atcphy *atcphy)
+@@ -2772,6 +2774,19 @@ static int atcphy_enable_dp_aux(struct apple_atcphy *atcphy)
  	return 0;
  }
  
 +/*
-+ * local debug (sleep-drain): where an operation on a DisplayPort-only PHY (the HDMI path's on a
-+ * J314s) got to, for the record of a sleep's device callback that never returns
++ * local debug (sleep-drain): where an operation on the HDMI path's PHY of a J314s (1303000000.phy:
++ * not dp_only, which is a T8122 PHY without USB windows) got to, for the record of a sleep's
++ * device callback that never returns
 + * (kernel/power/suspend.c, 0x71). Bit 7: not within this PHY's own resume callback, so within
 + * an operation another device's callback asked for.
 + */
 +static void atcphy_dark_mark(struct apple_atcphy *atcphy, u8 mark)
 +{
-+	if (atcphy->dp_only)
++	if (atcphy->dark_marks)
 +		pm_dark_mark(atcphy->dark_resume ? mark : mark | 0x80);
 +}
 +
  static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
  {
  	if (atcphy->hw->has_t8140_dp) {
-@@ -2784,7 +2797,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
+@@ -2784,7 +2799,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
  
  	/* T8122 PHYs with DP support stop AUX in atcphy_dp_stop_t8122() */
  	if (atcphy->hw->gen != ATCPHY_GENERATION_T8122) {
@@ -177,7 +179,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  		set32(atcphy->regs.lpdptx + LPDPTX_AUX_CFG_BLK_AUX_CTRL, LPDPTX_BLK_AUX_CTRL_PWRDN);
  		set32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_AUX_CLAMP_EN);
  		clear32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_SLEEP_B_SML_IN);
-@@ -2792,7 +2807,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
+@@ -2792,7 +2809,9 @@ static int atcphy_disable_dp_aux(struct apple_atcphy *atcphy)
  		clear32(atcphy->regs.lpdptx + LPDPTX_AUX_CONTROL, LPDPTX_SLEEP_B_BIG_IN);
  		udelay(10);
  	}
@@ -187,7 +189,26 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPRX_PCLK_ENABLE);
  	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPTX_PCLK1_ENABLE);
  	core_clear32(atcphy, ACIOPHY_LANE_DP_CFG_BLK_TX_DP_CTRL0, DPTX_PCLK2_ENABLE);
-@@ -3346,6 +3363,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+@@ -3282,6 +3301,7 @@ static void atcphy_usb2_power_off(struct apple_atcphy *atcphy)
+ {
+ 	/* Disable the PHY, this clears USB2PHY_USBCTL_RUN */
+ 	mask32(atcphy->regs.usb2phy + USB2PHY_USBCTL, USB2PHY_USBCTL_USB_MODE, USB2PHY_USBCTL_ISOLATION);
++	atcphy_dark_mark(atcphy, 0x38);
+ 	udelay(10);
+ 
+ 	/* Switch the PHY to low power mode */
+@@ -3293,8 +3313,10 @@ static void atcphy_usb2_power_off(struct apple_atcphy *atcphy)
+ 	udelay(10);
+ 	set32(atcphy->regs.usb2phy + USB2PHY_CTL, USB2PHY_CTL_RESET);
+ 	udelay(10);
++	atcphy_dark_mark(atcphy, 0x39);
+ 	clear32(atcphy->regs.usb2phy + USB2PHY_CTL, USB2PHY_CTL_APB_RESET_N);
+ 	udelay(10);
++	atcphy_dark_mark(atcphy, 0x3a);
+ 	set32(atcphy->regs.usb2phy + USB2PHY_MISCTUNE, USB2PHY_MISCTUNE_APBCLK_GATE_OFF);
+ 	set32(atcphy->regs.usb2phy + USB2PHY_MISCTUNE, USB2PHY_MISCTUNE_REFCLK_GATE_OFF);
+ }
+@@ -3346,6 +3368,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
  	u32 reg;
  	int ret;
  
@@ -195,7 +216,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	/* A fixed-USB3 port has no DisplayPort side, a CIO-only port leaves it alone */
  	if (atcphy->hw->gen != ATCPHY_GENERATION_T8132 && !atcphy->fixed_usb3 &&
  	    !atcphy->cio_only) {
-@@ -3361,6 +3379,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+@@ -3361,6 +3384,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
  		atcphy->usb_off_drained = true;
  	}
  
@@ -203,7 +224,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	/* Enable all reset lines */
  	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_PHY_RESET_N);
  	if (atcphy->hw->gen == ATCPHY_GENERATION_T8152)
-@@ -3371,7 +3390,9 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+@@ -3371,7 +3395,9 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
  			     ATCPHY_MISC_RESET_N | ATCPHY_MISC_LANE_SWAP);
  	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_APB_RESET_N);
  
@@ -213,7 +234,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	ret = readl_poll_timeout(atcphy->regs.core + atcphy_cfg(atcphy, ATCPHY_POWER_STAT), reg,
  				 !(reg & ATCPHY_POWER_SLEEP_BIG), 10, 1000);
  	if (ret) {
-@@ -3379,6 +3400,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+@@ -3379,6 +3405,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
  		return ret;
  	}
  
@@ -221,7 +242,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	core_clear32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_SLEEP_SMALL);
  	ret = readl_poll_timeout(atcphy->regs.core + atcphy_cfg(atcphy, ATCPHY_POWER_STAT), reg,
  				 !(reg & ATCPHY_POWER_SLEEP_SMALL), 10, 1000);
-@@ -3387,6 +3409,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
+@@ -3387,6 +3414,7 @@ static int atcphy_power_off(struct apple_atcphy *atcphy)
  		return ret;
  	}
  
@@ -229,7 +250,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	/* A separate sync reset is asserted last, once the block sleeps */
  	if (atcphy->hw->sync_reset)
  		core_clear32(atcphy, atcphy->hw->sync_reset, ATCPHY_MISC_RESET_N);
-@@ -4853,6 +4876,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+@@ -4853,6 +4881,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
  		KUNIT_STATIC_STUB_REDIRECT(atcphy_configure, atcphy, mode);
  
  	lockdep_assert_held(&atcphy->lock);
@@ -237,7 +258,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	if (atcphy->t8103_dummy_pending)
  		return -EBUSY;
  	if (atcphy->hw->gen == ATCPHY_GENERATION_T8132)
-@@ -4911,6 +4935,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+@@ -4911,6 +4940,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
  	atc_tunnel_restore(atcphy);
  	if (atcphy->hw->dp_t8122)
  		atcphy_dp_stop_t8122(atcphy);
@@ -245,7 +266,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  
  	if (mode == APPLE_ATCPHY_MODE_OFF) {
  		if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2 &&
-@@ -4944,9 +4969,11 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+@@ -4944,9 +4974,11 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
  	if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2)
  		core_clear32(atcphy, ATCPHY_POWER_CTRL, ATCPHY_POWER_PHY_RESET_N);
  
@@ -257,7 +278,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  
  	if (atcphy->hw->has_t8140_dp && atcphy->fixed_usb2) {
  		ret = j700_usb_capture(atcphy, mode);
-@@ -4964,21 +4991,25 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+@@ -4964,21 +4996,25 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
  	if (atcphy->hw->configure_post_tunable)
  		atcphy->hw->configure_post_tunable(atcphy, mode);
  
@@ -283,7 +304,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  
  	/* Take the USB3 PHY out of reset */
  	core_set32(atcphy, atcphy_cfg(atcphy, ATCPHY_POWER_CTRL), ATCPHY_POWER_PHY_RESET_N);
-@@ -5010,6 +5041,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
+@@ -5010,6 +5046,7 @@ static int atcphy_configure(struct apple_atcphy *atcphy, enum atcphy_mode mode)
  		if (ret)
  			return ret;
  	}
@@ -291,7 +312,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  
  	atcphy->mode = mode;
  	atcphy->mode_dirty = false;
-@@ -5231,6 +5263,7 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+@@ -5231,15 +5268,19 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
  	 * after an incomplete replay must keep state acquired during that replay
  	 * so atcphy_power_off() can unwind it before clamping the core.
  	 */
@@ -299,7 +320,19 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	if (!READ_ONCE(atcphy->pd_state_forgotten)) {
  		atcphy_forget_common_state(atcphy);
  		WRITE_ONCE(atcphy->pd_state_forgotten, true);
-@@ -5254,6 +5287,7 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+ 	}
+ 
+ 	if (!atcphy->dp_only) {
++		atcphy_dark_mark(atcphy, 0x30);
+ 		_atcphy_dwc3_reset_assert(atcphy);
+ 		atcphy->host_active = false;
++		atcphy_dark_mark(atcphy, 0x31);
+ 		atcphy_usb2_power_off(atcphy);
++		atcphy_dark_mark(atcphy, 0x32);
+ 	}
+ 	/* As at probe, M4 acquires its common bank only on USB3 admission. */
+ 	if (!atcphy->hw->usb2_only && !atcphy->t8132_common_owned) {
+@@ -5254,6 +5295,7 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
  	if (!atcphy->t8132_common_owned)
  		atcphy->mode = APPLE_ATCPHY_MODE_OFF;
  
@@ -307,7 +340,17 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	if (atcphy->dp_only) {
  		dev_dbg(atcphy->dev, "power domain was off, restoring mode %d\n", mode);
  	} else {
-@@ -5319,8 +5353,10 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+@@ -5261,7 +5303,9 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
+ 			/* As at probe, with the dummy PIPE clock the USB2 controller needs */
+ 			atcphy_setup_pipehandler(atcphy);
+ 		} else {
++			atcphy_dark_mark(atcphy, 0x33);
+ 			ret = atcphy_configure_pipehandler_dummy(atcphy, false);
++			atcphy_dark_mark(atcphy, 0x34);
+ 			if (ret) {
+ 				dev_warn(atcphy->dev,
+ 					 "Failed to park the PIPE after its domain was off: %d\n",
+@@ -5319,8 +5363,10 @@ static int atcphy_restore_after_pd_off(struct apple_atcphy *atcphy)
  	    !atcphy_mux_check(atcphy, pending_mode))
  		mode = pending_mode;
  
@@ -318,12 +361,23 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  		if (ret) {
  			dev_warn(atcphy->dev,
  				 "Failed to restore mode %d after its domain was off: %d\n",
-@@ -10417,9 +10453,14 @@ static int atcphy_resume(struct device *dev)
+@@ -9401,6 +9447,10 @@ static int atcphy_probe(struct platform_device *pdev)
+ 
+ 	atcphy->dev = dev;
+ 	atcphy->np = dev->of_node;
++	/* local debug: the PHY whose resume held a sleep's main resume phase on 2026-12-08 */
++	atcphy->dark_marks = !strcmp(dev_name(dev), "1303000000.phy");
++	if (atcphy->dark_marks)
++		dev_info(dev, "local debug: this PHY's resume leaves marks\n");
+ 	atcphy->t8132_dp_alt = atcphy->hw->gen == ATCPHY_GENERATION_T8132 &&
+ 			       of_property_read_bool(dev->of_node, "apple,dp-alt-mode");
+ 	atcphy->fixed_usb3 = of_property_read_bool(dev->of_node, "apple,fixed-usb3");
+@@ -10417,9 +10467,14 @@ static int atcphy_resume(struct device *dev)
  {
  	struct apple_atcphy *atcphy = dev_get_drvdata(dev);
  
 +	/* local debug: the marks below 0x80 are this callback's; 0x01 waits for the lock */
-+	if (atcphy->dp_only)
++	if (atcphy->dark_marks)
 +		pm_dark_mark(0x01);
  	guard(mutex)(&atcphy->lock);
  	if (atcphy->cio_sleep.prepared)
@@ -333,7 +387,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  	atcphy->t8132_suspended = false;
  	atcphy->pd_hold_sleep = false;
  	/*
-@@ -10439,13 +10480,27 @@ static int atcphy_resume(struct device *dev)
+@@ -10439,13 +10494,27 @@ static int atcphy_resume(struct device *dev)
  	 * A suspended PHY holds nothing, and its domain may drop again once system
  	 * resume completes: leave the restore to its next operation.
  	 */
@@ -357,7 +411,7 @@ index 2b9a6c06f17f..8f2af1dc96bf 100644
  		atcphy_rpm_sync_locked(atcphy);
 +		atcphy_dark_mark(atcphy, 0x0a);
 +		atcphy->dark_resume = false;
-+		if (atcphy->dp_only)
++		if (atcphy->dark_marks)
 +			dev_info(dev, "local debug: resume done: mode %d (was %d), the domain was noted off: %d, ret %d\n",
 +				 atcphy->mode, was, off, ret);
  		return ret;

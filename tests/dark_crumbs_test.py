@@ -975,7 +975,7 @@ def phase_checks(tmp, exe, written, hrow, text):
           "seventh form: a callback that hasn't returned and left a mark is recorded as 0x71 with its last mark, its device's "
           "low byte and the two bytes of ATC3's power words, the phase in the stamp", [f"{x:02x}" for x in seven])
     check("detail 0x71:" in now and "The mark 0x11: at the first register access of the AUX power-down" in now
-          and "Bit 7 clear: within the PHY's own resume callback" in now and "a crc16 that ends in 0x00: one of 1303000000.phy." in now
+          and "Bit 7 clear: within the PHY's own resume callback, atcphy_resume() of 1303000000.phy" in now and "a crc16 that ends in 0x00: one of 1303000000.phy." in now
           and "its crc16's low byte was lost in the restart" in later and "The mark 0x11: at the first register access" in later
           and "the phase that didn't end: 6, resume (then complete)" in later,
           "seventh form: the decoder names the mark, the device while its byte is there, and the phase", later)
@@ -1025,11 +1025,14 @@ def phase_checks(tmp, exe, written, hrow, text):
     check("\treturn (phase & 0x30) == 0x30;\n" in sus and "rec[0] & 0x30 == 0x30" in open(TOOL).read(),
           "seventh form: the kernel's panic notifier and the decoder take 0x70 to 0x7f for detail records too", "")
     atc = added_lines(HEAD_PATCH, "drivers/phy/apple/atc.c")
-    check(atc.count("pm_dark_mark(") == 2 and "\tif (atcphy->dp_only)\n\t\tpm_dark_mark(atcphy->dark_resume ? mark : mark | 0x80);\n" in atc
-          and "+\tif (atcphy->dp_only)\n+\t\tpm_dark_mark(0x01);\n \tguard(mutex)(&atcphy->lock);\n" in text
+    check(atc.count("pm_dark_mark(") == 2 and "\tif (atcphy->dark_marks)\n\t\tpm_dark_mark(atcphy->dark_resume ? mark : mark | 0x80);\n" in atc
+          and "+\tif (atcphy->dark_marks)\n+\t\tpm_dark_mark(0x01);\n \tguard(mutex)(&atcphy->lock);\n" in text
+          and "\tatcphy->dark_marks = !strcmp(dev_name(dev), \"1303000000.phy\");\n" in atc
+          and "atcphy->dp_only" not in atc and atc.count("atcphy->dark_marks") == 5
           and atc.count("atcphy->dark_resume = false;") == 2 and atc.count("atcphy->dark_resume = true;") == 1
           and not re.search(r"\b(writel|writeq|set32|clear32|core_set32|core_clear32|mask32|apple_tunable_apply)\(", atc),
-          "seventh form: the PHY driver's part adds marks and a log line for a DisplayPort-only PHY, and no register access", "")
+          "seventh form: the PHY driver's part adds marks and log lines for the HDMI path's PHY, taken by its name and not by "
+          "dp_only (which it isn't: the build of 15:03 wrote no mark), and no register access", "")
     marks = sorted(int(x, 16) for x in re.findall(r"atcphy_dark_mark\(atcphy, (0x[0-9a-f]{2})\);", atc)) + [1]
     check(sorted(marks) == sorted(dc.MARKS) and len(set(marks)) == len(marks) and all(0 < m < 0x80 for m in marks),
           "seventh form: every mark the PHY driver writes is one the decoder names, once each, below 0x80", marks)

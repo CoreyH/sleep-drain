@@ -115,6 +115,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `decode-after-boot14-crash.txt` (read in the regular boot: record 0x3f, phase 6, `1303000000.phy`: its
   callback not returned, or a wait for it with no waiter noted), `status-boot14.txt`, `journal-boot14.txt` (kernel lines from 14:34:20 to the last that
   reached the disk: the whole first sleep, and nothing of the second).
+- `boot15-20261208/`: the seventh form's first build (654e039d), whose marks were off on this Mac. Two plain
+  `go 30`: the first woke (`go30-boot15-1.out`; the sleep driver's line with ATC3's words is in
+  `journal-boot15.txt`), the second hung after its wake. `notes-boot15-before.txt`,
+  `notes-after-boot15-crash.txt` and `decode-after-boot15-crash.txt` (the row is the one saved before: the
+  same record again, or none), `status-boot15.txt`, `journal-boot15.txt` (kernel lines from 15:16:20).
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
@@ -148,3 +153,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   a phase, and ATC3's three power words as the timer reads them; 0x72 where they can't be read), and two log lines per wake (the three
   words at the wake, after its restores and at `.end`; the PHY's mode and whether its domain was noted off).
   It reads three PMGR words and writes no register the sixth didn't. Its package is 654e039d.
+- Since 12-08, 15:20 (RESEARCH.md, "Boot 15"): the marks are for `1303000000.phy` by its name (the build
+  before asked for a `dp_only` PHY, which this Mac's isn't, and wrote none), 37 of them with the USB side's
+  steps, and the PHY says at its probe that they are on. The kernel image is unchanged; the module
+  differs. Its package is 7f7c6a22.
