@@ -98,6 +98,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   lid open: woke), `journal-boot11.txt` (10:22 to 10:29: that sleep, then a lid close with the charger
   plugged in under it: dark wake, re-entry, woken by the lid), `sleep-log-lid1.txt` (the hook's two lines),
   `notes-boot11-*.txt` (the PMU's rows before, after the dry run and after the lid run), `status-boot11.txt`.
+  `charger-crash-1129.txt` (the boot's last sleep: a lid close and the charger, the dark wake died in its
+  resume phase; the journal's end, the PMU's rows and the row decoded: `1303000000.phy`).
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the

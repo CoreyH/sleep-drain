@@ -5426,6 +5426,50 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A failure with the trace on: the charger's dark wake dies in its resume phase, the last callback started the HDMI path's ATC PHY (2026-12-08, 11:29)
+
+Unplanned: Corey went to lunch, closed the lid on battery and plugged the charger in ("basically did the lid
+test accidentally and it crashed and I ended up at the dark login screen"; no times). Boot 11 still, 68
+minutes old, trace level 1, `radios=on`, 70%. Records: `results/hd-20261207/boot11-20261208/charger-crash-1129.txt`.
+
+- Lid closed 11:29:39.67, `PM: suspend entry (deep)` 11:29:41.14, the journal's last line. **The Mac restarted
+  by itself:** the regular kernel was up at 11:32:29, 168 s after the entry, with nobody at it.
+- Notes `a5 7e 03 04 80`: attempt 4, that lid sleep, came back through the sleep driver; no attempt 5. The
+  place of 09:51's failure.
+- **0x6008 = 0xea: the wake was found dark, the SMC's record `USB-C_plug` alone.** The charger's, on record.
+- **The crumb: `13 6e 00 0a`**: phase 0x13, the main resume phase; the device's crc16 0x0a00, which one name
+  of that boot has: **`1303000000.phy`**; the count's low byte 0x6e (2672 after the 10:25 run, so 2926 or
+  3182: the 254th or 510th crumb of this wake, where a phase of this boot has about 535).
+- **No panic's mark.** A panic under a running trace sets bit 7 of the phase byte from its notifier (0x93),
+  or leaves a record 0x34 to 0x3d. The byte reads 0x13. So the kernel didn't panic in a way its notifier
+  saw: the restart came from below it (a watchdog's reset, or a fault that never reached the notifier), and
+  the PM core's own watchdog, which covers this phase, didn't get its 60 s or its panic didn't get to write.
+
+**What `1303000000.phy` is:** the fourth ATC PHY (`apple,t6000-atcphy`, driver `phy-apple-atc`, power domain
+`atc3_usb` in the always-on PMGR), which on the J314s has no USB-C port: its consumer in the device links is
+the external display's coprocessor (`289c00000.dcp`), the HDMI path. Its `resume` callback
+(`atcphy_resume()`, `drivers/phy/apple/atc.c`) takes the PHY's lock and, unless the PHY is runtime-suspended,
+runs `atcphy_restore_after_pd_off()`: register reads and writes on the block, to put its mode back after its
+domain was off. In a dark wake the display side stays down ("dark wake: outputs stay off").
+
+**What the crumb does and doesn't say.** It is the last callback that was *started*. At level 1 the devices
+aren't handled one at a time, so a callback started before it may be the one that never returned, and the
+PM core's own waits between callbacks are charged to it. So: the charger's dark wake dies in the main
+resume phase, about that PHY's turn. **Not shown:** that the PHY's callback is the one, what in it (a
+register access to a block without power or clock would fit a death with no panic, and is a guess), or
+what reset the Mac.
+
+**The day's count on the fifth form, radios on, a plug under the closed lid:** 09:51 unresponsive (untraced),
+10:25 worked (level 1, boot 4 minutes old), 11:29 died (level 1, boot 68 minutes old). Two of three, the
+trace not what decides it.
+
+**Upstream's `main` has the same file:** `drivers/phy/apple/atc.c` is unchanged from 784a855d to feebf517,
+and 2108f150d's ATC change is ATC1's common domain at the commit, not this PHY. So `s2rmn` is expected to
+do the same, and that is untested.
+
+**Next:** the same at **level 2**, which handles one device at a time through the dark wake: the last crumb
+is then the callback that didn't return. If level 2 never fails, the failure needs two callbacks at once.
+
 ### The same run again, radios on, traced at level 1: it works; the failure is intermittent, and the port's number means nothing (2026-12-08, 10:25)
 
 Boot 11 (`results/hd-20261207/boot11-20261208/`): `s2rhd`'s fifth form again, up 10:21:29, on battery at 79%,

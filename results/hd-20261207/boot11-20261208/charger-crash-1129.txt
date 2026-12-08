@@ -1,0 +1,28 @@
+# Boot 11's last sleep (2026-12-08, 11:29; trace level 1, radios on): the journal from the lid to its end
+# (kernel, logind and systemd-sleep lines), the hook's line, the PMU's rows read in the next boot
+# (regular kernel, up 11:32:29), and the row decoded with boot 11's name tables.
+
+Dec 08 11:29:39.172991 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 14739 ms held, valid floor 0 published
+Dec 08 11:29:39.357954 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=78% sum=144% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 11:29:39.671958 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 08 11:29:39.672068 systemd-logind[952]: Lid closed.
+Dec 08 11:29:39.724370 systemd-logind[952]: Suspending...
+Dec 08 11:29:40.359804 systemd-sleep[31537]: Successfully froze unit 'user.slice'.
+Dec 08 11:29:40.369688 systemd-sleep[31546]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 08 11:29:41.080405 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1722 ms held, valid floor 0 published
+Dec 08 11:29:41.138536 systemd-sleep[31537]: Performing sleep operation 'suspend'...
+Dec 08 11:29:41.139020 kernel: PM: suspend entry (deep)
+
+2026-12-08T11:29:41+01:00 pre  ts=1796725780 energy_uwh=39968400 charge_uah=3506000 capacity=70 ac=0 cc=-591928 uv=11746000 wifi=on bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-s2rhd aop=bound radios=on wake=on pcie=on pmp_release=- safe=no snap=20261208T112940
+
+0x6000: 00 30 00 30 00 00 00 00 ea 13 6e 00 0a 00 00 00 
+0x8308: a5 7e 03 04 80   (magic, last step, detail, attempt, incomplete|0x80)
+
+0x6008 reads 0xea: the last wake whose reason the kernel kept was found DARK by the SMC's driver; the SMC's wake record had bit 42 alone: USB-C_plug.
+That is the SMC's noirq resume speaking. The kernel drops a wake's dark flag again when another wakeup is pending: the crumbs then go on through that resume to a 0x2f record that says the wake ended a full one. And a wake found dark only after the SMC's driver read it would still read full here.
+The byte is replaced at each wake whose SMC resume gets that far with the PMU's bus free (trace level 1 or more): otherwise it is still an earlier wake's. It is the reason of the wake the crumbs below follow only if no later wake was reached.
+0x600d and 0x600e read 0: they take a write and read back in the same boot and are lost in a restart (the runs of November; the records of 2026-12-03 and 12-04). Read as a record that lost them: this layout writes the first byte after the three it stands for, so with a first byte that isn't 0 those are whole. Without the check byte, bytes another writer left read as a record too (the loader's own crumbs, if it has them, are b1, c0-c3, d0-df, e1, ee at 0x6009..0x600c; a record of s2rdw's, which wants --old): the row saved before the run is what tells.
+phase 0x13: a resume, resume phase: the dark wake's, or the one after the sleep that followed it
+a crumb whose number ends in 0x6e (110; the high byte was lost in the restart) of that boot, written before the callback of the device whose name has crc16 0x0a00
+device: 1303000000.phy
+That is the last callback that was STARTED. What the PM core does between two callbacks (waiting for children, the device's lock, the steps between phases) is charged to it too, and a bus's legacy suspend gets no crumb. Below level 3 the late, noirq and early phases leave no crumb at all: a stop in them shows the crumb before them; and at level 1 the devices aren't handled one at a time, so a callback started earlier may be the one that never returned.
