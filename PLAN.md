@@ -59,14 +59,15 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-08, 10:15: the charger under a closed lid crashed the fifth form** (RESEARCH.md, "The charger
-under a closed lid on the fifth form"): the sleep was entered, a wake came back, and the Mac died before the
-sleep after it; no record, nothing traced, radios on (11:22's pass on 12-07 had them blocked). Next, in this
-order:
+**2026-12-08, 10:15: the closed-lid charger run on the fifth form ended with the Mac unresponsive**
+(RESEARCH.md, "A closed-lid charger run on the fifth form"): the sleep was entered, one wake came back
+(whose, the records don't say), and no sleep after it started; no record, nothing traced, radios on (11:22's
+pass on 12-07 had them blocked). Next, in this order:
 - **The same run traced at level 1 on `s2rhd`** (selected for the next boot): in the test boot first
   `direct/dark-crumbs names` and `syms` to files, `sleep-test trace 1`, the notes row saved; then Corey's
   lid close on battery, the charger after 30 s. After the restart: `notes`, `dark-crumbs decode --names
-  --syms`. **This morning's was a hang** (Corey held the power button, within the watchdog's 60 s): in the
+  --syms`. **This morning Corey found it unresponsive and held the power button**, within the watchdog's
+  60 s, so a hang and a panic without a record aren't separated: in the
   traced run the Mac is left dark for two full minutes after the charger before the power button, so that
   the watchdog's record (0x38 to 0x3d: the device and where its task waits) gets written. A panic restarts
   the Mac by itself (12-04's and 12-07's did); still dark after the two minutes, the button.

@@ -5426,7 +5426,7 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
-### The charger under a closed lid on the fifth form: the Mac wakes for it and dies before the sleep after, radios on, nothing traced (2026-12-08, 09:51)
+### A closed-lid charger run on the fifth form: one wake comes back, and the Mac is found unresponsive before the sleep after it; radios on, nothing traced (2026-12-08, 09:51)
 
 The same boot as the night below (boot 10, `s2rhd` in its fifth form, 5 minutes after the night's wake), on
 battery at 52%, nothing traced, `radios=on` (the `radios-off` flag is still removed). Asked of Corey: close
@@ -5446,8 +5446,11 @@ back". Records: `results/hd-20261207/boot10-20261207/charger-crash-20261208.txt`
   entry's first: in the wake's device callbacks or in the suspend that follows, the place of 12-03's and
   12-04's failures.
 - **No record:** 0x6008 to 0x600c read `11 33 6e ff 84`, boot 6's bytes, unchanged. An untraced panic while
-  a sleep is under way writes 0x3e from the panic's notifier, and none was written: with Corey's account, a
-  hang and not a panic, cut off before the watchdog's time. Nothing names the wake as the charger's either: untraced, the
+  a sleep is under way writes 0x3e from the panic's notifier, and none was written. That leaves two, not
+  separated: a hang, cut off by the power button before the watchdog's time, or a panic where the record
+  couldn't be written (the PMU's SPMI controller not resumed yet) and the Mac hadn't restarted yet when
+  Corey found it. What is observed is an unresponsive Mac and a manual restart; the traced repeat is for
+  the mechanism. Nothing names the wake as the charger's either: untraced, the
   reason isn't kept in the PMU.
 
 **Against the one lid-and-charger sleep that worked on this head** (12-07, 11:22, "Untraced, one
