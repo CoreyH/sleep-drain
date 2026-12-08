@@ -68,9 +68,12 @@ core's silent watchdog says that CPU very likely stood in a register access. The
 (ATC3_USB) is the one ATC word the sleep driver neither lowers nor restores nor checks, with both parents
 lowered behind it: a candidate, not shown. The seventh form (package 654e039d) marks 28 places in that path,
 puts the mark and ATC3's three power words in the record (0x71; 0x72 if they couldn't be read), and logs the
-words at every wake. The Mac
-is in the regular boot. Next, in order:
-- **Install it:** `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
+words at every wake. **Installed at 15:07** from the regular boot (the image on `/boot` checked against
+the package, `s2rhd` selected for the next restart, transcript in `/var/log/sleep-drain/`); the Mac is
+still in the regular boot, on battery at 52%, and Corey restarts it. Next, in order:
+- **Corey restarts** into `s2rhd` (boot 15). If the Mac instead comes up in the regular kernel, the
+  selection was used up: `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd` (no password) and
+  another restart.
 - In the test boot: `names` and `syms` to `names-boot15.txt` and `syms-boot15.txt`, `status`, the notes. Then
   `go 30` at level 0, again and again, 20 s apart, up to 12. After each that woke: the two "local debug"
   lines from the journal (the power words, the PHY's mode). The first that doesn't come back: `notes`,
