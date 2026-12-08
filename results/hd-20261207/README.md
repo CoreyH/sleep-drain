@@ -112,8 +112,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
 - `boot14-20261208/`: the sixth form's third build (960dae9f). Two plain `go 30`, lid open, on battery: the
   first woke (`go30-boot14-1.out`), the second hung after its wake (`go30-boot14-2.out` has its first line
   only). `notes-boot14-before.txt`, `notes-boot14-after-go1.txt`, `notes-after-boot14-crash.txt` and
-  `decode-after-boot14-crash.txt` (read in the regular boot: record 0x3f, phase 6, the callback of
-  `1303000000.phy`), `status-boot14.txt`, `journal-boot14.txt` (kernel lines from 14:34:20 to the last that
+  `decode-after-boot14-crash.txt` (read in the regular boot: record 0x3f, phase 6, `1303000000.phy`: its
+  callback not returned, or a wait for it with no waiter noted), `status-boot14.txt`, `journal-boot14.txt` (kernel lines from 14:34:20 to the last that
   reached the disk: the whole first sleep, and nothing of the second).
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
@@ -143,8 +143,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `sched_clock()` whether the phase had its time, and one that came early logs that and starts again; a
   callback under way for half the phase's time is the record before a wait for another device; the stamp
   at 0x6008 has the phase in bits 4-6. Its package is 960dae9f.
-- Since 12-08, 14:57, its seventh form (RESEARCH.md, "Boot 14"): `pm_dark_mark()`, 28 marks in
+- Since 12-08, 15:03, its seventh form (RESEARCH.md, "Boot 14"): `pm_dark_mark()`, 28 marks in
   `phy-apple-atc`'s resume path for a DisplayPort-only PHY, record 0x71 (the mark of the callback that holds
-  a phase, and ATC3's three power words as the timer reads them), and two log lines per wake (the three
+  a phase, and ATC3's three power words as the timer reads them; 0x72 where they can't be read), and two log lines per wake (the three
   words at the wake, after its restores and at `.end`; the PHY's mode and whether its domain was noted off).
-  It reads three PMGR words and writes no register the sixth didn't. Its package is 0bebfdfb.
+  It reads three PMGR words and writes no register the sixth didn't. Its package is 654e039d.

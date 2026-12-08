@@ -5440,16 +5440,20 @@ from the regular kernel, up 14:33:08, on battery at 64%, no charger, lid open, `
   at about 14:36:21, the phase's 70 s, the hardware watchdog's 90 s after a wake at about 14:37:51, the boot).
 - **Read in the regular boot:** notes `a5 7e 03 02 80` (attempt 2 came back through the sleep driver: the
   wake happened), row `62 bf 00 00 0a`. The stamp 0x62: attempt 2, **phase 6, the main resume phase**. The
-  record 0x3f with the same low byte in both places and the high byte 0x0a: **the callback of
-  `1303000000.phy` hadn't returned**, for half the phase's time or more (the build's rule), when the phase had
-  had its 70 s by `sched_clock()` (`decode-after-boot14-crash.txt`). A wait for that device with nobody noted
-  as its waiter reads the same after a restart (its crc16 is 0x0a00): either way it is the device that held
-  the phase.
+  record 0x3f with the same low byte in both places and the high byte 0x0a, written when the phase had had
+  its 70 s by `sched_clock()` (`decode-after-boot14-crash.txt`). After a restart those bytes have **two
+  readings, both of `1303000000.phy`** (its crc16 is 0x0a00, and the byte that would tell is lost): **its
+  callback hadn't returned**, for half the phase's time or more (the build's rule); or a task was in a wait
+  for that device's completion with nobody noted as the waiter (`device_pm_wait_for_dev()` from a callback),
+  and then the record doesn't say that the PHY's own callback was the one under way. Either way the PHY's
+  resume hadn't completed.
 
 **What that shows.** The same device and the same phase as the last crumb of 11:29's failure under the charger,
-this time on a plain lid-open sleep with no charger and no dark wake, and this time as the callback that was
-under way, not only the last one started. A phase of the resume really stood for 70 s: the second clock
-agreed. So 13:54's record (a wait for `39b028000.pinctrl`, written by the build whose rule put a wait first)
+this time on a plain lid-open sleep with no charger and no dark wake, and this time as the device whose
+resume hadn't completed (its callback under way, in the first reading), not only the last one started. A
+phase of the resume really stood for 70 s: the second clock agreed. The rest of this section follows the
+first reading; the seventh form's record has a code of its own for a callback that stands with a mark, so
+the next failure doesn't have the two. So 13:54's record (a wait for `39b028000.pinctrl`, written by the build whose rule put a wait first)
 was very likely the same hang seen from behind: with the suspending task inside one device's callback the
 devices after it aren't resumed, and those that need them wait. That last step is a reading, not a record.
 
@@ -5460,7 +5464,8 @@ of 6. No earlier failure's record names this callback; the earlier ones that lef
 from it. Nothing here says whether something changed (the fifth form's own change is the gpio domain held
 for the enclave; the sixth's is the timers and the PM core's notes).
 
-**The PM core's own watchdog said nothing, and that is a hint.** It is on in this kernel (60 s, a panic with a
+**The PM core's own watchdog said nothing, and that is a hint** (under the first reading: it covers a
+callback, not a wait for another device). It is on in this kernel (60 s, a panic with a
 record 0x38 to 0x3d) and covers this callback, 10 s before the phase's timer. Its timer is queued on the CPU
 that runs the callback and another CPU takes it over only when that one goes idle. The phase's second timer
 is pinned to another CPU, and the record is there. So the callback's CPU very likely wasn't serving timers:
@@ -5492,7 +5497,7 @@ aurora-silicon/linux#3534; their authors' code, ours only the reading):
   sometimes loses; it isn't shown that the word is ever off at that moment. On 11-04 (another kernel, s2idle)
   ATC3_USB read 0x3ff after a suspend and 0x2ff awake.
 
-**The seventh form** (`results/hd-20261207/kernel-head-dark-wake.patch`, package 0bebfdfb, built 14:57; no register is written
+**The seventh form** (`results/hd-20261207/kernel-head-dark-wake.patch`, package 654e039d, built 15:03; no register is written
 that the sixth didn't write: three PMGR words are read):
 - `pm_dark_mark(mark)`: the callback a task runs says how far it got; the PM core's note of that callback
   keeps the last mark. `phy-apple-atc` marks 28 places on a DisplayPort-only PHY's way through
@@ -5502,8 +5507,10 @@ that the sixth didn't write: three PMGR words are read):
 - Record 0x71 in 0x3f's place where the callback that holds the phase has a mark: the mark, the low byte of
   its device's crc16 (lost in a restart; the mark says whose code it is), and ATC3's three power words read
   by the timer on its own CPU when the time is up: ATC3_USB's low byte (actual and target), ATC3_USB_AON's
-  actual state and ATC3_COMMON's. They are the words 70 s later, not at the access. Detail records are now
-  0x30 to 0x3f and 0x70 to 0x7f (no crumb has both bits 4 and 5).
+  actual state and ATC3_COMMON's. They are the words 70 s later, not at the access. Where the kernel can't
+  read them (no sleep controller of a SoC that has them) the record is 0x72, with two zeros that say nothing
+  (Pullfrog on #184: zeros alone would read as three domains off). Detail records are now 0x30 to 0x3f and
+  0x70 to 0x7f (no crumb has both bits 4 and 5).
 - Every wake logs the three words as the wake found them, after its restores (with the restore's last pass
   and how many words didn't follow) and at `.end`: "local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON at the
   wake ...". The PHY logs "local debug: resume done: mode N (was N), the domain was noted off: N, ret N". A

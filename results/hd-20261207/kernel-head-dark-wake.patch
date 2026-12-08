@@ -834,7 +834,7 @@ index f09161f6b081..29519b639470 100644
              return;
          }
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
-index d3fb021fbedd..fce02c30894b 100644
+index d3fb021fbedd..7c7a2b81ad12 100644
 --- i/drivers/soc/apple/sleep-t6000.h
 +++ w/drivers/soc/apple/sleep-t6000.h
 @@ -202,6 +202,7 @@
@@ -948,26 +948,28 @@ index d3fb021fbedd..fce02c30894b 100644
  	if (t->dcs_floors) {
  		dev_dbg(s->dev, "T6000: minimum state cleared in %u dcs power words at the first sleep\n",
  			t->dcs_floors);
-@@ -2070,13 +2111,32 @@ static const struct apple_sleep_ops t6000_sleep_ops = {
+@@ -2070,13 +2111,34 @@ static const struct apple_sleep_ops t6000_sleep_ops = {
  	.cpu_restore   = t6000_sleep_cpu_restore,
  };
  
 +/*
 + * local debug: for the record of a callback that stands with a mark (kernel/power/suspend.c,
 + * 0x71): ATC3_USB's low byte, then ATC3_USB_AON's actual state and ATC3_COMMON's. Reads only,
-+ * from the timer that found the phase standing, on a CPU that still runs.
++ * from the timer that found the phase standing, on a CPU that still runs. False, and the record
++ * is 0x72 with two zeros: the words weren't read.
 + */
-+void apple_sleep_dark_words(u8 out[2])
++bool apple_sleep_dark_words(u8 out[2])
 +{
 +	struct apple_sleep *s = READ_ONCE(apple_sleep);
 +	u32 w[3];
 +
 +	out[0] = out[1] = 0;
 +	if (!s || s->soc->ops != &t6000_sleep_ops || !s->ps_aon || !s->ps)
-+		return;
++		return false;
 +	t6000_atc3_words(s, w);
 +	out[0] = w[0];
 +	out[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | FIELD_GET(PS_ACTUAL, w[2]);
++	return true;
 +}
 +EXPORT_SYMBOL_GPL(apple_sleep_dark_words);
 +
@@ -1311,10 +1313,10 @@ index 35ee4ed03d7d..c8a5556f4706 100644
  int apple_mbox_ans_idle_status(struct apple_mbox *mbox, u32 *status);
  int apple_mbox_restore(struct apple_mbox *mbox);
 diff --git i/include/linux/soc/apple/sleep.h w/include/linux/soc/apple/sleep.h
-index a1f2552b96d2..6c15dcce7fd5 100644
+index a1f2552b96d2..98a1619fd0f7 100644
 --- i/include/linux/soc/apple/sleep.h
 +++ w/include/linux/soc/apple/sleep.h
-@@ -340,6 +340,12 @@ bool apple_sleep_radio_wake_relayed(void);
+@@ -340,6 +340,15 @@ bool apple_sleep_radio_wake_relayed(void);
   * this sleep cut the debug link and nothing else woke the SoC, it's a dark wake.
   */
  void apple_sleep_debug_link_cut_wake(unsigned int irq);
@@ -1322,12 +1324,15 @@ index a1f2552b96d2..6c15dcce7fd5 100644
 +void apple_sleep_dark_reason(u64 record, bool read);
 +/* local debug (sleep-drain): three bits (0x70) for the stamp beside an untraced detail record */
 +void apple_sleep_dark_extra(u8 bits);
-+/* local debug (sleep-drain): ATC3's three power words in two bytes, for a marked callback's record */
-+void apple_sleep_dark_words(u8 out[2]);
++/*
++ * local debug (sleep-drain): ATC3's three power words in two bytes, for a marked callback's record.
++ * False: not read (no sleep controller of a SoC that has them), and the bytes are 0.
++ */
++bool apple_sleep_dark_words(u8 out[2]);
  
  /* The radio's host has its port back after a real sleep, so the next commit may stop it. */
  void apple_sleep_radio_port_up(void);
-@@ -686,6 +692,19 @@ static inline void apple_sleep_debug_link_cut_wake(unsigned int irq)
+@@ -686,6 +695,20 @@ static inline void apple_sleep_debug_link_cut_wake(unsigned int irq)
  {
  }
  
@@ -1339,9 +1344,10 @@ index a1f2552b96d2..6c15dcce7fd5 100644
 +{
 +}
 +
-+static inline void apple_sleep_dark_words(u8 out[2])
++static inline bool apple_sleep_dark_words(u8 out[2])
 +{
 +	out[0] = out[1] = 0;
++	return false;
 +}
 +
  static inline void apple_sleep_radio_port_up(void)
@@ -1409,7 +1415,7 @@ index 428c485b4b3c..79808cab7103 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index afa3e04dbd4b..4931224ef8b4 100644
+index afa3e04dbd4b..1b5d3c5dbb4b 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,22 @@
@@ -1511,7 +1517,7 @@ index afa3e04dbd4b..4931224ef8b4 100644
  	suspend_test_finish("resume devices");
  	trace_suspend_resume(TPS("console_resume_all"), state, true);
  	console_resume_all();
-@@ -601,6 +634,757 @@ static void suspend_finish(void)
+@@ -601,6 +634,760 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -1614,6 +1620,8 @@ index afa3e04dbd4b..4931224ef8b4 100644
 + *         (apple_sleep_dark_words()): ATC3_USB's low byte (actual state in bits 7:4, target
 + *         in 3:0), then ATC3_USB_AON's actual state in bits 7:4 and ATC3_COMMON's in 3:0.
 + *         A wait for that device, if there is one, isn't in the record
++ *   0x72  as 0x71 where the power words weren't read (no sleep controller of a SoC that has
++ *         them): the mark, the device's low byte, and two zeros that say nothing
 + * Both are only noted where they happen, where another CPU may be using the SPMI controller,
 + * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once; 0x35
 + * and 0x36 are read off the panic's own stack there. A panic while a trace runs whose record
@@ -2061,12 +2069,13 @@ index afa3e04dbd4b..4931224ef8b4 100644
 +		b = dark_task_where(READ_ONCE(dark_phase_task), &how);
 +	}
 +	if (mark) {
-+		apple_sleep_dark_words(words);
++		bool read = apple_sleep_dark_words(words);
++
 +		dark_cause[1] = mark;
 +		dark_cause[2] = a;
 +		dark_cause[3] = words[0];
 +		dark_cause[4] = words[1];
-+		WRITE_ONCE(dark_cause[0], 0x71);
++		WRITE_ONCE(dark_cause[0], read ? 0x71 : 0x72);
 +	} else {
 +		dark_cause[1] = a;
 +		dark_cause[2] = a >> 8;
@@ -2269,7 +2278,7 @@ index afa3e04dbd4b..4931224ef8b4 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -668,16 +1452,29 @@ static int enter_state(suspend_state_t state)
+@@ -668,16 +1455,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

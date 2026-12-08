@@ -89,6 +89,8 @@ crumb is there by then. A crumb with bit 7 is what stays when the PMU doesn't ta
       MARKS below), the low byte of its device's crc16 (lost in a restart), and ATC3's three power
       words as they read when the phase's time was up: ATC3_USB's low byte (actual state in bits
       7:4, target in 3:0), then ATC3_USB_AON's actual state and ATC3_COMMON's, a nibble each.
+  0x72  as 0x71 where the kernel couldn't read those words (no sleep controller of a SoC that has
+      them): the mark, the device's byte, and two zeros that say nothing about power.
 
 The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
 the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
@@ -352,7 +354,7 @@ def decode_stamp(stamp: int | None, phase: int) -> list[str]:
            "record is an earlier boot's, and this sleep left none. The same number: this sleep's, unless the row saved "
            "before the run already had this record with this stamp (every boot counts from 1, and a stamp the PMU "
            "didn't take leaves the old one): then nothing here tells, as with no stamp."]
-    if phase in (0x3F, 0x30, 0x71):
+    if phase in (0x3F, 0x30, 0x71, 0x72):
         no = stamp >> 4 & 7
         out.append("the stamp's own bits for this record: the phase that didn't end: " + (
             "%d, %s" % (no, ("suspend (prepare, then the suspend callbacks)", "suspend late", "suspend noirq", "resume noirq",
@@ -490,8 +492,8 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                        "device registered after the list was taken (during the sleep, a port's partner at a plug for "
                        "one, whose completion the core doesn't signal again once a first wait has taken its one token) "
                        "is one reading; a names file of another boot, or an incomplete one, reads the same.")
-    elif not old and phase == 0x71:
-        out.append("detail 0x71: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
+    elif not old and phase in (0x71, 0x72):
+        out.append(f"detail {phase:#04x}: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
                    "phase N of the sleep's device phases didn't end in N s\"), a callback hadn't returned (the oldest one, "
                    "under way for half the phase's time or with no wait of the PM core's beside it), and that callback had left "
                    "a mark: how far its own code had got.")
@@ -507,14 +509,20 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                    + ("" if names is None else ": one of " + ", ".join(crc_hits(p[1], None, names))
                       if crc_hits(p[1], None, names) else ", which none of the names in the file has")) + ".")
         usb_t, usb_a, aon_a, com_a = p[2] & 0xF, p[2] >> 4, p[3] >> 4, p[3] & 0xF
-        out.append(f"ATC3's power words, read when the phase's time was up (not when the callback stopped): ATC3_USB "
-                   f"(0x2922800e8, the PHY block's own) target {usb_t:#x}, actual {usb_a:#x}; ATC3_USB_AON (0x2922800a0) "
-                   f"actual {aon_a:#x}; ATC3_COMMON (0x28e080300) actual {com_a:#x}. "
-                   + ("All three were ON then (0xf), with the callback still standing: a block that had no power at the "
-                      "access and got it later would read the same." if (usb_a, aon_a, com_a) == (0xF, 0xF, 0xF) else
-                      "NOT all on then, the phase's time into it (0xf is on): not on: "
-                      + ", ".join(n for n, v in (("ATC3_USB", usb_a), ("ATC3_USB_AON", aon_a), ("ATC3_COMMON", com_a)) if v != 0xF)
-                      + (" (ATC3_USB's target was on: its state didn't follow)" if usb_a != 0xF and usb_t == 0xF else "") + "."))
+        if phase == 0x72:
+            out.append("ATC3's power words WEREN'T READ (0x72: the kernel had no sleep controller of a SoC that has them when "
+                       "the time was up): the record's last two bytes"
+                       + (" are 0 and" if not p[2] and not p[3] else f" read {p[2]:#04x} {p[3]:#04x}, which that build doesn't write, and")
+                       + " say nothing about the block's power.")
+        else:
+            out.append(f"ATC3's power words, read when the phase's time was up (not when the callback stopped): ATC3_USB "
+                       f"(0x2922800e8, the PHY block's own) target {usb_t:#x}, actual {usb_a:#x}; ATC3_USB_AON (0x2922800a0) "
+                       f"actual {aon_a:#x}; ATC3_COMMON (0x28e080300) actual {com_a:#x}. "
+                       + ("All three were ON then (0xf), with the callback still standing: a block that had no power at the "
+                          "access and got it later would read the same." if (usb_a, aon_a, com_a) == (0xF, 0xF, 0xF) else
+                          "NOT all on then, the phase's time into it (0xf is on): not on: "
+                          + ", ".join(n for n, v in (("ATC3_USB", usb_a), ("ATC3_USB_AON", aon_a), ("ATC3_COMMON", com_a)) if v != 0xF)
+                          + (" (ATC3_USB's target was on: its state didn't follow)" if usb_a != 0xF and usb_t == 0xF else "") + "."))
         out.append("A wait of the PM core's for that device, if there was one, isn't in this record.")
     elif not old and phase == 0x30:
         head = ("detail 0x30: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "

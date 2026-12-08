@@ -224,7 +224,13 @@ typedef uint64_t u64;
 void apple_sleep_dark_extra(unsigned char bits);
 /* ATC3's power words as the phase's timer reads them (drivers/soc/apple/sleep-t6000.h in the seventh form) */
 static unsigned char words_now[2];
-static void apple_sleep_dark_words(unsigned char out[2]) { out[0] = words_now[0]; out[1] = words_now[1]; }
+static int words_read;	/* 0: no sleep controller that has them, as the kernel's stub and another SoC's driver say */
+static bool apple_sleep_dark_words(unsigned char out[2])
+{
+	out[0] = words_read ? words_now[0] : 0;
+	out[1] = words_read ? words_now[1] : 0;
+	return words_read;
+}
 static u64 clock_ns = 5000000000ull;
 #define sched_clock() clock_ns
 #define NSEC_PER_SEC 1000000000ull
@@ -404,6 +410,7 @@ int main(int argc, char **argv)
 		} else if (kind == 'x') {	/* "x A B": what ATC3's power words read as, in the record's two bytes */
 			words_now[0] = strtoul(argv[i + 1], NULL, 0);
 			words_now[1] = strtoul(argv[i + 2], NULL, 0);
+			words_read = 1;
 			i += 2;
 		} else if (kind == 'M') {	/* "M N": pm_dark_phase_secs */
 			pm_dark_phase_secs = strtoul(argv[i + 1], NULL, 0);
@@ -1000,6 +1007,17 @@ def phase_checks(tmp, exe, written, hrow, text):
                        "t", "0", *main, "p")
     check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")),
           "seventh form: the record is the oldest callback's, and a younger one's mark isn't put on it", [f"{x:02x}" for x in seven])
+    # the words not read: a record of its own, so that two zeros aren't taken for three domains off
+    seven, n = written(*sleep, "t", "1", "G", phy, "m", "0x11", "t", "0", *main, "p")
+    now, later = both(seven)
+    zero, n = written(*sleep, "x", "0", "0", "t", "1", "G", phy, "m", "0x11", "t", "0", *main, "p")
+    check(seven[1:] == rec(0x72, 0x11 | (crc(phy) & 0xFF) << 8, 0) and zero[1:] == rec(0x71, 0x11 | (crc(phy) & 0xFF) << 8, 0)
+          and "detail 0x72:" in later and "ATC3's power words WEREN'T READ" in later and "say nothing about the block's power" in later
+          and "not on:" not in later and "The mark 0x11: at the first register access" in later
+          and "the phase that didn't end: 6, resume (then complete)" in later
+          and "not on: ATC3_USB, ATC3_USB_AON, ATC3_COMMON." in both(zero)[1] and "WEREN'T READ" not in both(zero)[1],
+          "seventh form: power words that weren't read make record 0x72, which the decoder doesn't read as domains off; "
+          "three words that were read as 0 stay 0x71's", later)
     seven, n = written("l", "0", "t", "1", "G", phy, "m", "0x11", "S", "h", "0", "t", "0", *main, "p")
     check(seven[1:5] != rec(0x71, 0x11 | (crc(phy) & 0xFF) << 8, 0xFFFF)[:4] and (seven[1] & 0x7F) != 0x71,
           "seventh form: a mark outside a \"mem\" sleep isn't kept", [f"{x:02x}" for x in seven])
@@ -1017,11 +1035,14 @@ def phase_checks(tmp, exe, written, hrow, text):
           "seventh form: every mark the PHY driver writes is one the decoder names, once each, below 0x80", marks)
     t6k = added_lines(HEAD_PATCH, "drivers/soc/apple/sleep-t6000.h")
     fn = t6k[t6k.index("static void t6000_atc3_words("):t6k.index("static void t6000_atc3_words(") + 400]
-    wfn = t6k[t6k.index("void apple_sleep_dark_words(u8 out[2])"):t6k.index("EXPORT_SYMBOL_GPL(apple_sleep_dark_words);")]
+    wfn = t6k[t6k.index("bool apple_sleep_dark_words(u8 out[2])"):t6k.index("EXPORT_SYMBOL_GPL(apple_sleep_dark_words);")]
     check("#define T6000_PS_AON_ATC3_USB\t\t0x0e8" in t6k
           and "\tw[0] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB);\n\tw[1] = readl(s->ps_aon + T6000_PS_AON_ATC3_USB_AON);\n"
               "\tw[2] = readl(s->ps + T6000_PS_ATC3_COMMON);\n}" in fn
-          and "s->soc->ops != &t6000_sleep_ops" in wfn and "\tout[0] = w[0];\n\tout[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | "
+          and "s->soc->ops != &t6000_sleep_ops || !s->ps_aon || !s->ps)\n\t\treturn false;\n" in wfn
+          and wfn.rstrip().endswith("\treturn true;\n}") and "WRITE_ONCE(dark_cause[0], read ? 0x71 : 0x72);" in sus
+          and "static inline bool apple_sleep_dark_words(u8 out[2])\n{\n\tout[0] = out[1] = 0;\n\treturn false;\n}\n"
+              in added_lines(HEAD_PATCH, "include/linux/soc/apple/sleep.h") and "\tout[0] = w[0];\n\tout[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | "
               "FIELD_GET(PS_ACTUAL, w[2]);\n" in wfn
           and not re.search(r"\bwrite[lq]\(", t6k[t6k.index("static void t6000_atc3_words("):].split("static void t6000_sleep_wake(")[0])
           and "write" not in wfn and t6k.count("T6000_PS_AON_ATC3_USB)") == 1,
