@@ -5452,6 +5452,15 @@ charger, lid open, `radios=on`, level 0. `names`, `syms`, `status` saved; the ro
   marks" at its probe: a boot's log says whether the marks are on), and eight more marks for the path it
   takes: the callback's first register access (`PIPEHANDLER_AON_GEN`), the first access to the `usb2phy`
   block and three places in its power-down, and the PIPE's parking. 37 marks.
+- **15:20:57, a second `go 30` in boot 15 (still 654e039d, no marks), 4 min after the first wake: the Mac
+  didn't come back** (the regular kernel's journal starts at 15:24:22; the turn that ran it was lost with
+  it, and this is from the journal, the files' times and the PMU). Notes `a5 7e 03 02 80`: attempt 2 of
+  boot 15 came back through the sleep driver (the first sleep had made the count 1). The row reads
+  `62 bf 00 00 0a`, **byte for byte the row saved before the runs**, boot 14's record with boot 14's stamp
+  (attempt 2 there too): the same panic written again, or no record at all; these bytes can't say, as the
+  decoder warns. So: a third plain sleep that died after its wake on these builds (13:54, 14:35:50,
+  15:20:57; two woke), and nothing new about where. Each of the three boots lost its first or second sleep.
+  `results/hd-20261207/boot15-20261208/`.
 - Also on that path, read now: `atcphy_needs_pd_hold()` is true for this PHY (not `dp_only`, not
   `fixed_usb3`), so it has the second, syscore consumer of `atc3_usb` that the driver's comment gives to a
   PHY under a USB4 router ("hanging subsequent MMIO to the ACIO DART" without it), released in its noirq

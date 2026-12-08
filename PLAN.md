@@ -65,15 +65,15 @@ have: the first wake's log lacked the PHY's line. Package 7f7c6a22 takes the PHY
 side's steps (37 marks), and says "this PHY's resume leaves marks" at its probe. The kernel image is the same;
 the module differs, and the installer doesn't touch the kernel it runs under. Boot 15 (654e039d) is up, on
 battery at 50%. The block of 15:00 below is superseded where it differs. Next, in order:
-- **In boot 15, meanwhile:** `go 30` at level 0, 20 s apart, for the sleep driver's line of each good wake
-  (one so far: parents 0x300 at the wake, 0x3ff after the first pass, ATC3_USB 0x2ff throughout). A hang here
-  leaves 0x3f as before, no mark: it only ends the boot.
-- **Install 7f7c6a22 from the regular boot** (after a hang's restart, or Corey's restart with nothing
-  selected): `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
+- Boot 15 is over: its second `go 30` (15:20:57) hung after its wake and left the row as it was (boot 14's
+  record again, or none). One good wake's line: parents 0x300 at the wake, 0x3ff after the first pass,
+  ATC3_USB 0x2ff throughout. The Mac is in the regular boot, on battery at 48%.
+- **Install 7f7c6a22 from the regular boot**: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
 - **Boot 16:** first `journalctl -b -k | grep "leaves marks"` (no line: stop, the marks are off again);
   `names`, `syms`, `status`, notes; one `go 30` and both "local debug" lines (the PHY's "resume done: mode
   ..." must be there); then up to 12, 20 s apart. The first that doesn't come back: `notes`, `decode`
-  (record 0x71: the mark and the words), and "What each outcome means" below.
+  (record 0x71: the mark and the words), and "What each outcome means" below. Save the notes after every
+  wake (`notes-boot16-after-goN.txt`): boot 15's failure left a row equal to the one before it.
 
 **2026-12-08, 15:00: the hang has a name, and the seventh form is built to say where inside it** (RESEARCH.md,
 "Boot 14"). Boot 14, sixth form, plain `go 30`, lid open, no charger: the first woke, the second (18 s after

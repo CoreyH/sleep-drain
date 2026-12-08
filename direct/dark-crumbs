@@ -144,7 +144,8 @@ MARKS = {
     0x18: "the big side asleep: at the write that clears SLEEP_SMALL, or the poll for it",
     0x19: "the block asleep: atcphy_power_off() about to return",
     0x20: "atcphy_configure() entered: in its checks",
-    0x21: "atcphy_configure(): the tunnel clock stopped, before the mode's branch",
+    0x21: "atcphy_configure(): before the mode's branch (off: the power-down; else the power-on); the tunnel clock's stop, "
+          "where the PHY's kind has one, is behind it",
     0x22: "atcphy_configure(): before atcphy_power_on()",
     0x23: "atcphy_configure(): the PHY powered on, in the tunables",
     0x24: "atcphy_configure(): tunables written, at the AUX channel's set-up",
