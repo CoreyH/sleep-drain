@@ -110,7 +110,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
   branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`;
   `s2rhd`, the PR's head with the trace of that patch carried over: 784a855d since 12-07, on a bundle of
-  its own, `results/hd-20261207/`; dea5e8b9 before, `results/hd-20261204/`):
+  its own, `results/hd-20261207/`; dea5e8b9 before, `results/hd-20261204/`;
+  `s2rmn`, aurora-silicon/linux `main` of 12-08 at feebf517 with no local change, the merged #3534 with the gpio fix:
+  what will ship, with no notes, trace or records of ours, on a bundle of its own, `results/mn-20261208/`):
   a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw` and `s2rhd`
   leave in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
   after it, once a level asks for them (the full trace, level 3, ended a sleep

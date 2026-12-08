@@ -1,0 +1,20 @@
+The second stage 7.3.0-s2rmn (aurora-silicon/linux main at feebf517, unmodified) runs on, built 2026-12-08 by
+`ref-loader build <aura.bin> <list of the six device trees> boot.bin.aura-b20-mn`:
+
+86487cce3eb52e91ffa4400b06ea97083a4b80b20891cc7bef00f5b33a9cf798  boot.bin.aura-b20-mn (5244894 bytes)
+
+In its order:
+23aef0ae7d009f99df821e7303824aa999f41c69291ba59f274420343297138e  aura.bin (3915776 bytes), from aura-1.0.0b20-stage2.zip of
+    the release v1.0.0b20 of aurora-silicon/aura: the same file as in results/hd-20261207/bundle.txt
+9829624fe891f907e2f296a21438e1fd6edb1ef991744b85eb70540bc118d462  t6000-j314s.dtb
+2b0925b6502129067f73e7649babf90139de12ac28318e319bb55a27176f3e0d  t6000-j316s.dtb
+2bbcb47edf190fc01bad2c594b2e270287ae92159084427b77d7291ad7306b25  t6001-j314c.dtb
+53810aadffbac644b6fee1026ec42addb9ea799ccce18cb88d431cc6c543e4f5  t6001-j316c.dtb
+e666c84f70e5d497cd1a08ac4c1a23a8128d7f19d14d082c83cb987a9debdd49  t6001-j375c.dtb
+a076830ce9ece57ac1e71adea72b2947f9acc93f41fe35895c33f7f8f16b0e4a  t6002-j375d.dtb
+    the kernel build's own (the package of package.sha256), all six different from 784a855d's. In the J314s
+    tree, decompiled and compared with that head's: the enclave's node lists two power domains
+    (`power-domains = <0x4d 0x4e>`, was `<0x4d>`), the display's node has `apple,hdcp-channels`, and the
+    phandles after the new one are one higher. The sleep node (`apple,t6000-sleep`) is `status = "okay"` in both.
+then /usr/lib/asahi-boot/u-boot-nodtb.bin of uboot-aurora 2026.07.aurora12, gzip'd (400969 bytes), and no
+configuration lines, as the stock bundle ends.
