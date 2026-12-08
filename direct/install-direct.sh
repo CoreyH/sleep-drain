@@ -57,6 +57,8 @@ fi
 # For s2rmn (aurora-silicon/linux main at feebf517, unmodified) the same aura 1.0.0b20 with that build's own six
 # device trees (results/mn-20261208/bundle.txt): the enclave's node has its second power domain in them.
 # ref-loader refuses a bundle that doesn't end with the installed U-Boot: after a U-Boot update, build it again.
+# The new file has the new U-Boot's bytes: put its sha256 in results/<directory>/bundle.sha256 (and bundle.txt), or the
+# check below refuses it.
 # While a bundle is installed every Linux boot goes through it, the regular kernel's too.
 case $NAME in
 s2rhd) BUNDLE=$L/hd-20261207/boot.bin.aura-b20 ;;
