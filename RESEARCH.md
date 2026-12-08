@@ -5443,9 +5443,12 @@ trace over after 1 re-entries, the last sleep's result 0, level 1, 2672 crumbs s
 Notes `a5 7e 03 03 80`, the row `88 2f 70 00 00 0a 8f` (the last wake's reason, the lid's, and the count).
 Corey: "worked that time."
 
-**So radios on isn't what failed at 09:51,** not by itself: this is the path of that run, with them on, and
-it went through. Lid-and-charger sleeps on this head are now 2 of 3 (12-07 11:22 radios blocked, 09:51 the
-unresponsive one, this). What 09:51 had and this didn't: no trace (level 0), a boot 17.5 h old with 14
+**So radios on isn't what failed at 09:51,** not by itself: one plug under the closed lid, its dark wake and
+the re-entry went through with them on. That is all this run saw: the charger was still in when the lid
+opened (`ac=1` in the `post` line), so no pull, where 09:51's routine had both and its one wake's source is
+unknown. The count on this head, 2 of 3, is of three different conditions and no rate: 12-07 11:22 (the
+third form, radios blocked, a plug), 09:51 (the fifth, radios on, untraced, unresponsive), this (the fifth,
+radios on, level 1, a plug). What 09:51 had and this didn't: no trace (level 0), a boot 17.5 h old with 14
 sleeps in it, the night's among them, and the day before's `pm_test` and `refuse_late` runs; 52% against
 79%.
 
