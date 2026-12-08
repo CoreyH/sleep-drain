@@ -102,6 +102,15 @@ main() {
       { echo "install-direct: $PKG isn't the package results/$REC/package.sha256 names: nothing done"; return 1; }
     echo "the package is the recorded one (sha256 $want)"
   fi
+  # And the bundle, where the repo records one (results/<directory>/bundle.sha256): ref-loader takes any bundle that
+  # ends with the installed U-Boot, so another build's file under this name would be installed and pinned for this
+  # kernel with the wrong device trees (found in review, 2026-12-08).
+  if [[ -n $REC && -f $HERE/../results/$REC/bundle.sha256 ]]; then
+    want=$(tr -d '[:space:]' < "$HERE/../results/$REC/bundle.sha256") || return 1
+    [[ ${#want} == 64 && $(sha256sum < "$BUNDLE" | cut -d' ' -f1) == "$want" ]] ||
+      { echo "install-direct: $BUNDLE isn't the bundle results/$REC/bundle.sha256 names: nothing done"; return 1; }
+    echo "the bundle is the recorded one (sha256 $want)"
+  fi
   step install -d -o root -g root -m 755 /usr/local/lib/sleep-drain || return
   step install -o root -g root -m 755 "$HERE/sleep-test" /usr/local/lib/sleep-drain/sleep-test || return
   step install -o root -g root -m 644 "$HERE/49-sleep-drain-sleep-test.rules" \

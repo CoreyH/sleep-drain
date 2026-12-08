@@ -20,6 +20,9 @@ scripts/config --file "$D/kbuild/.config" --set-str LOCALVERSION "-s2rmn" || exi
 scripts/config --file "$D/kbuild/.config" --enable DPM_WATCHDOG --set-val DPM_WATCHDOG_TIMEOUT 60 || exit 1
 make LLVM=1 O=../kbuild LOCALVERSION= olddefconfig > "$D/kconfig.log" 2>&1 || { echo "olddefconfig failed"; exit 1; }
 diff <(grep -v '^#' "$P/kbuild/.config" | sort) <(grep -v '^#' "$D/kbuild/.config" | sort) > "$D/config.diff"
+# One line may differ from s2rhd's config, the name: a config left over from an experiment is no build of this name.
+[[ $(grep -c '^[<>]' "$D/config.diff") == 2 && $(grep -c '^[<>] CONFIG_LOCALVERSION=' "$D/config.diff") == 2 ]] ||
+  { echo "the config differs from s2rhd's in more than CONFIG_LOCALVERSION (config.diff): nothing built"; exit 1; }
 (time nice -n 10 make LLVM=1 O=../kbuild LOCALVERSION= -j8 Image modules dtbs) > "$D/kernel-build.log" 2>&1
 rc=$?; echo "kernel build rc=$rc"; ((rc == 0)) || exit $rc
 [[ $(cat "$D/kbuild/include/config/kernel.release") == "$R" ]] || { echo "release is $(cat "$D/kbuild/include/config/kernel.release")"; exit 1; }
