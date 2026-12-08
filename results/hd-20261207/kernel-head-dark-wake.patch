@@ -1,8 +1,45 @@
 diff --git i/drivers/base/power/main.c w/drivers/base/power/main.c
-index fac092cb5588..0fda066d5fda 100644
+index fac092cb5588..3572d250cfc3 100644
 --- i/drivers/base/power/main.c
 +++ w/drivers/base/power/main.c
-@@ -497,6 +497,20 @@ static void dpm_show_time(ktime_t starttime, pm_message_t state, int error,
+@@ -260,8 +260,11 @@ static void dpm_wait(struct device *dev, bool async)
+ 	if (dev->power.no_pm)
+ 		return;
+ 
+-	if (async || (pm_async_enabled && dev->power.async_suspend))
++	if (async || (pm_async_enabled && dev->power.async_suspend)) {
++		pm_dark_wait_on(dev);	/* local: which wait, if a phase never ends */
+ 		wait_for_completion(&dev->power.completion);
++		pm_dark_wait_on(NULL);
++	}
+ }
+ 
+ static int dpm_wait_fn(struct device *dev, void *async_ptr)
+@@ -319,10 +322,12 @@ static bool dpm_wait_for_superior(struct device *dev, bool async)
+ 
+ 	mutex_unlock(&dpm_list_mtx);
+ 
++	pm_dark_wait_by(dev);	/* local */
+ 	dpm_wait(parent, async);
+ 	put_device(parent);
+ 
+ 	dpm_wait_for_suppliers(dev, async);
++	pm_dark_wait_by(NULL);
+ 
+ 	/*
+ 	 * If the parent's callback has deleted the device, attempting to resume
+@@ -357,8 +362,10 @@ static void dpm_wait_for_consumers(struct device *dev, bool async)
+ 
+ static void dpm_wait_for_subordinate(struct device *dev, bool async)
+ {
++	pm_dark_wait_by(dev);	/* local */
+ 	dpm_wait_for_children(dev, async);
+ 	dpm_wait_for_consumers(dev, async);
++	pm_dark_wait_by(NULL);
+ }
+ 
+ /**
+@@ -497,6 +504,20 @@ static void dpm_show_time(ktime_t starttime, pm_message_t state, int error,
  		  usecs / USEC_PER_MSEC, usecs % USEC_PER_MSEC);
  }
  
@@ -23,18 +60,19 @@ index fac092cb5588..0fda066d5fda 100644
  static int dpm_run_callback(pm_callback_t cb, struct device *dev,
  			    pm_message_t state, const char *info)
  {
-@@ -506,6 +520,10 @@ static int dpm_run_callback(pm_callback_t cb, struct device *dev,
+@@ -506,6 +527,11 @@ static int dpm_run_callback(pm_callback_t cb, struct device *dev,
  	if (!cb)
  		return 0;
  
 +	/* local: a crumb for each callback of a dark wake and of the sleep after it */
 +	if (pm_dark_tracing())
 +		pm_dark_crumb(dpm_dark_phase(state, info), dev_name(dev));
++	pm_dark_started(dev_name(dev));	/* local: at any level, for a phase that never ends */
 +
  	calltime = initcall_debug_start(dev, cb);
  
  	pm_dev_dbg(dev, state, info);
-@@ -609,6 +627,7 @@ static void dpm_watchdog_handler(struct timer_list *t)
+@@ -609,6 +635,7 @@ static void dpm_watchdog_handler(struct timer_list *t)
  	if (wd->fatal) {
  		unsigned int this_cpu = smp_processor_id();
  
@@ -42,7 +80,7 @@ index fac092cb5588..0fda066d5fda 100644
  		dev_emerg(wd->dev, "**** DPM device timeout ****\n");
  		show_stack(wd->tsk, NULL, KERN_EMERG);
  		if (dpm_watchdog_all_cpu_backtrace)
-@@ -693,8 +712,10 @@ bool dev_pm_skip_resume(struct device *dev)
+@@ -693,8 +720,10 @@ bool dev_pm_skip_resume(struct device *dev)
  
  static bool is_async(struct device *dev)
  {
@@ -54,7 +92,7 @@ index fac092cb5588..0fda066d5fda 100644
  }
  
  static bool __dpm_async(struct device *dev, async_func_t func)
-@@ -1308,6 +1329,7 @@ static void device_complete(struct device *dev, pm_message_t state)
+@@ -1308,6 +1337,7 @@ static void device_complete(struct device *dev, pm_message_t state)
  
  	if (callback) {
  		pm_dev_dbg(dev, state, info);
@@ -62,7 +100,7 @@ index fac092cb5588..0fda066d5fda 100644
  		callback(dev);
  	}
  
-@@ -2240,8 +2262,10 @@ static int device_prepare(struct device *dev, pm_message_t state)
+@@ -2240,8 +2270,10 @@ static int device_prepare(struct device *dev, pm_message_t state)
  	if (!callback && dev->driver && dev->driver->pm)
  		callback = dev->driver->pm->prepare;
  
@@ -973,10 +1011,10 @@ index a1f2552b96d2..e52caa9b9722 100644
  {
  }
 diff --git i/include/linux/suspend.h w/include/linux/suspend.h
-index 428c485b4b3c..7d5273041858 100644
+index 428c485b4b3c..05aa7dea33b3 100644
 --- i/include/linux/suspend.h
 +++ w/include/linux/suspend.h
-@@ -303,6 +303,31 @@ static inline bool pm_suspend_fallback_s2idle(void)
+@@ -303,6 +303,35 @@ static inline bool pm_suspend_fallback_s2idle(void)
  	return !!(pm_suspend_global_flags & PM_SUSPEND_FLAG_FALLBACK_S2IDLE);
  }
  
@@ -992,6 +1030,10 @@ index 428c485b4b3c..7d5273041858 100644
 +void pm_dark_detail(u8 phase, u8 p0, u8 p1, u8 p2, u8 p3);
 +struct task_struct;
 +void pm_dark_stuck(const char *name, struct task_struct *tsk);
++void pm_dark_started(const char *name);
++struct device;
++void pm_dark_wait_by(struct device *by);
++void pm_dark_wait_on(struct device *on);
 +
 +/* Level 0, the default: nothing is traced, and every hook below does nothing. */
 +static inline bool pm_dark_tracing(void)
@@ -1008,7 +1050,7 @@ index 428c485b4b3c..7d5273041858 100644
  /* Suspend-to-idle state machnine. */
  enum s2idle_states {
  	S2IDLE_STATE_NONE,      /* Not suspended/suspending. */
-@@ -359,6 +384,13 @@ static inline void pm_consume_dark_wake(void) {}
+@@ -359,6 +388,16 @@ static inline void pm_consume_dark_wake(void) {}
  static inline bool pm_dark_wake(void) { return false; }
  static inline void pm_set_suspend_fallback_s2idle(void) {}
  static inline bool pm_suspend_fallback_s2idle(void) { return false; }
@@ -1017,16 +1059,19 @@ index 428c485b4b3c..7d5273041858 100644
 +static inline void pm_dark_detail(u8 phase, u8 p0, u8 p1, u8 p2, u8 p3) {}
 +struct task_struct;
 +static inline void pm_dark_stuck(const char *name, struct task_struct *tsk) {}
++static inline void pm_dark_started(const char *name) {}
++static inline void pm_dark_wait_by(struct device *by) {}
++static inline void pm_dark_wait_on(struct device *on) {}
 +static inline bool pm_dark_tracing(void) { return false; }
 +static inline bool pm_dark_one_at_a_time(void) { return false; }
  static inline bool pm_suspend_default_s2idle(void) { return false; }
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index afa3e04dbd4b..2e8316ac89f0 100644
+index afa3e04dbd4b..374eb804cb86 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
-@@ -31,6 +31,17 @@
+@@ -31,6 +31,20 @@
  #include <linux/compiler.h>
  #include <linux/moduleparam.h>
  #include <linux/fs.h>
@@ -1041,12 +1086,69 @@ index afa3e04dbd4b..2e8316ac89f0 100644
 +#include <linux/sched.h>
 +#include <linux/sched/debug.h>
 +#include <linux/stacktrace.h>
++#include <linux/timer.h>
++#include <linux/spinlock.h>
++#include <linux/device.h>
  
  #include "power.h"
  
-@@ -551,9 +562,11 @@ int suspend_devices_and_enter(suspend_state_t state)
+@@ -57,6 +71,9 @@ EXPORT_SYMBOL_GPL(pm_suspend_global_flags);
+ 
+ unsigned int pm_dark_wake_irq;
+ EXPORT_SYMBOL_GPL(pm_dark_wake_irq);
++/* local debug (sleep-drain): a device phase that never ends, below */
++static void dark_phase_begin(suspend_state_t state);
++static void dark_phase_end(void);
+ 
+ static const struct platform_suspend_ops *suspend_ops;
+ static const struct platform_s2idle_ops *s2idle_ops;
+@@ -448,7 +465,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+ 	if (error)
+ 		goto Platform_finish;
+ 
++	dark_phase_begin(state);	/* local */
+ 	error = dpm_suspend_late(PMSG_SUSPEND);
++	dark_phase_end();
+ 	if (error) {
+ 		pr_err("late suspend of devices failed\n");
+ 		goto Platform_finish;
+@@ -457,7 +476,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+ 	if (error)
+ 		goto Devices_early_resume;
+ 
++	dark_phase_begin(state);	/* local */
+ 	error = dpm_suspend_noirq(PMSG_SUSPEND);
++	dark_phase_end();
+ 	if (error) {
+ 		pr_err("noirq suspend of devices failed\n");
+ 		goto Platform_early_resume;
+@@ -508,7 +529,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+ 
+  Platform_wake:
+ 	platform_resume_noirq(state);
++	dark_phase_begin(state);	/* local */
+ 	dpm_resume_noirq(PMSG_RESUME);
++	dark_phase_end();
+ 	if (!error)
+ 		pm_consume_dark_wake();
+ 
+@@ -516,7 +539,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+ 	platform_resume_early(state);
+ 
+  Devices_early_resume:
++	dark_phase_begin(state);	/* local */
+ 	dpm_resume_early(PMSG_RESUME);
++	dark_phase_end();
+ 
+  Platform_finish:
+ 	platform_resume_finish(state);
+@@ -549,11 +574,15 @@ int suspend_devices_and_enter(suspend_state_t state)
+ 
+ 	console_suspend_all();
  	suspend_test_start();
++	dark_phase_begin(state);	/* local */
  	error = dpm_suspend_start(PMSG_SUSPEND);
++	dark_phase_end();
  	if (error) {
 +		pm_dark_step(0x2e, -error, 0);
  		pr_err("Some devices failed to suspend, or early wake event detected\n");
@@ -1056,7 +1158,17 @@ index afa3e04dbd4b..2e8316ac89f0 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -601,6 +614,413 @@ static void suspend_finish(void)
+@@ -569,7 +598,9 @@ int suspend_devices_and_enter(suspend_state_t state)
+ 
+  Resume_devices:
+ 	suspend_test_start();
++	dark_phase_begin(state);	/* local */
+ 	dpm_resume_end(PMSG_RESUME);
++	dark_phase_end();
+ 	suspend_test_finish("resume devices");
+ 	trace_suspend_resume(TPS("console_resume_all"), state, true);
+ 	console_resume_all();
+@@ -601,6 +632,590 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -1137,6 +1249,16 @@ index afa3e04dbd4b..2e8316ac89f0 100644
 + *   0x3e  any other panic while a sleep is under way and nothing is traced: the low byte of
 + *         crc16() of its message, its first character, the crc's high byte, its length (255 at
 + *         most)
++ *   0x3f  a device phase of a "mem" sleep didn't end in DARK_PHASE_SECS, with a task in one of
++ *         the PM core's own waits for a device (its parent, a supplier, a child, a consumer),
++ *         which the core's watchdog doesn't cover (a panic follows), at any level: crc16() of
++ *         the name of the device the wait is for, low byte first, then crc16() of the name of
++ *         the device that is waited ON, low byte first. Of several waits the one at the end
++ *         of a chain (nobody's wait for its waiter is the one that holds), the oldest of those
++ *   0x30  the same with no task in such a wait: crc16() of the name of the device whose
++ *         callback was the last one started (in any phase, at any level), low byte first,
++ *         then crc16() of the name of the function the suspending task waits in, as for
++ *         0x38 (0: it wasn't waiting, or its stack gave nothing)
 + * Both are only noted where they happen, where another CPU may be using the SPMI controller,
 + * and written by the panic's notifier, with the other CPUs stopped and bit 7 at once; 0x35
 + * and 0x36 are read off the panic's own stack there. A panic while a trace runs whose record
@@ -1272,16 +1394,15 @@ index afa3e04dbd4b..2e8316ac89f0 100644
 + * Of the helpers on the stack the outermost says how it waits (a cancel waits in a flush of
 + * its own).
 + */
-+void pm_dark_stuck(const char *name, struct task_struct *tsk)
++/* Where @tsk waits: the function's crc16() and how (0..4, 5: it isn't waiting). After dark_cause_once. */
++static u16 dark_task_where(struct task_struct *tsk, u8 *howp)
 +{
 +	static unsigned long entries[32];
 +	static char sym[KSYM_SYMBOL_LEN];
-+	u16 dev = crc16(0, name, strlen(name)), fn = 0;
 +	unsigned int i, k, n = 0;
 +	u8 how = 5;
++	u16 fn = 0;
 +
-+	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
-+		return;
 +	if (tsk != current && !task_is_running(tsk))
 +		n = stack_trace_save_tsk(tsk, entries, ARRAY_SIZE(entries), 0);
 +	for (i = 0; i < n; i++) {
@@ -1307,11 +1428,179 @@ index afa3e04dbd4b..2e8316ac89f0 100644
 +		how = 5;
 +		fn = 0;
 +	}
++	*howp = how;
++	return fn;
++}
++
++void pm_dark_stuck(const char *name, struct task_struct *tsk)
++{
++	u16 dev = crc16(0, name, strlen(name)), fn;
++	u8 how;
++
++	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
++		return;
++	fn = dark_task_where(tsk, &how);
 +	dark_cause[1] = dev;
 +	dark_cause[2] = dev >> 8;
 +	dark_cause[3] = fn;
 +	dark_cause[4] = fn >> 8;
 +	WRITE_ONCE(dark_cause[0], 0x38 + how);
++}
++
++/*
++ * LOCAL DEBUG (sleep-drain, 2026-12-08, the sixth form): a device phase that never ends.
++ * The PM core's watchdog covers a callback of the two main phases. A callback of the late,
++ * early and noirq phases, and the core's own waits for other devices (wait_for_completion()
++ * on a parent's, a supplier's, a child's or a consumer's power.completion: for good, if
++ * nothing completes it), are covered by nothing: the sleep's hardware watchdog resets the SoC
++ * after 120 s and nothing says where it stood (2026-12-08, 11:29: the last crumb, no mark).
++ *
++ * So each device phase of a "mem" sleep gets DARK_PHASE_SECS, more than the core's watchdog
++ * gives one callback and less than the hardware's: then a record (0x3f or 0x30 above) is
++ * noted for the panic's notifier and the kernel panics, as the core's watchdog does. The
++ * waits are noted by drivers/base/power/main.c as they start and end, the last callback
++ * started by its crc16(), at any level.
++ */
++#define DARK_PHASE_SECS	75
++#define DARK_WAITS	64
++static struct {
++	struct task_struct *tsk;	/* NULL: free */
++	struct device *by, *on;		/* on NULL: not in a wait now */
++	unsigned long since;
++	bool own;			/* made by pm_dark_wait_on(), which takes it away again */
++} dark_waits[DARK_WAITS];
++static DEFINE_RAW_SPINLOCK(dark_wait_lock);
++static struct task_struct *dark_phase_task;
++static u16 dark_started_crc;
++
++void pm_dark_started(const char *name)
++{
++	if (pm_suspend_target_state == PM_SUSPEND_MEM)
++		WRITE_ONCE(dark_started_crc, crc16(0, name, strlen(name)));
++}
++
++/* The caller's slot, or a free one for it (@make); NULL if there is none. Under dark_wait_lock. */
++static int dark_wait_slot(bool make)
++{
++	int i, free = -1;
++
++	for (i = 0; i < DARK_WAITS; i++) {
++		if (dark_waits[i].tsk == current)
++			return i;
++		if (free < 0 && !dark_waits[i].tsk)
++			free = i;
++	}
++	return make ? free : -1;
++}
++
++/* The PM core is about to wait for devices on @by's behalf; @by NULL: those waits are over. */
++void pm_dark_wait_by(struct device *by)
++{
++	unsigned long flags;
++	int i;
++
++	if (pm_suspend_target_state != PM_SUSPEND_MEM)
++		return;
++	raw_spin_lock_irqsave(&dark_wait_lock, flags);
++	i = dark_wait_slot(by);
++	if (i >= 0) {
++		dark_waits[i].tsk = by ? current : NULL;
++		dark_waits[i].by = by;
++		dark_waits[i].on = NULL;
++		dark_waits[i].own = false;
++	}
++	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
++}
++
++/* A wait for @on's completion starts; @on NULL: it is over. */
++void pm_dark_wait_on(struct device *on)
++{
++	unsigned long flags;
++	int i;
++
++	if (pm_suspend_target_state != PM_SUSPEND_MEM)
++		return;
++	raw_spin_lock_irqsave(&dark_wait_lock, flags);
++	i = dark_wait_slot(on);
++	if (i >= 0) {
++		if (!dark_waits[i].tsk) {
++			dark_waits[i].tsk = current;
++			dark_waits[i].by = NULL;
++			dark_waits[i].own = true;
++		}
++		dark_waits[i].on = on;
++		dark_waits[i].since = jiffies;
++		if (!on && dark_waits[i].own)
++			dark_waits[i].tsk = NULL;
++	}
++	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
++}
++
++static u16 dark_dev_crc(struct device *dev)
++{
++	const char *name = dev ? dev_name(dev) : NULL;
++
++	return name ? crc16(0, name, strlen(name)) : 0;
++}
++
++/* The phase's time is up: from its timer. The devices of a wait in progress are held by it. */
++static void dark_phase_stuck(struct timer_list *t)
++{
++	unsigned long flags;
++	int i, k, leaf = -1, any = -1;
++	u16 a = 0, b = 0;
++	u8 how;
++
++	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
++		goto out;
++	raw_spin_lock_irqsave(&dark_wait_lock, flags);
++	for (i = 0; i < DARK_WAITS; i++) {
++		if (!dark_waits[i].tsk || !dark_waits[i].on)
++			continue;
++		if (any < 0 || time_before(dark_waits[i].since, dark_waits[any].since))
++			any = i;
++		/* Not the end of a chain: what it waits on is itself in a wait that holds. */
++		for (k = 0; k < DARK_WAITS; k++)
++			if (k != i && dark_waits[k].tsk && dark_waits[k].on &&
++			    dark_waits[k].by == dark_waits[i].on)
++				break;
++		if (k < DARK_WAITS)
++			continue;
++		if (leaf < 0 || time_before(dark_waits[i].since, dark_waits[leaf].since))
++			leaf = i;
++	}
++	if (leaf < 0)
++		leaf = any;
++	if (leaf >= 0) {
++		a = dark_dev_crc(dark_waits[leaf].by);
++		b = dark_dev_crc(dark_waits[leaf].on);
++	}
++	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
++	if (leaf < 0) {
++		a = READ_ONCE(dark_started_crc);
++		b = dark_task_where(READ_ONCE(dark_phase_task), &how);
++	}
++	dark_cause[1] = a;
++	dark_cause[2] = a >> 8;
++	dark_cause[3] = b;
++	dark_cause[4] = b >> 8;
++	WRITE_ONCE(dark_cause[0], leaf < 0 ? 0x30 : 0x3f);
++out:
++	panic("PM: a device phase of the sleep didn't end in %u s\n", DARK_PHASE_SECS);
++}
++static DEFINE_TIMER(dark_phase_timer, dark_phase_stuck);
++
++static void dark_phase_begin(suspend_state_t state)
++{
++	if (state != PM_SUSPEND_MEM || !READ_ONCE(pm_dark_crumb_fn))
++		return;
++	WRITE_ONCE(dark_phase_task, current);
++	mod_timer(&dark_phase_timer, jiffies + DARK_PHASE_SECS * HZ);
++}
++
++static void dark_phase_end(void)
++{
++	timer_delete_sync(&dark_phase_timer);
 +}
 +
 +/*
@@ -1470,7 +1759,7 @@ index afa3e04dbd4b..2e8316ac89f0 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -668,16 +1088,29 @@ static int enter_state(suspend_state_t state)
+@@ -668,16 +1283,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

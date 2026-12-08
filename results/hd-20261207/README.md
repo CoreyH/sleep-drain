@@ -101,6 +101,9 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `charger-crash-1129.txt` (the boot's last sleep: a lid close and the charger; the wake's reason reads dark,
   `USB-C_plug`, and the last crumb, a record of its own, a main resume phase at `1303000000.phy`: the
   journal's end, the PMU's rows and the row decoded).
+- `boot12-20261208/`: the fifth form, radios on, three lid-and-charger runs that all worked (12:18 and 12:41
+  at level 2, 12:54 at level 1). `journal-boot12.txt` (four windows: each run and the two dry runs),
+  `sleep-log-lids.txt`, `notes-boot12-*.txt`, `go30-boot12-dry-{1,2}.out`, `status-boot12.txt`.
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
@@ -117,3 +120,9 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   live tree on T6000 (`power-domains = <&ps_sep>, <&ps_gpio>`, as T8103's tree has it), so that `apple_sep`
   keeps that domain on through a sleep's noirq phase. `apple_sleep.sep_gpio=0` on the command line leaves the
   tree alone. Its package is a6fe190e; the fourth form's was 0cfba116.
+- Since 12-08, 13:09, its sixth form (RESEARCH.md, "The sixth form"): the fifth plus a timer of 75 s on each
+  of a deep sleep's six device phases, at any trace level. When it fires: record 0x3f (a task is in one of
+  the PM core's waits for another device: that device's crc16 whole, the waiting device's low byte after a
+  restart) or 0x30 (none is: the last callback started, and the function the suspending task waits in), then
+  a panic. `drivers/base/power/main.c` notes the waits and each callback's start for it. Its package is
+  d6a9e6a1; the fifth form's was a6fe190e.

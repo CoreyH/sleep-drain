@@ -31,7 +31,7 @@ used to sit in CLAUDE.md, entry for entry):
   the wake's reason at 0x6008. The third build's two records run the patch's own code over a stack given as
   names: the watchdog's stuck callback (0x38..0x3d: each kind of wait, a task that runs, a stack with nothing
   on it, level 0), an oops in a trace (0x37) and any other panic in one (0x35 out of an SError, 0x34 where that SError
-  arrived inside a synchronous abort's handling, 0x36 with `panic()`'s caller), each decoded with a `--names` and a `--syms` file. The harness's symbol lookup gives the
+  arrived inside a synchronous abort's handling, 0x36 with `panic()`'s caller), each decoded with a `--names` and a `--syms` file. The sixth form's two (a device phase that doesn't end in 75 s) are driven the same way, with devices and tasks given by name and its timer fired by hand: 0x3f for a chain of the PM core's waits (the one at the chain's end, the older of two, a wait with nobody named), 0x30 where no wait holds (ended, left, noted outside a "mem" sleep), the watchdog's record first where it has one; and the patch itself is read for the six phases wrapped, 60 < 75 < 120 and the core's three hooks. The harness's symbol lookup gives the
   next function's name for a return address that isn't asked for less 1. The enclave's record 0x31 in its layout
   of 12-07 (the mailbox's state and the enclave's other messages in the flags, an endpoint where no answer came) is
   decoded in four cases, and a row of the layout before still reads as it did.

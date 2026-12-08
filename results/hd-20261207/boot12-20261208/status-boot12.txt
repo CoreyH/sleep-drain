@@ -1,0 +1,9 @@
+kernel: 7.3.0-s2rhd; safe boot: no
+loader second stage: 1.0.0b20
+mailbox: present
+sleep driver: apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+mem_sleep: s2idle [deep]
+modules: present; apple_sep: bound
+wake RTC: rtc1
+trace: level 0, the next deep sleep a dry run: N
+next_entry: none
