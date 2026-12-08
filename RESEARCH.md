@@ -5426,6 +5426,40 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A night on the fifth form at 85 mW; upstream folded the gpio fix into the PR and merged it (2026-12-08)
+
+**The night.** `s2rhd` in its fifth form, boot 10, on battery, nothing traced, the `radios-off` flag still
+removed, `off-after` standing down for a deep sleep (`not-armed why=deep-sleep`). Corey closed the lid at
+17:02:48 on 12-07 and opened it at 09:46:33: one deep sleep of 60224 s (16 h 44 min), woken by the lid
+(`wake source: SMC.OutboxNotEmpty`, boot object resumes 9 -> 10), the request read after 29 us and
+answered after 13.7 ms. The gauge's energy went from 32638 to 31225 mWh: 1414 mWh, **85 mW**, 57% to 55%
+(`valid=yes`; `avg_mw_cc` reads 0 in a deep sleep, as noted on 12-01). The deep-sleep nights before it:
+124, 54 and 154 mW (12-01 to 12-03, `s2rpr` and `s2rcf`); the valid s2idle nights on the regular kernel,
+1733 to 1844 mW. Under a closed lid the fifth form is now 9 of 9 (`boot10-20261207/journal-boot10-night.txt`).
+
+**Upstream** (aurora-silicon/linux#3534, all on 12-07 UTC after our comment of 15:54):
+- olivergreg, 16:19: "Great catch on `ps_gpio` going off in `noirq` under SEP", and at 17:00 the push
+  `784a855dc..2108f150d` with the fix as its own commit, 982105862 ("soc: apple: sleep: t6000: keep ps_gpio
+  powered through noirq for SEP"): both forms, `power-domains = <&ps_sep>, <&ps_gpio>;` in
+  `t600x-die0.dtsi` and the pin controller marked syscore in `t6000_sleep_map_regs()`, so that it holds with
+  an older second-stage tree too. Its message names what we reported (`pm_test=platform`,
+  `apple_sleep.refuse_late=1`, closed-lid entries). His J314s at that head: four timed sleeps, and six of
+  six `/dev/hwrng` reads answered after `pm_test=platform`, on aura b20's tree without the second domain.
+  He doesn't say whether his unmodified build failed that check before.
+- The same push has 2108f150d (`T6000_PS_ATC1_COMMON` lowered at the commit: RyanTheTide's find on a J316s
+  that resets in its first deep sleep with a charger on port 1) and a merge of `main`.
+- RyanTheTide's J316s trial, 15:57 and 16:05: `pm_test` up to core and `refuse_late` "passed cleanly"
+  there, meaning they came back; nobody read the enclave after them.
+- pomeranceu, 17:38: a 10-core J314s (system firmware 27.0) still resets in its first deep sleep at
+  784a855d, lid open, notes `a5 7c 03 01 00` (the whole commit ran, the wake never wrote 0x7b). Not our
+  failure.
+- Merged by DjDeveloperr on 12-08 at 02:33 UTC at head 7ff5094b (a merge of `main` over 2108f150d,
+  no change to the PR's own patches); merge commit 1c3d01e8.
+
+**What that leaves** for the goal (sleep that works on this laptop and in Omarchy): the merged code without
+our debug patch on this Mac (a build of `main`), the charger under a closed lid, more nights, and the
+kernel package Omarchy ships picking the merge up.
+
 ### The cause: the gpio power domain goes off under the enclave in every deep-sleep entry; kept on, the closed-lid sleeps work, five of five (2026-12-07, 15:45-16:40)
 
 Four boots (7, 8 and 10 on `s2rhd`, 9 on the regular kernel), all on battery, nothing traced

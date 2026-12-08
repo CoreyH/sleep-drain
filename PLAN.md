@@ -59,6 +59,21 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, morning: a night at 85 mW on the fifth form; upstream merged the PR with the gpio fix in it**
+(RESEARCH.md, "A night on the fifth form at 85 mW"). aurora-silicon/linux#3534 is merged (1c3d01e8, head
+7ff5094b; the fix is 982105862). Next, in this order:
+- **The charger under a closed lid** on the fifth form (asked of Corey this morning: close on battery, 30 s,
+  plug in, a minute, unplug, 30 s, open).
+- **A build of upstream's `main` without our patch**, as a kernel of its own name beside `s2rhd` (a change
+  to `direct/sleep-test`'s list and to `install-direct.sh`; a bundle from that build's device trees): what
+  will ship, on this Mac. Lid open, lid closed, the charger, a night. `pm_test` platform and the read of
+  `/dev/hwrng` after it first: the check that costs nothing.
+- **Omarchy:** which linux-aurora release picks up the merge, and whether its J314s tree enables the sleep
+  node by default; then the same checks on the package, and the regular kernel is the deep-sleep kernel.
+  `sleep-guard`, `off-after` and the nights' tooling already stand down for `[deep]`.
+- A further upstream post (rows from this Mac on `main`) needs Corey's OK.
+- Open and not needed for the fix: why a closed lid hits the gap (block below).
+
 **2026-12-07, 16:45: the cause is found and a fix holds: the gpio power domain goes off under the enclave
 in every deep-sleep entry; kept on, closed-lid sleeps work 5 of 5** (RESEARCH.md, "The cause: the gpio power
 domain goes off under the enclave"; `results/hd-20261207/boot7-20261207/` to `boot10-20261207/`). `s2rhd` is
