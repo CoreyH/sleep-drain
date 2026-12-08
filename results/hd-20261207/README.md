@@ -148,3 +148,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   a phase, and ATC3's three power words as the timer reads them; 0x72 where they can't be read), and two log lines per wake (the three
   words at the wake, after its restores and at `.end`; the PHY's mode and whether its domain was noted off).
   It reads three PMGR words and writes no register the sixth didn't. Its package is 654e039d.
+- Since 12-08, 15:20 (RESEARCH.md, "Boot 15"): the marks are for `1303000000.phy` by its name (the build
+  before asked for a `dp_only` PHY, which this Mac's isn't, and wrote none), 37 of them with the USB side's
+  steps, and the PHY says at its probe that they are on. The kernel image is unchanged; the module
+  differs. Its package is 7f7c6a22.
