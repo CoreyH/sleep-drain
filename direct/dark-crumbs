@@ -84,6 +84,13 @@ The function's bytes read 0 where the kernel has no symbol for the address. Both
 they happen and written by the panic's notifier, when the other CPUs are stopped, over whatever
 crumb is there by then. A crumb with bit 7 is what stays when the PMU doesn't take such a record
 (or, from the build before 0x35 and 0x36, for any other panic), so it rules nothing out for good.
+  0x71  (s2rhd's seventh form, 12-08) as 0x3f's callback that hasn't returned, where the callback
+      said how far it got: its last mark (the PHY driver's resume of the HDMI path's PHY has them,
+      MARKS below), the low byte of its device's crc16 (lost in a restart), and ATC3's three power
+      words as they read when the phase's time was up: ATC3_USB's low byte (actual state in bits
+      7:4, target in 3:0), then ATC3_USB_AON's actual state and ATC3_COMMON's, a nibble each.
+  0x72  as 0x71 where the kernel couldn't read those words (no sleep controller of a SoC that has
+      them): the mark, the device's byte, and two zeros that say nothing about power.
 
 The bytes that last are only replaced by the next record: a record can be an earlier one's. Save
 the row in the test boot right before a run (after a dry run it ends in a 0x2f record); the same
@@ -98,6 +105,42 @@ import os
 import sys
 
 RESUME_PHASES = {0x11: "noirq", 0x12: "early", 0x13: "resume", 0x14: "complete"}
+# s2rhd's seventh form: where phy-apple-atc (drivers/phy/apple/atc.c) got to on a DisplayPort-only PHY, the last mark
+# its code passed. Below 0x80 within that PHY's own resume callback (atcphy_resume()); with bit 7, within an operation
+# on the PHY that another device's callback asked for.
+MARKS = {
+    0x01: "atcphy_resume() entered: it waits for the PHY's lock, which another task holds",
+    0x02: "atcphy_resume() has the PHY's lock: in its checks, no register touched yet",
+    0x03: "atcphy_resume(), before atcphy_restore_after_pd_off(): no register touched yet",
+    0x04: "the restore found the domain noted off: before the PHY's power-down (atcphy_power_off()), no register touched yet",
+    0x05: "the restore: the PHY's power-down returned",
+    0x06: "the restore: before the mode is set up again (atcphy_configure(); nothing for mode off, and the restore ends)",
+    0x07: "the restore: atcphy_configure() returned",
+    0x08: "the restore returned: at the AXI2AF tunables, writes to the PHY's axi2af block (0x1300000000)",
+    0x09: "the AXI2AF tunables written: at the runtime-PM bookkeeping, no register",
+    0x0A: "the callback's work done: at its log line and return",
+    0x10: "atcphy_power_off() entered: before the AUX channel's power-down, no register touched in it yet",
+    0x11: "at the first register access of the AUX power-down: a read and a write of LPDPTX_AUX_CONTROL, the lpdptx "
+          "block (0x1303050000)",
+    0x12: "the first lpdptx access returned: in the AUX power-down's other writes to the lpdptx block",
+    0x13: "the lpdptx block's writes done: at the first access to the core block (0x1303000000), the DisplayPort "
+          "lane's control word",
+    0x14: "the first core access returned: in the lane control word's three clock enables, or just after them",
+    0x15: "the AUX side down: at the reset lines (ATCPHY_POWER_CTRL in the core block: PHY reset, clamp, APB reset)",
+    0x16: "reset, clamp and APB reset written: at the write that clears SLEEP_BIG",
+    0x17: "SLEEP_BIG cleared: in the poll of ATCPHY_POWER_STAT for it (1 ms at most, sleeping between reads)",
+    0x18: "the big side asleep: at the write that clears SLEEP_SMALL, or the poll for it",
+    0x19: "the block asleep: atcphy_power_off() about to return",
+    0x20: "atcphy_configure() entered: in its checks",
+    0x21: "atcphy_configure(): the tunnel clock stopped, before the mode's branch",
+    0x22: "atcphy_configure(): before atcphy_power_on()",
+    0x23: "atcphy_configure(): the PHY powered on, in the tunables",
+    0x24: "atcphy_configure(): tunables written, at the AUX channel's set-up",
+    0x25: "atcphy_configure(): AUX up, at the PLL's clock enables",
+    0x26: "atcphy_configure(): at the lanes' configuration",
+    0x27: "atcphy_configure(): lanes configured, at the PHY's release from reset",
+    0x28: "atcphy_configure(): done but for its return",
+}
 SUSPEND_PHASES = {0x21: "prepare", 0x22: "suspend", 0x23: "late", 0x24: "noirq"}
 STARTED = ("That is the last callback that was STARTED. What the PM core does between two callbacks (waiting for "
            "children, the device's lock, the steps between phases) is charged to it too, and a bus's legacy suspend "
@@ -311,7 +354,7 @@ def decode_stamp(stamp: int | None, phase: int) -> list[str]:
            "record is an earlier boot's, and this sleep left none. The same number: this sleep's, unless the row saved "
            "before the run already had this record with this stamp (every boot counts from 1, and a stamp the PMU "
            "didn't take leaves the old one): then nothing here tells, as with no stamp."]
-    if phase in (0x3F, 0x30):
+    if phase in (0x3F, 0x30, 0x71, 0x72):
         no = stamp >> 4 & 7
         out.append("the stamp's own bits for this record: the phase that didn't end: " + (
             "%d, %s" % (no, ("suspend (prepare, then the suspend callbacks)", "suspend late", "suspend noirq", "resume noirq",
@@ -449,6 +492,38 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                        "device registered after the list was taken (during the sleep, a port's partner at a plug for "
                        "one, whose completion the core doesn't signal again once a first wait has taken its one token) "
                        "is one reading; a names file of another boot, or an incomplete one, reads the same.")
+    elif not old and phase in (0x71, 0x72):
+        out.append(f"detail {phase:#04x}: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
+                   "phase N of the sleep's device phases didn't end in N s\"), a callback hadn't returned (the oldest one, "
+                   "under way for half the phase's time or with no wait of the PM core's beside it), and that callback had left "
+                   "a mark: how far its own code had got.")
+        m = p[0] & 0x7F
+        out.append(f"The mark {p[0]:#04x}: " + (MARKS[m] if m in MARKS else "not one the seventh form's PHY driver writes")
+                   + (". Bit 7: this was an operation on the PHY that another device's callback asked for, not the PHY's "
+                      "own resume" if p[0] & 0x80 else ". Bit 7 clear: within the PHY's own resume callback, "
+                      "atcphy_resume() of the DisplayPort-only PHY (1303000000.phy on a J314s)") + ".")
+        out.append("A mark is the last place the code passed, so the callback stands between it and the next one: at the "
+                   "register access the mark names, where it names one.")
+        out.append("The callback's device: " + ("its crc16's low byte was lost in the restart (the mark says whose code it "
+                   "is)" if p[1] is None else "its name has a crc16 that ends in %#04x" % p[1]
+                   + ("" if names is None else ": one of " + ", ".join(crc_hits(p[1], None, names))
+                      if crc_hits(p[1], None, names) else ", which none of the names in the file has")) + ".")
+        usb_t, usb_a, aon_a, com_a = p[2] & 0xF, p[2] >> 4, p[3] >> 4, p[3] & 0xF
+        if phase == 0x72:
+            out.append("ATC3's power words WEREN'T READ (0x72: the kernel had no sleep controller of a SoC that has them when "
+                       "the time was up): the record's last two bytes"
+                       + (" are 0 and" if not p[2] and not p[3] else f" read {p[2]:#04x} {p[3]:#04x}, which that build doesn't write, and")
+                       + " say nothing about the block's power.")
+        else:
+            out.append(f"ATC3's power words, read when the phase's time was up (not when the callback stopped): ATC3_USB "
+                       f"(0x2922800e8, the PHY block's own) target {usb_t:#x}, actual {usb_a:#x}; ATC3_USB_AON (0x2922800a0) "
+                       f"actual {aon_a:#x}; ATC3_COMMON (0x28e080300) actual {com_a:#x}. "
+                       + ("All three were ON then (0xf), with the callback still standing: a block that had no power at the "
+                          "access and got it later would read the same." if (usb_a, aon_a, com_a) == (0xF, 0xF, 0xF) else
+                          "NOT all on then, the phase's time into it (0xf is on): not on: "
+                          + ", ".join(n for n, v in (("ATC3_USB", usb_a), ("ATC3_USB_AON", aon_a), ("ATC3_COMMON", com_a)) if v != 0xF)
+                          + (" (ATC3_USB's target was on: its state didn't follow)" if usb_a != 0xF and usb_t == 0xF else "") + "."))
+        out.append("A wait of the PM core's for that device, if there was one, isn't in this record.")
     elif not old and phase == 0x30:
         head = ("detail 0x30: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
                 "phase N of the sleep's device phases didn't end in N s\"), no task was in one of the PM core's own waits for a "
@@ -541,7 +616,7 @@ def decode(row: list[int], names: list[str] | None, old: bool = False, syms: lis
                 out.append("bit 7 of the first byte is set: if these are the kernel's bytes, it panicked while a record "
                            "was being written (the loader's values have that bit too)")
             return out
-    if rec[0] & 0x70 == 0x30:
+    if rec[0] & 0x30 == 0x30:
         return out + decode_detail(rec, old, names, syms, None if old else row[8])
     dry = bool(rec[0] & 0x40)
     phase = rec[0] & 0x3F

@@ -59,6 +59,32 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 15:00: the hang has a name, and the seventh form is built to say where inside it** (RESEARCH.md,
+"Boot 14"). Boot 14, sixth form, plain `go 30`, lid open, no charger: the first woke, the second (18 s after
+that wake) hung after its wake; record `62 bf 00 00 0a`: main resume phase, `1303000000.phy` (the HDMI
+path's PHY): its callback hadn't returned, or (the same bytes after a restart) a task waited for its
+completion with no waiter noted; its resume hadn't completed either way. Under the first reading the PM
+core's silent watchdog says that CPU very likely stood in a register access. The PHY's resume rewrites ATC3's block after every deep sleep; the block's own power word
+(ATC3_USB) is the one ATC word the sleep driver neither lowers nor restores nor checks, with both parents
+lowered behind it: a candidate, not shown. The seventh form (package 654e039d) marks 28 places in that path,
+puts the mark and ATC3's three power words in the record (0x71; 0x72 if they couldn't be read), and logs the
+words at every wake. The Mac
+is in the regular boot. Next, in order:
+- **Install it:** `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
+- In the test boot: `names` and `syms` to `names-boot15.txt` and `syms-boot15.txt`, `status`, the notes. Then
+  `go 30` at level 0, again and again, 20 s apart, up to 12. After each that woke: the two "local debug"
+  lines from the journal (the power words, the PHY's mode). The first that doesn't come back: `notes`,
+  `decode` (record 0x71: the mark and the words).
+- **What each outcome means.** A mark at a block's first access with a word not on: power, and the fix to
+  try is the sleep driver bringing ATC3_USB back and waiting for it (or the PHY not touching a block it
+  can't see powered); that write is a new one and gets its review. All words on and a mark deep in the
+  core block: the reset sequence against something else in the block (the crossbar, the display's
+  firmware): read that side next. Mark 0x01: the lock, and the watchdog's silence needs another reading.
+  Twelve wakes and no hang: the words and modes of twelve good wakes, and the same again in a boot's first
+  minute and with the charger under the lid, where it died before.
+- Then, with Corey's OK, a report upstream that names the device and the phase, with boot 14's two readings
+  unless a 0x71 record has settled them (no AI attribution, no serials), and `s2rmn` for whether `main` does the same.
+
 **2026-12-08, 14:20: the sixth form's first sleep (plain `go 30`, 43 s into boot 13) ended in its own panic**
 (RESEARCH.md, "The sixth form's first sleep"): record 0x3f, a wait for `39b028000.pinctrl` after the wake. A
 phase that stood, or a timer that came early: that build couldn't say. The build of 14:20 (package

@@ -5426,6 +5426,100 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Boot 14: a plain sleep hangs after its wake, and the record names the callback: the resume of the HDMI path's PHY; the seventh form marks where inside it (2026-12-08, 14:35)
+
+Boot 14 (`results/hd-20261207/boot14-20261208/`): the sixth form's third build (package 960dae9f), installed
+from the regular kernel, up 14:33:08, on battery at 64%, no charger, lid open, `radios=on`, trace level 0.
+`names` and `syms` saved; the row before the runs `01 bf 58 c0 07` (boot 13's record), notes `a5 7e 03 01 80`.
+
+- **14:35:00, `go 30`, 112 s after the kernel started: woke after 31 s** ("boot object resumes 0 -> 1; wake
+  source: NUB.SPMISw3IRQ", "PM: suspend exit" at 14:35:31.8). No "timer came after" line in the journal: no
+  timer of a phase came early. Notes after it `a5 7e 03 01 80`, the row unchanged.
+- **14:35:50, the same `go 30` again, 18 s after that wake: the Mac didn't come back.** The journal ends with
+  the helper's "writing mem, alarm 30 s on rtc1". The regular kernel's journal starts at 14:38:37 (the alarm
+  at about 14:36:21, the phase's 70 s, the hardware watchdog's 90 s after a wake at about 14:37:51, the boot).
+- **Read in the regular boot:** notes `a5 7e 03 02 80` (attempt 2 came back through the sleep driver: the
+  wake happened), row `62 bf 00 00 0a`. The stamp 0x62: attempt 2, **phase 6, the main resume phase**. The
+  record 0x3f with the same low byte in both places and the high byte 0x0a, written when the phase had had
+  its 70 s by `sched_clock()` (`decode-after-boot14-crash.txt`). After a restart those bytes have **two
+  readings, both of `1303000000.phy`** (its crc16 is 0x0a00, and the byte that would tell is lost): **its
+  callback hadn't returned**, for half the phase's time or more (the build's rule); or a task was in a wait
+  for that device's completion with nobody noted as the waiter (`device_pm_wait_for_dev()` from a callback),
+  and then the record doesn't say that the PHY's own callback was the one under way. Either way the PHY's
+  resume hadn't completed.
+
+**What that shows.** The same device and the same phase as the last crumb of 11:29's failure under the charger,
+this time on a plain lid-open sleep with no charger and no dark wake, and this time as the device whose
+resume hadn't completed (its callback under way, in the first reading), not only the last one started. A
+phase of the resume really stood for 70 s: the second clock agreed. The rest of this section follows the
+first reading; the seventh form's record has a code of its own for a callback that stands with a mark, so
+the next failure doesn't have the two. So 13:54's record (a wait for `39b028000.pinctrl`, written by the build whose rule put a wait first)
+was very likely the same hang seen from behind: with the suspending task inside one device's callback the
+devices after it aren't resumed, and those that need them wait. That last step is a reading, not a record.
+
+**What it doesn't.** Where in the callback, why, and why only some sleeps. Battery no longer sorts the runs
+(a pass and a failure at 64%, 50 s apart). The boot's age doesn't either (13:54: 43 s; 14:35:50: 162 s).
+Today's count for plain sleeps on the sixth form is 2 of 3 dead, for the lid-and-charger runs on the fifth 2
+of 6. No earlier failure's record names this callback; the earlier ones that left no record can't be told
+from it. Nothing here says whether something changed (the fifth form's own change is the gpio domain held
+for the enclave; the sixth's is the timers and the PM core's notes).
+
+**The PM core's own watchdog said nothing, and that is a hint** (under the first reading: it covers a
+callback, not a wait for another device). It is on in this kernel (60 s, a panic with a
+record 0x38 to 0x3d) and covers this callback, 10 s before the phase's timer. Its timer is queued on the CPU
+that runs the callback and another CPU takes it over only when that one goes idle. The phase's second timer
+is pinned to another CPU, and the record is there. So the callback's CPU very likely wasn't serving timers:
+it stands *in* something with interrupts never taken (a register access that never completes fits), not in a
+wait for a lock or a completion, which the watchdog would have caught. Inferred from the silence; the record
+doesn't say which of the two phase timers fired.
+
+**The code on that path** (read in `drivers/phy/apple/atc.c` and `drivers/soc/apple/sleep-t6000.h` at 784a855d,
+aurora-silicon/linux#3534; their authors' code, ours only the reading):
+- After every deep sleep `atcphy_resume_noirq()` marks the PHY's state as lost (`atcphy_sleep_lost_common()`,
+  for a PHY that didn't sleep in place on a SoC whose table says `sleep_drops_common`: "ATC0_COMMON lowered
+  under it ... behind its power domain's back"). So the main phase's `atcphy_resume()` takes the PHY's lock and
+  runs `atcphy_restore_after_pd_off()`. For this DisplayPort-only PHY that is `atcphy_power_off()` (the AUX
+  channel's power-down in the `lpdptx` block, then reset, clamp, APB reset and the two sleep bits in the
+  `core` block, each sleep bit polled for 1 ms), `atcphy_configure()` if its mode isn't off, then the AXI2AF
+  tunables. All of it is register access to ATC3's block; nothing in it waits long.
+- The block's power word is `atc3_usb` (0x2922800e8, in the always-on PMGR, marked
+  `apple,sleep-wakeup-path`: "The HDMI DCP keeps driving this PHY through s2idle"), under `atc3_usb_aon`
+  (0x2922800a0) and `atc3_common` (0x28e080300), both `apple,always-on` on a J314 ("Needs to stay on for HDMI
+  resume"). The display crossbar `130304c000.mux` is in the same block and domain, and every wake's log has
+  its "Switched dpphy to dispext0,0".
+- The sleep driver lowers both parents at the commit, behind genpd's back: ATC3_USB_AON in
+  `t6000_aon_commit_off[]`, ATC3_COMMON in `t6000_ps_commit_state[]`. At the wake it writes ATC3_USB_AON's saved
+  word and polls 5 ms for it without looking at the poll's result, and `t6000_domains_restore()` brings
+  ATC3_COMMON back. **ATC3_USB itself is in neither list** (ATC0_USB to ATC2_USB are in the first), and
+  `t6000_domain_on()` returns at once for every word of the always-on block: nothing at the wake writes
+  ATC3_USB or checks that its state followed its parents back before the PHY's resume touches the block.
+- That is a candidate and no more. It would fit an access that never completes and a race that only
+  sometimes loses; it isn't shown that the word is ever off at that moment. On 11-04 (another kernel, s2idle)
+  ATC3_USB read 0x3ff after a suspend and 0x2ff awake.
+
+**The seventh form** (`results/hd-20261207/kernel-head-dark-wake.patch`, package 654e039d, built 15:03; no register is written
+that the sixth didn't write: three PMGR words are read):
+- `pm_dark_mark(mark)`: the callback a task runs says how far it got; the PM core's note of that callback
+  keeps the last mark. `phy-apple-atc` marks 28 places on a DisplayPort-only PHY's way through
+  `atcphy_resume()`, `atcphy_restore_after_pd_off()`, `atcphy_power_off()`, `atcphy_disable_dp_aux()` and
+  `atcphy_configure()`, before and after the first access to each block (`dark-crumbs`' `MARKS`; bit 7: the
+  operation ran for another device's callback, not the PHY's own resume).
+- Record 0x71 in 0x3f's place where the callback that holds the phase has a mark: the mark, the low byte of
+  its device's crc16 (lost in a restart; the mark says whose code it is), and ATC3's three power words read
+  by the timer on its own CPU when the time is up: ATC3_USB's low byte (actual and target), ATC3_USB_AON's
+  actual state and ATC3_COMMON's. They are the words 70 s later, not at the access. Where the kernel can't
+  read them (no sleep controller of a SoC that has them) the record is 0x72, with two zeros that say nothing
+  (Pullfrog on #184: zeros alone would read as three domains off). Detail records are now 0x30 to 0x3f and
+  0x70 to 0x7f (no crumb has both bits 4 and 5).
+- Every wake logs the three words as the wake found them, after its restores (with the restore's last pass
+  and how many words didn't follow) and at `.end`: "local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON at the
+  wake ...". The PHY logs "local debug: resume done: mode N (was N), the domain was noted off: N, ret N". A
+  passing wake so says what the words are when all goes well, and what mode the PHY is in.
+
+**Not known:** which access stands (the next failure's mark); whether ATC3_USB or a parent is off then (the
+record's words, with the limit above, and the passing wakes' lines); what the display side does to the block
+at the same time; whether upstream's `main` (`s2rmn`, whose `atc.c` is 784a855d's) does the same.
+
 ### The sixth form's first sleep ends in its own panic: a wait for the GPIO block after the wake, or a timer that came early; the build can't say which (2026-12-08, 13:54)
 
 Boot 13 (`results/hd-20261207/boot13-20261208/`): the sixth form (package 6e39c6f8), installed from the regular
