@@ -59,6 +59,18 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 14:20: the sixth form's first sleep (plain `go 30`, 43 s into boot 13) ended in its own panic**
+(RESEARCH.md, "The sixth form's first sleep"): record 0x3f, a wait for `39b028000.pinctrl` after the wake. A
+phase that stood, or a timer that came early: that build couldn't say. The build of 14:20 (package
+960dae9f) asks a second clock before it panics, names a standing callback first and stamps the phase.
+The Mac is in the regular boot. Next, in order:
+- **Install it:** `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
+- In the test boot: `names` and `syms` to `names-boot14.txt` and `syms-boot14.txt`, `status`, the notes; **not
+  before the boot is three minutes old**, `go 30` at level 0. Back: the journal for "timer came after" (an
+  early timer, now harmless and on record), then two more. Not back: `notes`, `decode` with the boot's files;
+  the stamp's bits 4-6 are the phase.
+- Then one `go 30` in a boot's first minute on purpose, and only then the low-battery run below.
+
 **2026-12-08, 13:40: three more runs worked (level 2 twice, level 1 once); `s2rhd`'s sixth form is built and
 not installed** (RESEARCH.md, "The sixth form" and "Boot 12"). Two of six died today; the level, the radios,
 the port, the boot's age and the time awake don't sort them; the battery's level does (52%, 70% died; 79% and

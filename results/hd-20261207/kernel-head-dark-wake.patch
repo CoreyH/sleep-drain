@@ -1081,10 +1081,10 @@ index 428c485b4b3c..58e6a22e5ef4 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index afa3e04dbd4b..b21347754570 100644
+index afa3e04dbd4b..bae045b56ef6 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
-@@ -31,6 +31,20 @@
+@@ -31,6 +31,22 @@
  #include <linux/compiler.h>
  #include <linux/moduleparam.h>
  #include <linux/fs.h>
@@ -1102,64 +1102,66 @@ index afa3e04dbd4b..b21347754570 100644
 +#include <linux/timer.h>
 +#include <linux/spinlock.h>
 +#include <linux/device.h>
++#include <linux/sched/clock.h>
++#include <linux/soc/apple/sleep.h>
  
  #include "power.h"
  
-@@ -57,6 +71,9 @@ EXPORT_SYMBOL_GPL(pm_suspend_global_flags);
+@@ -57,6 +73,9 @@ EXPORT_SYMBOL_GPL(pm_suspend_global_flags);
  
  unsigned int pm_dark_wake_irq;
  EXPORT_SYMBOL_GPL(pm_dark_wake_irq);
 +/* local debug (sleep-drain): a device phase that never ends, below */
-+static void dark_phase_begin(suspend_state_t state);
++static void dark_phase_begin(suspend_state_t state, u8 no);
 +static void dark_phase_end(void);
  
  static const struct platform_suspend_ops *suspend_ops;
  static const struct platform_s2idle_ops *s2idle_ops;
-@@ -448,7 +465,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+@@ -448,7 +467,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
  	if (error)
  		goto Platform_finish;
  
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 2);	/* local */
  	error = dpm_suspend_late(PMSG_SUSPEND);
 +	dark_phase_end();
  	if (error) {
  		pr_err("late suspend of devices failed\n");
  		goto Platform_finish;
-@@ -457,7 +476,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+@@ -457,7 +478,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
  	if (error)
  		goto Devices_early_resume;
  
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 3);	/* local */
  	error = dpm_suspend_noirq(PMSG_SUSPEND);
 +	dark_phase_end();
  	if (error) {
  		pr_err("noirq suspend of devices failed\n");
  		goto Platform_early_resume;
-@@ -508,7 +529,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+@@ -508,7 +531,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
  
   Platform_wake:
  	platform_resume_noirq(state);
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 4);	/* local */
  	dpm_resume_noirq(PMSG_RESUME);
 +	dark_phase_end();
  	if (!error)
  		pm_consume_dark_wake();
  
-@@ -516,7 +539,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
+@@ -516,7 +541,9 @@ static int suspend_enter(suspend_state_t state, bool *wakeup)
  	platform_resume_early(state);
  
   Devices_early_resume:
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 5);	/* local */
  	dpm_resume_early(PMSG_RESUME);
 +	dark_phase_end();
  
   Platform_finish:
  	platform_resume_finish(state);
-@@ -549,11 +574,15 @@ int suspend_devices_and_enter(suspend_state_t state)
+@@ -549,11 +576,15 @@ int suspend_devices_and_enter(suspend_state_t state)
  
  	console_suspend_all();
  	suspend_test_start();
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 1);	/* local */
  	error = dpm_suspend_start(PMSG_SUSPEND);
 +	dark_phase_end();
  	if (error) {
@@ -1171,17 +1173,17 @@ index afa3e04dbd4b..b21347754570 100644
  	suspend_test_finish("suspend devices");
  	if (suspend_test(TEST_DEVICES))
  		goto Recover_platform;
-@@ -569,7 +598,9 @@ int suspend_devices_and_enter(suspend_state_t state)
+@@ -569,7 +600,9 @@ int suspend_devices_and_enter(suspend_state_t state)
  
   Resume_devices:
  	suspend_test_start();
-+	dark_phase_begin(state);	/* local */
++	dark_phase_begin(state, 6);	/* local */
  	dpm_resume_end(PMSG_RESUME);
 +	dark_phase_end();
  	suspend_test_finish("resume devices");
  	trace_suspend_resume(TPS("console_resume_all"), state, true);
  	console_resume_all();
-@@ -601,6 +632,674 @@ static void suspend_finish(void)
+@@ -601,6 +634,711 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -1268,8 +1270,11 @@ index afa3e04dbd4b..b21347754570 100644
 + *         crc16() of the name of the device the wait is for, low byte first, then crc16() of
 + *         the name of the device that is waited ON, low byte first. Of several waits the one
 + *         at the end of a chain (nobody's wait for its waiter is the one that holds), the
-+ *         oldest of those. With no such wait and a callback (prepare and complete too) that
-+ *         hasn't returned: the same crc16() twice, its device's, the oldest of those
++ *         oldest of those. A callback (prepare and complete too) that hasn't returned for
++ *         half the phase's time goes first, the oldest: a wait for its device if there is
++ *         one, else the same crc16() twice, its device's; so does one of less, with no wait.
++ *         The stamp's bits 4-6 (0x6008) say which phase: 1 suspend, 2 late, 3 noirq, 4 resume
++ *         noirq, 5 early, 6 resume
 + *   0x30  the same with no task in such a wait and no callback under way: crc16() of the name
 + *         of the device whose callback was the last one started in that phase (0: none), low
 + *         byte first, then crc16() of the name of the function the suspending task waits in,
@@ -1481,6 +1486,12 @@ index afa3e04dbd4b..b21347754570 100644
 + * another: one CPU that takes no interrupt any more (in a callback, with the task) doesn't
 + * silence it. The waits are noted by drivers/base/power/main.c as they start and end, the
 + * callbacks under way too, at any level.
++ *
++ * 2026-12-08, 13:54: the first sleep with it, untraced, 43 s into its boot, ended in its panic
++ * after the wake (a wait for 39b028000.pinctrl), and nothing told a phase that stood for 70 s
++ * from a timer that came early. So the time is checked against sched_clock() before anything
++ * is claimed: a timer that comes early says so in the log and is started again, eight times at
++ * most; a callback that stands is named before a wait behind it; the stamp carries the phase.
 + */
 +#define DARK_PHASE_SECS	70
 +#define DARK_WAITS	256
@@ -1495,12 +1506,15 @@ index afa3e04dbd4b..b21347754570 100644
 +} dark_waits[DARK_WAITS];
 +static struct {
 +	struct task_struct *tsk;	/* NULL: free */
-+	unsigned long since;
++	u64 since;			/* sched_clock(): the clock the phase's time is checked by */
 +	u16 crc;			/* of the name of the device whose callback it runs */
 +} dark_runs[DARK_RUNS];
 +static DEFINE_RAW_SPINLOCK(dark_wait_lock);
 +static struct task_struct *dark_phase_task;
 +static unsigned int dark_phase_secs;
++static u64 dark_phase_t0;	/* sched_clock() at the phase's start */
++static u8 dark_phase_no;	/* 1 suspend, 2 late, 3 noirq, 4 resume noirq, 5 early, 6 resume */
++static atomic_t dark_phase_early;
 +static u16 dark_started_crc;
 +
 +/* A callback of the device @name starts on this task. */
@@ -1526,7 +1540,7 @@ index afa3e04dbd4b..b21347754570 100644
 +	if (slot >= 0) {
 +		dark_runs[slot].tsk = current;
 +		dark_runs[slot].crc = crc;
-+		dark_runs[slot].since = jiffies;
++		dark_runs[slot].since = sched_clock();
 +	}
 +	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
 +}
@@ -1620,17 +1634,43 @@ index afa3e04dbd4b..b21347754570 100644
 + */
 +static void dark_phase_stuck(struct timer_list *t)
 +{
++	unsigned int secs = READ_ONCE(dark_phase_secs);
++	u64 ran = sched_clock() - READ_ONCE(dark_phase_t0);
 +	unsigned long flags;
 +	int i, k, leaf = -1, any = -1, run = -1;
++	bool stands = false;
 +	u16 a = 0, b = 0;
 +	u8 how;
 +
++	/* Another clock's word first: no panic of a phase that hasn't had its time. */
++	if (ran + NSEC_PER_SEC < (u64)secs * NSEC_PER_SEC) {
++		int n = atomic_inc_return(&dark_phase_early);
++
++		pr_emerg("PM: local debug: phase %u's timer came after %llu ms of %u s (jiffies %lu, its time %lu)%s\n",
++			 READ_ONCE(dark_phase_no), div_u64(ran, NSEC_PER_MSEC), secs, jiffies, t->expires,
++			 n <= 8 ? ": started again" : ": left off");
++		if (n <= 8)
++			mod_timer(t, jiffies + nsecs_to_jiffies((u64)secs * NSEC_PER_SEC - ran) + 1);
++		return;
++	}
 +	if (!READ_ONCE(pm_dark_crumb_fn) || atomic_xchg(&dark_cause_once, 1))
 +		return;
 +	raw_spin_lock_irqsave(&dark_wait_lock, flags);
++	for (i = 0; i < DARK_RUNS; i++)
++		if (dark_runs[i].tsk && (run < 0 || dark_runs[i].since < dark_runs[run].since))
++			run = i;
++	if (run >= 0)
++		stands = sched_clock() - dark_runs[run].since >= (u64)secs * NSEC_PER_SEC / 2;
 +	for (i = 0; i < DARK_WAITS; i++) {
 +		if (!dark_waits[i].tsk || !dark_waits[i].on)
 +			continue;
++		/* A callback that stands: a wait for its device, the oldest, is the record. */
++		if (stands) {
++			if (dark_dev_crc(dark_waits[i].on) == dark_runs[run].crc &&
++			    (leaf < 0 || time_before(dark_waits[i].since, dark_waits[leaf].since)))
++				leaf = i;
++			continue;
++		}
 +		if (any < 0 || time_before(dark_waits[i].since, dark_waits[any].since))
 +			any = i;
 +		/* Not the end of a chain: what it waits on is itself in a wait that holds. */
@@ -1648,13 +1688,8 @@ index afa3e04dbd4b..b21347754570 100644
 +	if (leaf >= 0) {
 +		a = dark_dev_crc(dark_waits[leaf].by);
 +		b = dark_dev_crc(dark_waits[leaf].on);
-+	} else {
-+		for (i = 0; i < DARK_RUNS; i++)
-+			if (dark_runs[i].tsk &&
-+			    (run < 0 || time_before(dark_runs[i].since, dark_runs[run].since)))
-+				run = i;
-+		if (run >= 0)
-+			a = b = dark_runs[run].crc;
++	} else if (run >= 0) {
++		a = b = dark_runs[run].crc;
 +	}
 +	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
 +	if (leaf < 0 && run < 0) {
@@ -1666,14 +1701,15 @@ index afa3e04dbd4b..b21347754570 100644
 +	dark_cause[3] = b;
 +	dark_cause[4] = b >> 8;
 +	WRITE_ONCE(dark_cause[0], leaf < 0 && run < 0 ? 0x30 : 0x3f);
-+	panic("PM: a device phase of the sleep didn't end in %u s\n", dark_phase_secs);
++	apple_sleep_dark_extra(READ_ONCE(dark_phase_no) << 4);
++	panic("PM: phase %u of the sleep's device phases didn't end in %u s\n", READ_ONCE(dark_phase_no), secs);
 +}
 +static struct timer_list dark_phase_timers[2] = {
 +	__TIMER_INITIALIZER(dark_phase_stuck, TIMER_PINNED),
 +	__TIMER_INITIALIZER(dark_phase_stuck, TIMER_PINNED),
 +};
 +
-+static void dark_phase_begin(suspend_state_t state)
++static void dark_phase_begin(suspend_state_t state, u8 no)
 +{
 +	unsigned int secs = min(READ_ONCE(pm_dark_phase_secs), 3600u), cpu, other;
 +
@@ -1683,6 +1719,9 @@ index afa3e04dbd4b..b21347754570 100644
 +		return;
 +	WRITE_ONCE(dark_phase_task, current);
 +	WRITE_ONCE(dark_started_crc, 0);
++	WRITE_ONCE(dark_phase_no, no);
++	WRITE_ONCE(dark_phase_t0, sched_clock());
++	atomic_set(&dark_phase_early, 0);
 +	dark_phase_secs = secs;
 +	dark_phase_timers[0].expires = jiffies + secs * HZ;
 +	dark_phase_timers[1].expires = dark_phase_timers[0].expires;
@@ -1856,7 +1895,7 @@ index afa3e04dbd4b..b21347754570 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -668,16 +1367,29 @@ static int enter_state(suspend_state_t state)
+@@ -668,16 +1406,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

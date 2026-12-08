@@ -104,6 +104,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
 - `boot12-20261208/`: the fifth form, radios on, three lid-and-charger runs that all worked (12:18 and 12:41
   at level 2, 12:54 at level 1). `journal-boot12.txt` (four windows: each run and the two dry runs),
   `sleep-log-lids.txt`, `notes-boot12-*.txt`, `go30-boot12-dry-{1,2}.out`, `status-boot12.txt`.
+- `boot13-20261208/`: the sixth form's first build that ran (6e39c6f8). Its first sleep, an untraced `go 30`
+  43 s into the boot, ended in the phase timer's panic after the wake. `notes-boot13-before.txt`,
+  `notes-after-boot13-crash.txt` (read in the regular boot after it), `decode-after-boot13-crash.txt` (record
+  0x3f: a wait for `39b028000.pinctrl`), `status-boot13.txt`, `journal-boot13.txt` (the last 20 s that reached
+  the disk).
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
@@ -128,3 +133,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   (neither: the last callback started in the phase, and the function the suspending task waits in), then a
   panic. `drivers/base/power/main.c` notes the waits and each callback's start and return for it. Its
   package is 6e39c6f8; the fifth form's was a6fe190e.
+- Since 12-08, 14:20 (RESEARCH.md, "The sixth form's first sleep"): before it panics the timer asks
+  `sched_clock()` whether the phase had its time, and one that came early logs that and starts again; a
+  callback under way for half the phase's time is the record before a wait for another device; the stamp
+  at 0x6008 has the phase in bits 4-6. Its package is 960dae9f.

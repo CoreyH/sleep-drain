@@ -1,0 +1,18 @@
+# boot 13 (s2rhd sixth form of 13:36, package 6e39c6f8, up 13:53:22): the journal's last 20 s. The untraced `go 30` was started at
+# 13:54:05.87 ("sleep-test: writing mem, alarm 30 s on rtc1" at 13:54:05.896 is the journal's last line); nothing of the sleep
+# reached the disk. kernel lines only.
+Dec 08 13:53:46.137421 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 12336 ms held, valid floor 0 published
+Dec 08 13:53:46.553405 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=76% sum=94% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:53:47.425469 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 872 ms held, valid floor 0 published
+Dec 08 13:53:48.257493 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=75% sum=190% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:53:48.786417 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 528 ms held, valid floor 0 published
+Dec 08 13:53:49.129523 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=90% sum=121% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:53:51.595436 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 2465 ms held, valid floor 0 published
+Dec 08 13:53:52.769440 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=100% sum=143% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000111101
+Dec 08 13:53:53.798437 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 1029 ms held, valid floor 0 published
+Dec 08 13:53:54.566392 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=93% sum=238% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:53:55.162413 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 596 ms held, valid floor 0 published
+Dec 08 13:53:59.174427 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=71% sum=119% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:54:00.109437 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 935 ms held, valid floor 0 published
+Dec 08 13:54:00.928424 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor raise (cpu cpu=95% sum=125% gpu=0%) word 0x2002000300000000 DVFS-STATE before 0x10000000001
+Dec 08 13:54:01.457421 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 528 ms held, valid floor 0 published
