@@ -5436,16 +5436,18 @@ back". Records: `results/hd-20261207/boot10-20261207/charger-crash-20261208.txt`
 - Lid closed 09:51:33.00, `PM: suspend entry (deep)` 09:51:34.45, and the journal ends there: nothing after
   the entry reached the disk.
 - The next boot's kernel (the regular one) started at 09:53:28, 115 s after the lid closed, with the charger
-  in port 2 (the port of 12-07's 11:22 run). Whether the Mac restarted by itself isn't recorded yet.
+  in port 2 (the port of 12-07's 11:22 run). **It didn't restart by itself:** Corey, asked: "it crashed hard
+  as in no responsive and I had to hold the power button down". With the hold and the boot loader in those
+  115 s, the power button came no more than about 50 s after the charger, **inside the 60 s the PM core's
+  watchdog gives a device callback**: a callback stuck there would have had no time to be found and recorded.
 - **The PMU's notes: `a5 7e 03 0f 80`.** Attempt 15 (the night was 14), last step 0x7e: that sleep was
   entered and a wake came back through the sleep driver. There is no attempt 16, and a dark wake's sleep is
   an attempt of its own (11:22's was 3, then 4). So it died after the wake's last note and before the next
   entry's first: in the wake's device callbacks or in the suspend that follows, the place of 12-03's and
   12-04's failures.
 - **No record:** 0x6008 to 0x600c read `11 33 6e ff 84`, boot 6's bytes, unchanged. An untraced panic while
-  a sleep is under way writes 0x3e from the panic's notifier, so either this wasn't a panic (a hang, a reset
-  from below the kernel), or it was one where the record couldn't be written (the PMU's SPMI controller not
-  resumed yet). The records don't say which. Nothing names the wake as the charger's either: untraced, the
+  a sleep is under way writes 0x3e from the panic's notifier, and none was written: with Corey's account, a
+  hang and not a panic, cut off before the watchdog's time. Nothing names the wake as the charger's either: untraced, the
   reason isn't kept in the PMU.
 
 **Against the one lid-and-charger sleep that worked on this head** (12-07, 11:22, "Untraced, one

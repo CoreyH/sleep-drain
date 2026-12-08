@@ -66,7 +66,10 @@ order:
 - **The same run traced at level 1 on `s2rhd`** (selected for the next boot): in the test boot first
   `direct/dark-crumbs names` and `syms` to files, `sleep-test trace 1`, the notes row saved; then Corey's
   lid close on battery, the charger after 30 s. After the restart: `notes`, `dark-crumbs decode --names
-  --syms`. Ask Corey whether the Mac restarted by itself (this morning's did within 115 s of the lid).
+  --syms`. **This morning's was a hang** (Corey held the power button, within the watchdog's 60 s): in the
+  traced run the Mac is left dark for two full minutes after the charger before the power button, so that
+  the watchdog's record (0x38 to 0x3d: the device and where its task waits) gets written. A panic restarts
+  the Mac by itself (12-04's and 12-07's did); still dark after the two minutes, the button.
 - **Then one variable at a time:** the same untraced with `radios-off` back
   (`pkexec /usr/local/bin/sleep-drain-radios off`), if the trace names a radio's callback.
 - **`s2rmn`** (the block below's second item): the build runs from
