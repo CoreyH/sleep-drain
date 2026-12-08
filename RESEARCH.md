@@ -5426,6 +5426,82 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A closed-lid charger run on the fifth form: one wake comes back, and the Mac is found unresponsive before the sleep after it; radios on, nothing traced (2026-12-08, 09:51)
+
+The same boot as the night below (boot 10, `s2rhd` in its fifth form, 5 minutes after the night's wake), on
+battery at 52%, nothing traced, `radios=on` (the `radios-off` flag is still removed). Asked of Corey: close
+the lid, 30 s, plug the charger in, a minute, unplug, 30 s, open. Corey: "that crashed it. hard booted and
+back". Records: `results/hd-20261207/boot10-20261207/charger-crash-20261208.txt`.
+
+- Lid closed 09:51:33.00, `PM: suspend entry (deep)` 09:51:34.45, and the journal ends there: nothing after
+  the entry reached the disk.
+- The next boot's kernel (the regular one) started at 09:53:28, 115 s after the lid closed, with the charger
+  in port 2 (the port of 12-07's 11:22 run). **It didn't restart by itself:** Corey, asked: "it crashed hard
+  as in no responsive and I had to hold the power button down". With the hold and the boot loader in those
+  115 s, the power button came no more than about 50 s after the charger, **inside the 60 s the PM core's
+  watchdog gives a device callback**: a callback stuck there would have had no time to be found and recorded.
+- **The PMU's notes: `a5 7e 03 0f 80`.** Attempt 15 (the night was 14), last step 0x7e: that sleep was
+  entered and a wake came back through the sleep driver. There is no attempt 16, and a dark wake's sleep is
+  an attempt of its own (11:22's was 3, then 4). So it died after the wake's last note and before the next
+  entry's first: in the wake's device callbacks or in the suspend that follows, the place of 12-03's and
+  12-04's failures.
+- **No record:** 0x6008 to 0x600c read `11 33 6e ff 84`, boot 6's bytes, unchanged. An untraced panic while
+  a sleep is under way writes 0x3e from the panic's notifier, and none was written. That leaves two, not
+  separated: a hang, cut off by the power button before the watchdog's time, or a panic where the record
+  couldn't be written (the PMU's SPMI controller not resumed yet) and the Mac hadn't restarted yet when
+  Corey found it. What is observed is an unresponsive Mac and a manual restart; the traced repeat is for
+  the mechanism. Nothing names the wake as the charger's either: untraced, the
+  reason isn't kept in the PMU.
+
+**Against the one lid-and-charger sleep that worked on this head** (12-07, 11:22, "Untraced, one
+lid-and-charger sleep works on the head" below): the same port, the same path through logind and the hook.
+What differs: that sleep's `pre` line says `radios=off` (WiFi and Bluetooth soft-blocked by the hook before
+the suspend), this one's `radios=on`; that was the third form, this the fifth (the gpio domain kept on); and
+one against one is no rate. On 12-04, radios on, the older head panicked in the suspend after the dark wake
+with the WiFi function's suspend running; 784a855d has its own handling for that since ("dark wake:
+deferring firmware reprobe"), which had been through this Mac only with the radios blocked.
+
+**Not shown:** that the wake was the charger's; where it died; that the radios are what separates the two
+runs. **Next:** the same run traced at level 1 with the boot's `names` and `syms` saved first (the crumbs
+name the callback, and a panic under a trace names its function), then the same on upstream's unmodified
+`main` (`s2rmn`), which has two commits this build lacks at the commit step (the ATC1_COMMON state and the
+PCIe port rail).
+
+### A night on the fifth form at 85 mW; upstream folded the gpio fix into the PR and merged it (2026-12-08)
+
+**The night.** `s2rhd` in its fifth form, boot 10, on battery, nothing traced, the `radios-off` flag still
+removed, `off-after` standing down for a deep sleep (`not-armed why=deep-sleep`). Corey closed the lid at
+17:02:48 on 12-07 and opened it at 09:46:33: one deep sleep of 60224 s (16 h 44 min), woken by the lid
+(`wake source: SMC.OutboxNotEmpty`, boot object resumes 9 -> 10), the request read after 29 us and
+answered after 13.7 ms. The gauge's energy went from 32638 to 31225 mWh: 1414 mWh, **85 mW**, 57% to 55%
+(`valid=yes`; `avg_mw_cc` reads 0 in a deep sleep, as noted on 12-01). The deep-sleep nights before it:
+124, 54 and 154 mW (12-01 to 12-03, `s2rpr` and `s2rcf`); the valid s2idle nights on the regular kernel,
+1733 to 1844 mW. Under a closed lid the fifth form is now 9 of 9 (`boot10-20261207/journal-boot10-night.txt`;
+the hook's two lines of that sleep, with the gauge's readings: `boot10-20261207/sleep-log-night.txt`).
+
+**Upstream** (aurora-silicon/linux#3534, all on 12-07 UTC after our comment of 15:54):
+- olivergreg, 16:19: "Great catch on `ps_gpio` going off in `noirq` under SEP", and at 17:00 the push
+  `784a855dc..2108f150d` with the fix as its own commit, 982105862 ("soc: apple: sleep: t6000: keep ps_gpio
+  powered through noirq for SEP"): both forms, `power-domains = <&ps_sep>, <&ps_gpio>;` in
+  `t600x-die0.dtsi` and the pin controller marked syscore in `t6000_sleep_map_regs()`, so that it holds with
+  an older second-stage tree too. Its message names what we reported (`pm_test=platform`,
+  `apple_sleep.refuse_late=1`, closed-lid entries). His J314s at that head: four timed sleeps, and six of
+  six `/dev/hwrng` reads answered after `pm_test=platform`, on aura b20's tree without the second domain.
+  He doesn't say whether his unmodified build failed that check before.
+- The same push has 2108f150d (`T6000_PS_ATC1_COMMON` lowered at the commit: RyanTheTide's find on a J316s
+  that resets in its first deep sleep with a charger on port 1) and a merge of `main`.
+- RyanTheTide's J316s trial, 15:57 and 16:05: `pm_test` up to core and `refuse_late` "passed cleanly"
+  there, meaning they came back; nobody read the enclave after them.
+- pomeranceu, 17:38: a 10-core J314s (system firmware 27.0) still resets in its first deep sleep at
+  784a855d, lid open, notes `a5 7c 03 01 00` (the whole commit ran, the wake never wrote 0x7b). Not our
+  failure.
+- Merged by DjDeveloperr on 12-08 at 02:33 UTC at head 7ff5094b (a merge of `main` over 2108f150d,
+  no change to the PR's own patches); merge commit 1c3d01e8.
+
+**What that leaves** for the goal (sleep that works on this laptop and in Omarchy): the merged code without
+our debug patch on this Mac (a build of `main`), the charger under a closed lid, more nights, and the
+kernel package Omarchy ships picking the merge up.
+
 ### The cause: the gpio power domain goes off under the enclave in every deep-sleep entry; kept on, the closed-lid sleeps work, five of five (2026-12-07, 15:45-16:40)
 
 Four boots (7, 8 and 10 on `s2rhd`, 9 on the regular kernel), all on battery, nothing traced

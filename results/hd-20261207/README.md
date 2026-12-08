@@ -89,7 +89,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   answered), `lid-refuse-boot10-open-refuse_late.log` (answered), `go30-boot10-open-1.out` (a timed sleep,
   lid open: woke), `lid-go-boot10.log` and `go30-boot10-{1..5}.out` (five timed sleeps under one lid close:
   all woke), `journal-boot10.txt` (the fixup's line from the boot, then the kernel's and logind's lines,
-  16:28 to 16:39), `journal-boot10-lid.txt` (three plain lid closes, 16:47 to 16:51: all slept and woke).
+  16:28 to 16:39), `journal-boot10-lid.txt` (three plain lid closes, 16:47 to 16:51: all slept and woke),
+  `journal-boot10-night.txt` (the night of 12-07: one deep sleep of 16 h 44 min, 85 mW) and
+  `sleep-log-night.txt` (the hook's `pre` and `post` lines of that sleep: the gauge's readings),
+  `charger-crash-20261208.txt` (12-08, 09:51: the charger under a closed lid, the journal's end, the sleep
+  log's line and the PMU's notes after the restart).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
   sleep is refused, and after the resume the driver logs the last 32 messages either way with their times

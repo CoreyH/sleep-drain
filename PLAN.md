@@ -59,6 +59,41 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 10:15: the closed-lid charger run on the fifth form ended with the Mac unresponsive**
+(RESEARCH.md, "A closed-lid charger run on the fifth form"): the sleep was entered, one wake came back
+(whose, the records don't say), and no sleep after it started; no record, nothing traced, radios on (11:22's
+pass on 12-07 had them blocked). Next, in this order:
+- **The same run traced at level 1 on `s2rhd`** (selected for the next boot): in the test boot first
+  `direct/dark-crumbs names` and `syms` to files, `sleep-test trace 1`, the notes row saved; then Corey's
+  lid close on battery, the charger after 30 s. After the restart: `notes`, `dark-crumbs decode --names
+  --syms`. **This morning Corey found it unresponsive and held the power button**, within the watchdog's
+  60 s, so a hang and a panic without a record aren't separated: in the
+  traced run the Mac is left dark for two full minutes after the charger before the power button, so that
+  the watchdog's record (0x38 to 0x3d: the device and where its task waits) gets written. A panic restarts
+  the Mac by itself (12-04's and 12-07's did); still dark after the two minutes, the button.
+- **Then one variable at a time:** the same untraced with `radios-off` back
+  (`pkexec /usr/local/bin/sleep-drain-radios off`), if the trace names a radio's callback.
+- **`s2rmn`** (the block below's second item): the build runs from
+  `~/.local/share/sleep-drain/mn-20261208/build.sh` (a restart only pauses it); the branch
+  `build/main-1208-s2rmn` has the helper's and the installer's change, uncommitted; still to do: the bundle,
+  `results/mn-20261208/`, the PR. The charger run on it is the one that says what ships.
+- A post about the charger failure upstream needs Corey's OK, and a record that names where it dies first.
+
+**2026-12-08, morning: a night at 85 mW on the fifth form; upstream merged the PR with the gpio fix in it**
+(RESEARCH.md, "A night on the fifth form at 85 mW"). aurora-silicon/linux#3534 is merged (1c3d01e8, head
+7ff5094b; the fix is 982105862). Next, in this order:
+- **The charger under a closed lid** on the fifth form (asked of Corey this morning: close on battery, 30 s,
+  plug in, a minute, unplug, 30 s, open).
+- **A build of upstream's `main` without our patch**, as a kernel of its own name beside `s2rhd` (a change
+  to `direct/sleep-test`'s list and to `install-direct.sh`; a bundle from that build's device trees): what
+  will ship, on this Mac. Lid open, lid closed, the charger, a night. `pm_test` platform and the read of
+  `/dev/hwrng` after it first: the check that costs nothing.
+- **Omarchy:** which linux-aurora release picks up the merge, and whether its J314s tree enables the sleep
+  node by default; then the same checks on the package, and the regular kernel is the deep-sleep kernel.
+  `sleep-guard`, `off-after` and the nights' tooling already stand down for `[deep]`.
+- A further upstream post (rows from this Mac on `main`) needs Corey's OK.
+- Open and not needed for the fix: why a closed lid hits the gap (block below).
+
 **2026-12-07, 16:45: the cause is found and a fix holds: the gpio power domain goes off under the enclave
 in every deep-sleep entry; kept on, closed-lid sleeps work 5 of 5** (RESEARCH.md, "The cause: the gpio power
 domain goes off under the enclave"; `results/hd-20261207/boot7-20261207/` to `boot10-20261207/`). `s2rhd` is
