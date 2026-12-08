@@ -1081,7 +1081,7 @@ index 428c485b4b3c..58e6a22e5ef4 100644
  
  static inline void suspend_set_ops(const struct platform_suspend_ops *ops) {}
 diff --git i/kernel/power/suspend.c w/kernel/power/suspend.c
-index afa3e04dbd4b..5a77ff284a90 100644
+index afa3e04dbd4b..bae045b56ef6 100644
 --- i/kernel/power/suspend.c
 +++ w/kernel/power/suspend.c
 @@ -31,6 +31,22 @@
@@ -1183,7 +1183,7 @@ index afa3e04dbd4b..5a77ff284a90 100644
  	suspend_test_finish("resume devices");
  	trace_suspend_resume(TPS("console_resume_all"), state, true);
  	console_resume_all();
-@@ -601,6 +634,712 @@ static void suspend_finish(void)
+@@ -601,6 +634,711 @@ static void suspend_finish(void)
  	pm_restore_console();
  }
  
@@ -1506,7 +1506,7 @@ index afa3e04dbd4b..5a77ff284a90 100644
 +} dark_waits[DARK_WAITS];
 +static struct {
 +	struct task_struct *tsk;	/* NULL: free */
-+	unsigned long since;
++	u64 since;			/* sched_clock(): the clock the phase's time is checked by */
 +	u16 crc;			/* of the name of the device whose callback it runs */
 +} dark_runs[DARK_RUNS];
 +static DEFINE_RAW_SPINLOCK(dark_wait_lock);
@@ -1540,7 +1540,7 @@ index afa3e04dbd4b..5a77ff284a90 100644
 +	if (slot >= 0) {
 +		dark_runs[slot].tsk = current;
 +		dark_runs[slot].crc = crc;
-+		dark_runs[slot].since = jiffies;
++		dark_runs[slot].since = sched_clock();
 +	}
 +	raw_spin_unlock_irqrestore(&dark_wait_lock, flags);
 +}
@@ -1657,11 +1657,10 @@ index afa3e04dbd4b..5a77ff284a90 100644
 +		return;
 +	raw_spin_lock_irqsave(&dark_wait_lock, flags);
 +	for (i = 0; i < DARK_RUNS; i++)
-+		if (dark_runs[i].tsk &&
-+		    (run < 0 || time_before(dark_runs[i].since, dark_runs[run].since)))
++		if (dark_runs[i].tsk && (run < 0 || dark_runs[i].since < dark_runs[run].since))
 +			run = i;
 +	if (run >= 0)
-+		stands = time_after_eq(jiffies, dark_runs[run].since + secs * HZ / 2);
++		stands = sched_clock() - dark_runs[run].since >= (u64)secs * NSEC_PER_SEC / 2;
 +	for (i = 0; i < DARK_WAITS; i++) {
 +		if (!dark_waits[i].tsk || !dark_waits[i].on)
 +			continue;
@@ -1896,7 +1895,7 @@ index afa3e04dbd4b..5a77ff284a90 100644
  /**
   * enter_state - Do common work needed to enter system sleep state.
   * @state: System sleep state to enter.
-@@ -668,16 +1407,29 @@ static int enter_state(suspend_state_t state)
+@@ -668,16 +1406,29 @@ static int enter_state(suspend_state_t state)
  
  	trace_suspend_resume(TPS("suspend_enter"), state, false);
  	pm_pr_dbg("Suspending system (%s)\n", mem_sleep_labels[state]);

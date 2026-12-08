@@ -5453,7 +5453,7 @@ than any before it (boot 11's dry run: 57 s). Nothing was found by reading for a
 watchdog timers never misfired in a resume). The boot's kernel log up to the sleep has no line that boot
 12's lacks.
 
-**What the record can't carry, and the build now does** (package 5e34128f, built 14:12; the same patch file):
+**What the record can't carry, and the build now does** (package 960dae9f, built 14:20; the same patch file):
 - **The timer asks a second clock first** (`sched_clock()` since the phase began). If less than its time
   less a second has passed, it logs "phase N's timer came after M ms of 70 s (jiffies, its time)", starts
   itself again for the rest (eight times at most) and nothing else happens: an early timer becomes a line in
@@ -5462,7 +5462,9 @@ watchdog timers never misfired in a resume). The boot's kernel log up to the sle
   completed, which may only not have had its turn: the suspending task runs the devices that aren't
   asynchronous one after another, and one callback that stands holds every device after it, pinctrl among
   them. So a callback under way for half the phase's time is the record (a wait for its own device if
-  there is one, else its device twice), ahead of any other wait.
+  there is one, else its device twice), ahead of any other wait. Its age is the second clock's too, and the
+  record then doesn't say whether other waits were in progress (Pullfrog on #183, both; a first build of
+  this, 5e34128f at 14:12, aged the callback by jiffies and was never installed).
 - **The stamp's bits 4-6 carry the phase** (1 suspend, 2 late, 3 noirq, 4 resume noirq, 5 early, 6 resume),
   where the stamp is written (level 0, or no wake's reason kept in that boot).
 

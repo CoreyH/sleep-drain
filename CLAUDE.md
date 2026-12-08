@@ -138,7 +138,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   (`pm_dark_phase_secs=0` on the command line: off): then a record and a panic (0x3f: the device the PM core was waiting
   for, whole, and the one it waited for it for, or one device twice for a callback that hadn't returned; 0x30: neither,
   where the suspending task waits), before the sleep's hardware watchdog resets the Mac with nothing said (90 s after a
-  wake, 120 s on the way in). No record after a failure is still inconclusive. Since 12-08, 14:12 the timer asks a second
+  wake, 120 s on the way in). No record after a failure is still inconclusive. Since 12-08, 14:20 the timer asks a second
   clock before it panics (one that came early logs "timer came after" and nothing else happens), a callback that stands
   is named before a wait behind it, and the stamp's bits 4-6 are the phase. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand

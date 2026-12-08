@@ -903,8 +903,19 @@ def phase_checks(tmp, exe, written, hrow, text):
     check(f[0] == "oops=panicked1:1:0", "sixth form: the phase's time up is a panic", f)
     # a callback that stands (under way for half the phase's time) goes before a wait that isn't for its device
     seven, n = written(*sleep, "t", "1", "G", "soc", "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "t", "0", *main, "p")
-    check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")), "sixth form: a callback that stands is the record, not a wait for "
-          "another device behind it", [f"{x:02x}" for x in seven])
+    out = both(seven)[0]
+    check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")) and "the oldest such is that of soc\n" in out
+          and "No task was in one of the PM core's own waits for that device. Whether tasks waited for other devices the "
+              "record doesn't say" in out and "no task was in one of the PM core's own waits for a device" not in out,
+          "sixth form: a callback that stands is the record, not a wait for another device behind it, and the decoder "
+          "leaves such waits open", out)
+    # the callback's age is the second clock's: jiffies that jump don't make a young callback one that stands
+    args = (*sleep, "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "6000", "t", "1", "G", "soc", "t", "0",
+            "J", "7000", *up("device_resume"), "j", "1000", *up(*sched, "device_resume", "dpm_resume"))
+    seven, n = written(*args, "p")
+    check(seven[1:] == rec(0x3F, crc("289c00000.dcp"), crc("1303000000.phy")) and flags(*args)[0] == "oops=early",
+          "sixth form: after a jump of jiffies and the timer's early coming, a callback 10 s old still leaves the record "
+          "to the wait", [f"{x:02x}" for x in seven])
     seven, n = written(*sleep, "t", "1", "G", "soc", "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "5",
                        "t", "3", "B", "port3", "w", "soc", "j", "5", "t", "4", "B", "0-003b", "w", "soc", "t", "0", *main, "p")
     check(seven[1:] == rec(0x3F, crc("port3"), crc("soc")), "sixth form: with waits for the standing callback's device, the "

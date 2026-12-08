@@ -133,7 +133,7 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   (neither: the last callback started in the phase, and the function the suspending task waits in), then a
   panic. `drivers/base/power/main.c` notes the waits and each callback's start and return for it. Its
   package is 6e39c6f8; the fifth form's was a6fe190e.
-- Since 12-08, 14:12 (RESEARCH.md, "The sixth form's first sleep"): before it panics the timer asks
+- Since 12-08, 14:20 (RESEARCH.md, "The sixth form's first sleep"): before it panics the timer asks
   `sched_clock()` whether the phase had its time, and one that came early logs that and starts again; a
   callback under way for half the phase's time is the record before a wait for another device; the stamp
-  at 0x6008 has the phase in bits 4-6. Its package is 5e34128f.
+  at 0x6008 has the phase in bits 4-6. Its package is 960dae9f.

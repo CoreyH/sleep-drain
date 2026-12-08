@@ -419,10 +419,13 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
         head = ("detail 0x3f: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
                 "phase N of the sleep's device phases didn't end in N s\")")
         if p[0] == p[2] and p[1] in (p[3], None):
-            out.append(head + ", no task was in one of the PM core's own waits for a device, and a callback hadn't "
-                       "returned: the oldest such is that of " + detail_device(p[2], p[3], names))
-            out.append("Nobody waited for that device, so where its task stood isn't in the record: the function is the "
-                       "device's callback of that phase (prepare and complete count), or something it called."
+            out.append(head + ", and a callback hadn't returned: the oldest such is that of "
+                       + detail_device(p[2], p[3], names))
+            out.append("No task was in one of the PM core's own waits for that device. Whether tasks waited for other "
+                       "devices the record doesn't say: since the build of 12-08's afternoon a callback under way for "
+                       "half the phase's time is the record ahead of them (before it, this record meant no wait at "
+                       "all). Where the callback's task stood isn't in the record either: the function is the device's "
+                       "callback of that phase (prepare and complete count), or something it called."
                        + (" That reading rests on the first value's low byte being the device's own, its high byte "
                           "lost: 1 time in 256 that is another device, in a wait for this one"
                           + (", and with a low byte of 0x00, as here, a wait for this device with nobody noted as its "
