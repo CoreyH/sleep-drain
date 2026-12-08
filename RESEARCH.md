@@ -5426,6 +5426,42 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The charger under a closed lid on the fifth form: the Mac wakes for it and dies before the sleep after, radios on, nothing traced (2026-12-08, 09:51)
+
+The same boot as the night below (boot 10, `s2rhd` in its fifth form, 5 minutes after the night's wake), on
+battery at 52%, nothing traced, `radios=on` (the `radios-off` flag is still removed). Asked of Corey: close
+the lid, 30 s, plug the charger in, a minute, unplug, 30 s, open. Corey: "that crashed it. hard booted and
+back". Records: `results/hd-20261207/boot10-20261207/charger-crash-20261208.txt`.
+
+- Lid closed 09:51:33.00, `PM: suspend entry (deep)` 09:51:34.45, and the journal ends there: nothing after
+  the entry reached the disk.
+- The next boot's kernel (the regular one) started at 09:53:28, 115 s after the lid closed, with the charger
+  in port 2 (the port of 12-07's 11:22 run). Whether the Mac restarted by itself isn't recorded yet.
+- **The PMU's notes: `a5 7e 03 0f 80`.** Attempt 15 (the night was 14), last step 0x7e: that sleep was
+  entered and a wake came back through the sleep driver. There is no attempt 16, and a dark wake's sleep is
+  an attempt of its own (11:22's was 3, then 4). So it died after the wake's last note and before the next
+  entry's first: in the wake's device callbacks or in the suspend that follows, the place of 12-03's and
+  12-04's failures.
+- **No record:** 0x6008 to 0x600c read `11 33 6e ff 84`, boot 6's bytes, unchanged. An untraced panic while
+  a sleep is under way writes 0x3e from the panic's notifier, so either this wasn't a panic (a hang, a reset
+  from below the kernel), or it was one where the record couldn't be written (the PMU's SPMI controller not
+  resumed yet). The records don't say which. Nothing names the wake as the charger's either: untraced, the
+  reason isn't kept in the PMU.
+
+**Against the one lid-and-charger sleep that worked on this head** (12-07, 11:22, "Untraced, one
+lid-and-charger sleep works on the head" below): the same port, the same path through logind and the hook.
+What differs: that sleep's `pre` line says `radios=off` (WiFi and Bluetooth soft-blocked by the hook before
+the suspend), this one's `radios=on`; that was the third form, this the fifth (the gpio domain kept on); and
+one against one is no rate. On 12-04, radios on, the older head panicked in the suspend after the dark wake
+with the WiFi function's suspend running; 784a855d has its own handling for that since ("dark wake:
+deferring firmware reprobe"), which had been through this Mac only with the radios blocked.
+
+**Not shown:** that the wake was the charger's; where it died; that the radios are what separates the two
+runs. **Next:** the same run traced at level 1 with the boot's `names` and `syms` saved first (the crumbs
+name the callback, and a panic under a trace names its function), then the same on upstream's unmodified
+`main` (`s2rmn`), which has two commits this build lacks at the commit step (the ATC1_COMMON state and the
+PCIe port rail).
+
 ### A night on the fifth form at 85 mW; upstream folded the gpio fix into the PR and merged it (2026-12-08)
 
 **The night.** `s2rhd` in its fifth form, boot 10, on battery, nothing traced, the `radios-off` flag still
@@ -5435,7 +5471,8 @@ removed, `off-after` standing down for a deep sleep (`not-armed why=deep-sleep`)
 answered after 13.7 ms. The gauge's energy went from 32638 to 31225 mWh: 1414 mWh, **85 mW**, 57% to 55%
 (`valid=yes`; `avg_mw_cc` reads 0 in a deep sleep, as noted on 12-01). The deep-sleep nights before it:
 124, 54 and 154 mW (12-01 to 12-03, `s2rpr` and `s2rcf`); the valid s2idle nights on the regular kernel,
-1733 to 1844 mW. Under a closed lid the fifth form is now 9 of 9 (`boot10-20261207/journal-boot10-night.txt`).
+1733 to 1844 mW. Under a closed lid the fifth form is now 9 of 9 (`boot10-20261207/journal-boot10-night.txt`;
+the hook's two lines of that sleep, with the gauge's readings: `boot10-20261207/sleep-log-night.txt`).
 
 **Upstream** (aurora-silicon/linux#3534, all on 12-07 UTC after our comment of 15:54):
 - olivergreg, 16:19: "Great catch on `ps_gpio` going off in `noirq` under SEP", and at 17:00 the push

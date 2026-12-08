@@ -59,6 +59,22 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 10:15: the charger under a closed lid crashed the fifth form** (RESEARCH.md, "The charger
+under a closed lid on the fifth form"): the sleep was entered, a wake came back, and the Mac died before the
+sleep after it; no record, nothing traced, radios on (11:22's pass on 12-07 had them blocked). Next, in this
+order:
+- **The same run traced at level 1 on `s2rhd`** (selected for the next boot): in the test boot first
+  `direct/dark-crumbs names` and `syms` to files, `sleep-test trace 1`, the notes row saved; then Corey's
+  lid close on battery, the charger after 30 s. After the restart: `notes`, `dark-crumbs decode --names
+  --syms`. Ask Corey whether the Mac restarted by itself (this morning's did within 115 s of the lid).
+- **Then one variable at a time:** the same untraced with `radios-off` back
+  (`pkexec /usr/local/bin/sleep-drain-radios off`), if the trace names a radio's callback.
+- **`s2rmn`** (the block below's second item): the build runs from
+  `~/.local/share/sleep-drain/mn-20261208/build.sh` (a restart only pauses it); the branch
+  `build/main-1208-s2rmn` has the helper's and the installer's change, uncommitted; still to do: the bundle,
+  `results/mn-20261208/`, the PR. The charger run on it is the one that says what ships.
+- A post about the charger failure upstream needs Corey's OK, and a record that names where it dies first.
+
 **2026-12-08, morning: a night at 85 mW on the fifth form; upstream merged the PR with the gpio fix in it**
 (RESEARCH.md, "A night on the fifth form at 85 mW"). aurora-silicon/linux#3534 is merged (1c3d01e8, head
 7ff5094b; the fix is 982105862). Next, in this order:

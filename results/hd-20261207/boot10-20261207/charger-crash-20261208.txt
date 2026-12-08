@@ -1,0 +1,17 @@
+# The charger under a closed lid, 2026-12-08, 09:51 (boot 10, s2rhd fifth form, nothing traced):
+# the previous boot's journal from the lid to its end (kernel, logind and systemd-sleep lines only),
+# the sleep log's line of that sleep, and the PMU's notes read in the next boot (regular kernel, up 09:53:28).
+
+Dec 08 09:51:33.004209 systemd-logind[957]: Lid closed.
+Dec 08 09:51:33.004578 kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+Dec 08 09:51:33.020844 systemd-logind[957]: Suspending...
+Dec 08 09:51:33.726850 systemd-sleep[46210]: Successfully froze unit 'user.slice'.
+Dec 08 09:51:33.735316 systemd-sleep[46222]: sleep-drain-off-after: pre not-armed why=deep-sleep
+Dec 08 09:51:34.423877 kernel: apple-pmp-report 28e3c0000.pmp_report: memory floor release (idle) after 148682 ms held, valid floor 0 published
+Dec 08 09:51:34.445007 systemd-sleep[46210]: Performing sleep operation 'suspend'...
+Dec 08 09:51:34.451311 kernel: PM: suspend entry (deep)
+
+2026-12-08T09:51:34+01:00 pre  ts=1796719893 energy_uwh=30061800 charge_uah=2637000 capacity=52 ac=0 cc=-527644 uv=10908000 wifi=on bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-s2rhd aop=bound radios=on wake=on pcie=on pmp_release=- safe=no snap=20261208T095133
+
+0x6000: 00 30 00 30 00 00 00 00 11 33 6e ff 84 00 00 00 
+0x8308: a5 7e 03 0f 80   (magic, last step, detail, attempt, incomplete|0x80)
