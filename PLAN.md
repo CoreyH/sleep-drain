@@ -59,6 +59,23 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 10:40: the traced repeat worked; the 09:51 failure is intermittent** (RESEARCH.md, "The same
+run again, radios on, traced at level 1"; boot 11, still up, trace at level 1, `names-boot11.txt` and
+`syms-boot11.txt` in `~/.local/share/sleep-drain/hd-20261207/`). `s2rmn` is merged (#179) and not installed.
+Next, in this order:
+- **Six trials in one lid close** (Corey, after 11:40: "I'll do that when that's done"): close on battery;
+  plug, 30 s, pull, 30 s, three times; two minutes untouched; open. In this boot if it is still up (older is
+  closer to 09:51's), level 1. A failure: `notes` after the restart, `dark-crumbs decode --names
+  names-boot11.txt --syms syms-boot11.txt` on the 0x6000 row.
+- If six go through: the same with the trace off (09:51 had none), then on `s2rmn`.
+- **Install `s2rmn`** from the regular kernel's boot: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh
+  s2rmn --remove s2rdw` (password; it swaps the bundle, after which `s2rhd` can't be armed without its own
+  install). So the `s2rhd` runs come first.
+- **Omarchy** (read 12-08, `~/.local/share/sleep-drain/mn-20261208/notes-omarchy-intake.txt`): linux-aurora is
+  aurora-silicon `main` at an intake commit plus `carry.toml`'s PRs. The open draft intake
+  (omacom/linux-aurora#604, to `main` 5a097faf of 12-07) is 576 commits short of #3534's merge: the sleep
+  driver's T6000 fix comes with the intake after it. `main`'s own J314s tree has the sleep node enabled.
+
 **2026-12-08, 10:15: the closed-lid charger run on the fifth form ended with the Mac unresponsive**
 (RESEARCH.md, "A closed-lid charger run on the fifth form"): the sleep was entered, one wake came back
 (whose, the records don't say), and no sleep after it started; no record, nothing traced, radios on (11:22's

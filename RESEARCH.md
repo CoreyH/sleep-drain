@@ -5426,6 +5426,41 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The same run again, radios on, traced at level 1: it works; the failure is intermittent, and the port's number means nothing (2026-12-08, 10:25)
+
+Boot 11 (`results/hd-20261207/boot11-20261208/`): `s2rhd`'s fifth form again, up 10:21:29, on battery at 79%,
+`radios=on`, the boot's `names` and `syms` saved first (kept outside the repo), the trace at level 1.
+
+| attempt | what | when | end |
+|---|---|---|---|
+| 1 | `go 30`, lid open, the level's dry run | 10:22:26 | woke after 32 s, 1071 crumbs, the row `bf 6f 2f 00 00 04 9e` |
+| 2 | Corey's lid close, on battery | 10:25:43 | dark wake: `USB-C_plug`, "woken for a port with the lid closed: dark wake" |
+| 3 | the re-entry after it | | woke for the lid at 10:29:10 ("woken for the lid, which is open"), 208 s after the close |
+
+Both radio functions deferred their firmware in the dark wake ("deferring firmware boot", "deferring firmware
+reprobe") and had it back 0.7 s after the full wake; the enclave took both requests in 28 and 29 us; "the
+trace over after 1 re-entries, the last sleep's result 0, level 1, 2672 crumbs so far (0 not written)".
+Notes `a5 7e 03 03 80`, the row `88 2f 70 00 00 0a 8f` (the last wake's reason, the lid's, and the count).
+Corey: "worked that time."
+
+**So radios on isn't what failed at 09:51,** not by itself: this is the path of that run, with them on, and
+it went through. Lid-and-charger sleeps on this head are now 2 of 3 (12-07 11:22 radios blocked, 09:51 the
+unresponsive one, this). What 09:51 had and this didn't: no trace (level 0), a boot 17.5 h old with 14
+sleeps in it, the night's among them, and the day before's `pm_test` and `refuse_late` runs; 52% against
+79%.
+
+**The port isn't a difference.** The sleep log's `typec` field said `port2` in the regular boot after 09:51
+and says `port3` here, and Corey: "it was definitely the same physical port! there's only one on the right
+side". The typec class numbers the ports in the order their controllers probe, which changes from boot to
+boot (here `port2` is the controller at I2C address 0x3f, `port3` the one at 0x3b). **A port is its
+controller's address, not its number:** `typec=portN` in `/var/log/sleep-drain.log` can't be compared across
+boots, 12-07 11:22's `port2` included.
+
+**Next:** more trials per lid close, since each plug and each pull under a closed lid is a dark wake and a
+re-entry (12-02, 16:38: `acdetach` wakes it too): close on battery, then plug, 30 s, pull, 30 s, three
+times, and two minutes untouched before the lid opens (the watchdog's 60 s, and the restart after its
+panic). The trace stays at level 1, so that a failure leaves the callback's crumb and a record.
+
 ### A closed-lid charger run on the fifth form: one wake comes back, and the Mac is found unresponsive before the sleep after it; radios on, nothing traced (2026-12-08, 09:51)
 
 The same boot as the night below (boot 10, `s2rhd` in its fifth form, 5 minutes after the night's wake), on
