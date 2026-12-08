@@ -59,6 +59,25 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 15:55: boot 16 named the access; the eighth form tries a fix** (RESEARCH.md, "Boot 16"). Four
+sleeps woke, the fifth hung with record 0x71, mark 0x30: `1303000000.phy`'s resume at its first access to the
+pipehandler block, all three power words on. The sleep driver lowers ATC0-2_USB for a deep sleep and not
+ATC3_USB, over parents it does lower. The eighth form adds ATC3_USB to that table (`apple_sleep.atc3_usb=0`:
+as before). The blocks below are superseded where they differ. Next, in order:
+- Build, adversarial review (a new register write), install from the regular boot (password), restart.
+- **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
+  wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
+  after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
+  after each (`run16.sh` in the scratch directory does one run; copy it per boot). The failure rate so far is
+  4 of 10, so 10 passes in a row would be about 1 in 160 by chance and 16 about 1 in 3500: run at least 12.
+- A hang with the fix: `notes`, `decode`. The same mark: the transition isn't it (or isn't enough); look at
+  what the three other ports get that this one doesn't (their controller's reset, the DART). Another mark or
+  device: a new failure, maybe the fix's own.
+- No hang in 12 or more: the control, in the same build: `apple_sleep.atc3_usb=0` (a write to
+  `/sys/module/apple_sleep/parameters/atc3_usb` as root: Corey's password, or the command line) and the same
+  runs until one hangs. Then, with Corey's OK, the report upstream: the device, the phase, the access, the
+  table, the one-line change and both counts (no AI attribution, no serials).
+
 **2026-12-08, 15:25: boot 15 found the seventh form's marks off on this Mac; the module is rebuilt with them
 on** (RESEARCH.md, "Boot 15"). The marks asked for the driver's `dp_only` flag, which `1303000000.phy` doesn't
 have: the first wake's log lacked the PHY's line. Package 7f7c6a22 takes the PHY by its name, adds the USB

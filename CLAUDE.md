@@ -143,7 +143,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   is named before a wait behind it, and the stamp's bits 4-6 are the phase. Since 12-08, 15:03 (the seventh form) a callback that stands and left a mark
   (`pm_dark_mark()`; `phy-apple-atc`'s resume of the HDMI path's PHY has 37, since the build of 15:20: the one of 15:03
   asked for a `dp_only` PHY and wrote none) is record 0x71: the mark, and ATC3's three
-  power words as the timer read them (0x72: not read); every wake logs those words and the PHY's mode ("local debug:"). The disk is writable in such a boot: a
+  power words as the timer read them (0x72: not read); every wake logs those words and the PHY's mode ("local debug:"). Since 12-08, 16:00 (the eighth form) a deep sleep lowers ATC3_USB
+  with the other three ports' USB domains and restores it at the wake (`apple_sleep.atc3_usb=0`: as before): the candidate fix for
+  the hang of record 0x71, mark 0x30. The disk is writable in such a boot: a
   sleep that resets the Mac is an unclean shutdown. Installed by hand
   (`pkexec bash .../direct/install-direct.sh [NAME [--remove OTHER]]`: the helper and the rule,
   another experimental kernel off `/boot` first if asked (it holds two), that kernel reinstalled, the aura bundle if it isn't the live one, and the

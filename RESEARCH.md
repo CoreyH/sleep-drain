@@ -5426,6 +5426,44 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Boot 16: the hang is the PHY's first access to the pipehandler block; the sleep driver lowers ATC0-2's USB domain and not ATC3's; the eighth form lowers it (2026-12-08, 15:47)
+
+Boot 16, `s2rhd` package 7f7c6a22 (the seventh form with the marks on: "this PHY's resume leaves marks" at
+15:42:48), level 0, lid open, no charger, 44%. Five plain `go 30`, 20 s apart
+(`results/hd-20261207/boot16-20261208/`).
+
+- **Sleeps 1 to 4 woke** (15:43:26, 15:44:31, 15:45:23, 15:46:15; 31-32 s each). Each wake's two lines read the
+  same: the PHY's "resume done: mode 6 (was 6), the domain was noted off: 1, ret 0", and ATC3_USB,
+  ATC3_USB_AON, ATC3_COMMON `0x2ff 0x300 0x300` at the wake, `0x2ff 0x3ff 0x3ff` after the restores (pass 0,
+  no word that didn't follow) and at `.end`. The notes after each wake count 1, 2, 3, 4; the row stayed
+  `62 bf 00 00 0a`.
+- **Sleep 5 (15:47:08) didn't come back.** After the restart: notes `a5 7e 03 05 80` (attempt 5 came back
+  through the sleep driver), row `65 f1 30 ff ff`. The stamp is attempt 5, phase 6 (the main resume), and
+  the row differs from the one saved after sleep 4: this sleep's record. **Record 0x71, mark 0x30**, bit 7
+  clear: in `atcphy_resume()` of `1303000000.phy`, the restore had reached the callback's first register
+  access, `_atcphy_dwc3_reset_assert()` on PIPEHANDLER_AON_GEN in the pipehandler block (0x1302a84000), and
+  never reached the mark after it (0x31). The device byte is the one a restart takes. The power words 70 s
+  later: ATC3_USB target and actual 0xf, ATC3_USB_AON and ATC3_COMMON actual 0xf: all on, as on a good wake.
+- So the callback stands at (or in) the first MMIO access to a block of ATC3_USB's domain, with every power
+  word reading on. The words don't tell a good wake from this one. Four passes and one failure here; with
+  boots 13 to 15 that is six wakes and four hangs on the sixth and seventh forms (the hang was a boot's first sleep once,
+  its second twice, its fifth once).
+- **What the sleep driver does with that domain** (read now, `sleep-t6000.h`): `t6000_aon_commit_off[]`,
+  the always-on power words the commit lowers and the wake restores, has ATC0_USB, ATC1_USB, ATC2_USB and
+  all four `_USB_AON` words. **ATC3_USB isn't in it** (nor in any other list), while both its parents are
+  lowered (ATC3_USB_AON there, ATC3_COMMON in `t6000_ps_commit_state[]`). So through a deep sleep ATC3_USB
+  alone keeps a target of on over parents that go off and come back (the `0x2ff` beside `0x300 0x300` at
+  each wake), and its block is the one whose first access hangs. That the missing transition is the cause
+  isn't shown: it is the one difference found between this port and the three that don't hang. The DT keeps
+  the domain on for s2idle (`apple,sleep-wakeup-path`: "The HDMI DCP keeps driving this PHY through
+  s2idle"), which says nothing about a deep sleep.
+- **The eighth form** (the patch, `sleep-t6000.h`): ATC3_USB is in that table with the other three, before
+  the `_USB_AON` entries, so the commit lowers it before its parent and the wake restores it after it, by the
+  table's own loops (saved at `.prepare`, written back with the flags and actual bits clear, polled 5 ms).
+  `apple_sleep.atc3_usb` (0644, default 1; read once per sleep at the save) at 0 skips the entry's two
+  writes: the control. The wake's line says which it was ("lowered for this sleep: 1"). One new write to a
+  PMGR power word per sleep and one per wake; the PHY already treats its state as lost after a deep sleep.
+
 ### Boot 15: the seventh form's marks were off on this Mac (the PHY isn't `dp_only`); a good wake's power words; the marks rebuilt by the PHY's name (2026-12-08, 15:16)
 
 Boot 15: the seventh form (package 654e039d, kernel "#14 ... 15:01:49"), up 15:15:12, on battery at 50%, no

@@ -120,6 +120,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `journal-boot15.txt`), the second hung after its wake. `notes-boot15-before.txt`,
   `notes-after-boot15-crash.txt` and `decode-after-boot15-crash.txt` (the row is the one saved before: the
   same record again, or none), `status-boot15.txt`, `journal-boot15.txt` (kernel lines from 15:16:20).
+- `boot16-20261208/`: the seventh form with the marks on (7f7c6a22). Five plain `go 30`: four woke (their
+  outputs, the notes after each and each wake's "local debug" lines, `debug-boot16-N.txt`), the fifth hung
+  after its wake: `notes-after-boot16-crash.txt` and `decode-after-boot16-crash.txt` (record 0x71, mark 0x30:
+  the PHY's resume at its first access to the pipehandler block, the three power words on).
+  `journal-boot16.txt`: kernel lines from 15:43:20, and the PHY's probe line.
 - `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
@@ -157,3 +162,8 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   before asked for a `dp_only` PHY, which this Mac's isn't, and wrote none), 37 of them with the USB side's
   steps, and the PHY says at its probe that they are on. The kernel image is unchanged; the module
   differs. Its package is 7f7c6a22.
+- Since 12-08, 15:54, its eighth form (RESEARCH.md, "Boot 16"): ATC3_USB (ps_aon + 0xe8) is in
+  `t6000_aon_commit_off[]` with ATC0-2_USB, so a deep sleep's commit lowers it and the wake restores it after
+  ATC3_USB_AON: one new write to a PMGR power word on the way in and one at the wake.
+  `apple_sleep.atc3_usb=0` skips both; the wake's line says which ("lowered for this sleep: N"). The kernel
+  image differs. Its package is 64d1dfb1.
