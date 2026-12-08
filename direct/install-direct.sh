@@ -1,6 +1,6 @@
 #!/bin/bash
 # As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME [--remove OTHER]]): the sleep-test helper and
-# its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw or s2rhd:
+# its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw, s2rhd or s2rmn:
 # sleep-test's header says what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the
 # second stage swapped for that kernel's unmodified aura bundle, unless the live one already is that file (over another
 # bundle of ours the stock goes back first), and the bundle recorded for sleep-test arm. The kernel packages and
@@ -25,20 +25,22 @@ s2rpr) PKG=$L/pr3534-20261130/linux-s2rpr-7.3.0-s2rpr.pkg.tar.zst ;;
 s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
 s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
 s2rhd) PKG=$L/hd-20261207/linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst ;;
-*) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw or s2rhd" >&2; exit 2 ;;
+s2rmn) PKG=$L/mn-20261208/linux-s2rmn-7.3.0-s2rmn.pkg.tar.zst ;;
+*) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw, s2rhd or s2rmn" >&2; exit 2 ;;
 esac
 # The packages the repo records by hash: results/<directory>/package.sha256.
 case $NAME in
 s2rdw) REC=dw-20261203 ;;
 s2rhd) REC=hd-20261207 ;;
+s2rmn) REC=mn-20261208 ;;
 *) REC= ;;
 esac
 OTHER=
 if (($# == 3)) && [[ $2 == --remove ]]; then
   OTHER=$3
   case $OTHER in
-  s2rpr | s2rcf | s2rdw | s2rhd) ;;
-  *) echo "install-direct: --remove takes s2rpr, s2rcf, s2rdw or s2rhd" >&2; exit 2 ;;
+  s2rpr | s2rcf | s2rdw | s2rhd | s2rmn) ;;
+  *) echo "install-direct: --remove takes s2rpr, s2rcf, s2rdw, s2rhd or s2rmn" >&2; exit 2 ;;
   esac
   [[ $OTHER != "$NAME" ]] || { echo "install-direct: --remove $OTHER is the kernel to install" >&2; exit 2; }
   [[ $(uname -r) != "7.3.0-$OTHER" ]] || { echo "install-direct: --remove $OTHER is the running kernel" >&2; exit 2; }
@@ -52,10 +54,13 @@ fi
 # released second stage (aura.bin of aura-1.0.0b20-stage2.zip, its sha256 checked against the release's list) and
 # that kernel's own six device trees, which is what the PR's author ran that head on, then the installed U-Boot.
 # The head of 12-03 ran on the older bundle's trees; this one's differ in more than tables (results/hd-20261207/).
+# For s2rmn (aurora-silicon/linux main at feebf517, unmodified) the same aura 1.0.0b20 with that build's own six
+# device trees (results/mn-20261208/bundle.txt): the enclave's node has its second power domain in them.
 # ref-loader refuses a bundle that doesn't end with the installed U-Boot: after a U-Boot update, build it again.
 # While a bundle is installed every Linux boot goes through it, the regular kernel's too.
 case $NAME in
 s2rhd) BUNDLE=$L/hd-20261207/boot.bin.aura-b20 ;;
+s2rmn) BUNDLE=$L/mn-20261208/boot.bin.aura-b20-mn ;;
 *) BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203 ;;
 esac
 T=/usr/local/bin/test-kernel

@@ -34,13 +34,17 @@
 #           784a855d, which has its own WiFi wait, dark-wake count and T6000 wake reasons, and it runs on a bundle
 #           of its own (aura 1.0.0b20 and that kernel's device trees). Before that it was dea5e8b9, the head of
 #           12-03, with our WiFi wait and count, on the older bundle (results/hd-20261204/)
-# All with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
+#   s2rmn   aurora-silicon/linux main at feebf517 (2026-12-08), with no local change at all: #3534 as merged
+#           (1c3d01e8), the gpio fix for the enclave in it (982105862). What will ship. No notes in the PMU (the
+#           notes-on patch isn't in it), no trace, no records: `notes` shows what an earlier kernel left. On a
+#           bundle of its own (aura 1.0.0b20 and that build's device trees; results/mn-20261208/)
+# All but s2rmn with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 export LC_ALL=C
-NAMES="s2rpr s2rcf s2rdw s2rhd"
+NAMES="s2rpr s2rcf s2rdw s2rhd s2rmn"
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
