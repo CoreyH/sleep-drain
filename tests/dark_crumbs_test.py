@@ -216,6 +216,21 @@ static unsigned int other_cpu;
 #define cpumask_any_but(mask, cpu) other_cpu
 static int panicked;
 #define panic(...) ((void)(panicked = 1))
+/* The second clock the phase's timer asks, and the stamp's bits (drivers/soc/apple/sleep.c's, in the head's model below). */
+typedef uint64_t u64;
+void apple_sleep_dark_extra(unsigned char bits);
+static u64 clock_ns = 5000000000ull;
+#define sched_clock() clock_ns
+#define NSEC_PER_SEC 1000000000ull
+#define NSEC_PER_MSEC 1000000ull
+#define div_u64(a, b) ((a) / (b))
+#define nsecs_to_jiffies(n) ((unsigned long)((n) / (NSEC_PER_SEC / HZ)))
+#define time_after_eq(a, b) ((long)((a) - (b)) >= 0)
+static int atomic_inc_return(atomic_t *v) { return ++*v; }
+#define atomic_set(v, n) (*(v) = (n))
+static void mod_timer(struct timer_list *t, unsigned long e) { t->armed = 2; t->expires = e; }
+static int phase_no = 6;
+#define pr_emerg(...) (printf("oops=early "))
 %s
 /* lib/crc16.c's: CRC-16/ARC, bit by bit */
 static u16 crc16(u16 crc, const void *p, size_t len)
@@ -364,8 +379,13 @@ int main(int argc, char **argv)
 			else
 				pm_dark_wait_on(dev);
 			i += 1;
-		} else if (kind == 'j') {	/* "j N": N jiffies pass */
+		} else if (kind == 'j' || kind == 'J') {	/* "j N": N jiffies pass; "J N": jiffies jump by N, and no time passes */
 			jiffies += strtoul(argv[i + 1], NULL, 0);
+			if (kind == 'j')
+				clock_ns += strtoul(argv[i + 1], NULL, 0) * (NSEC_PER_SEC / HZ);
+			i += 1;
+		} else if (kind == 'z') {	/* "z N": which of the six phases "h" and "k" begin */
+			phase_no = strtol(argv[i + 1], NULL, 0);
 			i += 1;
 		} else if (kind == 'G') {	/* "G DEVICE": DEVICE's callback starts on the task that runs */
 			pm_dark_started(argv[i + 1]);
@@ -388,7 +408,7 @@ int main(int argc, char **argv)
 				st.running = strtol(argv[i + 1], NULL, 0);
 				current = &st;
 			}
-			dark_phase_begin(kind == 'h' ? PM_SUSPEND_MEM : strtol(argv[i + 1], NULL, 0));
+			dark_phase_begin(kind == 'h' ? PM_SUSPEND_MEM : strtol(argv[i + 1], NULL, 0), phase_no);
 			current = was;
 			if (kind == 'k') {
 				printf("oops=armed%%d%%d:%%d,%%d:%%lu ", dark_phase_timers[0].armed, dark_phase_timers[1].armed,
@@ -403,7 +423,8 @@ int main(int argc, char **argv)
 			for (unsigned int k = 0; k < stack_n; k++)
 				stack[k] = argv[i + 2 + k];
 			dark_phase_stuck(&dark_phase_timers[0]);
-			printf("oops=panicked%%d ", panicked);
+			printf("oops=panicked%%d:%%d:%%lu ", panicked, dark_phase_timers[0].armed,
+			       dark_phase_timers[0].armed == 2 ? dark_phase_timers[0].expires - jiffies : 0);
 			i += 1 + stack_n;
 		} else if (kind == 'W') {	/* "W N FRAME...": the stack the next panic's notifier finds, innermost first */
 			stack_n = strtoul(argv[i + 1], NULL, 0);
@@ -786,12 +807,12 @@ def phase_checks(tmp, exe, written, hrow, text):
 
     sched = ["__switch_to", "sched:__schedule", "sched:schedule", "sched:schedule_timeout", "sched:wait_for_completion"]
     up = lambda *frames: ("K", str(len(frames)), *frames)
-    main = up(*sched, "device_resume", "dpm_resume")
+    main = ("j", "7000", *up(*sched, "device_resume", "dpm_resume"))    # the phase's 70 s pass, and its timer comes
     sleep = ("l", "0", "S", "h", "0")       # an untraced "mem" sleep, a device phase begun, its task asleep
     # a chain: task 1 resumes the dcp and waits on its supplier the PHY; task 2 resumes the PHY and waits on a device
     # that came during the sleep, whose completion nobody signals
     seven, n = written(*sleep, "t", "1", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "5",
-                       "t", "2", "B", "1303000000.phy", "w", "port3-partner", "j", "7000", "t", "0", *main, "p")
+                       "t", "2", "B", "1303000000.phy", "w", "port3-partner", "t", "0", *main, "p")
     now, later = both(seven)
     check(seven[1:] == rec(0x3F, crc("1303000000.phy"), crc("port3-partner")),
           "sixth form: of a chain of waits the record is the one at its end: 0x3f, the device the wait is for (its crc's "
@@ -804,13 +825,13 @@ def phase_checks(tmp, exe, written, hrow, text):
     check("detail 0x3f" in later and "none of the 5 names" in later and "one of 1303000000.phy\n" in later,
           "sixth form: after a restart the 0x3f record still has the waited-on device's whole crc16", later)
     # the same with the device in the names file
-    seven, n = written(*sleep, "t", "1", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "7000", "t", "0", *main, "p")
+    seven, n = written(*sleep, "t", "1", "B", "289c00000.dcp", "w", "1303000000.phy", "t", "0", *main, "p")
     check(seven[1:] == rec(0x3F, crc("289c00000.dcp"), crc("1303000000.phy"))
           and "hadn't come: 1303000000.phy\n" in both(seven)[1],
           "sixth form: a single wait is recorded, and a restart leaves the waited-on device named", both(seven)[1])
     # two chains' ends: the older one
     seven, n = written(*sleep, "t", "1", "B", "soc", "w", "port3", "j", "5", "t", "2", "B", "0-003b", "w", "289c00000.dcp",
-                       "j", "7000", "t", "0", *main, "p")
+                       "t", "0", *main, "p")
     check(seven[1:] == rec(0x3F, crc("soc"), crc("port3")), "sixth form: of two waits that hold, the older is recorded", seven)
     # a callback that hasn't returned, and no wait: its device, twice
     seven, n = written(*sleep, "t", "1", "G", "1303000000.phy", "j", "5", "t", "2", "G", "soc", "t", "3", "G", "port3", "g",
@@ -825,7 +846,7 @@ def phase_checks(tmp, exe, written, hrow, text):
     check("a wait for this device with nobody noted as its waiter" in later and "either way this is the device that held the phase" in later,
           "sixth form: where that device's crc16 ends in 0x00 (11:29's PHY), a restart leaves a wait for it with nobody "
           "noted reading the same, and the decoder says so", later)
-    s2, n = written(*sleep, "t", "1", "w", "1303000000.phy", "j", "7000", "t", "0", *main, "p")
+    s2, n = written(*sleep, "t", "1", "w", "1303000000.phy", "t", "0", *main, "p")
     s3, n = written(*sleep, "t", "1", "G", "289c00000.dcp", "t", "0", *main, "p")
     check(hrow(s2, True) == hrow(seven, True) and hrow(s2) != hrow(seven)
           and "1 time in 256" in both(s3)[1] and "nobody noted as its waiter" not in both(s3)[1],
@@ -840,7 +861,7 @@ def phase_checks(tmp, exe, written, hrow, text):
                        ("left", ("t", "1", "B", "soc", "w", "port3", "B", "-")),
                        ("another sleep state", ()),):
         pre = sleep if case != "another sleep state" else ("l", "0", "t", "1", "B", "soc", "w", "port3", "G", "soc", "S", "h", "0")
-        seven, n = written(*pre, *args, "t", "1", "G", "289c00000.dcp", "g", "t", "0",
+        seven, n = written(*pre, *args, "t", "1", "G", "289c00000.dcp", "g", "t", "0", "j", "7000",
                            *up(*sched, "async_synchronize_full_domain", "dpm_resume_noirq"), "p")
         now, later = both(seven)
         check(seven[1:] == rec(0x30, crc("289c00000.dcp"), crc("async_synchronize_full_domain")),
@@ -858,7 +879,7 @@ def phase_checks(tmp, exe, written, hrow, text):
           "1303000000.phy" not in both(seven)[1] and "was that of a device whose 1303000000.phy" in both(seven)[0],
           "sixth form: a last callback whose device's crc16 ends in 0x00 is read both ways after a restart", both(seven))
     # a wait outside the core's four has no device it is for
-    seven, n = written(*sleep, "t", "1", "w", "port3", "j", "7000", "t", "0", *main, "p")
+    seven, n = written(*sleep, "t", "1", "w", "port3", "t", "0", *main, "p")
     now, later = both(seven)
     check(seven[1:] == rec(0x3F, 0, crc("port3")) and "none noted (a wait outside the core's four, device_pm" in now
           and "none noted (a wait outside the core's four), or its name has a crc16 that ends in 0x00" in later,
@@ -866,7 +887,7 @@ def phase_checks(tmp, exe, written, hrow, text):
     seven, n = written(*sleep, "t", "1", "w", "port3", "w", "-", "G", "soc", "g", "t", "0", *main, "p")
     check(seven[1:3] == [0x30 | 0x80, crc("soc") & 0xFF], "sixth form: such a wait's slot is given back when it ends", seven)
     # the suspending task running, and nothing started in this phase (what an earlier phase started doesn't count)
-    seven, n = written("l", "0", "S", "t", "1", "G", "soc", "g", "t", "0", "h", "1", "K", "2", "device_resume", "dpm_resume", "p")
+    seven, n = written("l", "0", "S", "t", "1", "G", "soc", "g", "t", "0", "h", "1", "j", "7000", "K", "2", "device_resume", "dpm_resume", "p")
     now, later = both(seven)
     check(seven[1:] == rec(0x30, 0, 0) and "The suspending task wasn't waiting: it runs" in now
           and "No device callback had started in that phase.\n" in now and "waits in" not in now
@@ -876,10 +897,40 @@ def phase_checks(tmp, exe, written, hrow, text):
     args = ("l", "0", "S", "h", "0", "T", "soc", "0", str(len(sched) + 1), *sched, "device_resume", "t", "1", "B", "soc", "w", "port3",
             "t", "0", *main)
     seven, n = written(*args, "p")
-    check(seven[1] == 0x38 | 0x80 and "oops=panicked0" in flags(*args),
+    check(seven[1] == 0x38 | 0x80 and "oops=panicked0:1:0" in flags(*args),
           "sixth form: after the watchdog's record the phase's timer neither replaces it nor panics itself", seven)
-    f = flags("l", "0", "S", "h", "0", *main, *main)
-    check(f[:2] == ["oops=panicked1", "oops=panicked1"], "sixth form: the phase's time up is a panic, from the first of its two timers", f)
+    f = flags("l", "0", "S", "h", "0", *main)
+    check(f[0] == "oops=panicked1:1:0", "sixth form: the phase's time up is a panic", f)
+    # a callback that stands (under way for half the phase's time) goes before a wait that isn't for its device
+    seven, n = written(*sleep, "t", "1", "G", "soc", "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "t", "0", *main, "p")
+    check(seven[1:] == rec(0x3F, crc("soc"), crc("soc")), "sixth form: a callback that stands is the record, not a wait for "
+          "another device behind it", [f"{x:02x}" for x in seven])
+    seven, n = written(*sleep, "t", "1", "G", "soc", "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "5",
+                       "t", "3", "B", "port3", "w", "soc", "j", "5", "t", "4", "B", "0-003b", "w", "soc", "t", "0", *main, "p")
+    check(seven[1:] == rec(0x3F, crc("port3"), crc("soc")), "sixth form: with waits for the standing callback's device, the "
+          "oldest of them is the record", [f"{x:02x}" for x in seven])
+    seven, n = written(*sleep, "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy", "j", "6000", "t", "1", "G", "soc", "t", "0",
+                       "j", "1000", *up(*sched, "device_resume", "dpm_resume"), "p")
+    check(seven[1:] == rec(0x3F, crc("289c00000.dcp"), crc("1303000000.phy")), "sixth form: a callback under way for less than "
+          "half the phase's time leaves the record to the wait", [f"{x:02x}" for x in seven])
+    # the stamp carries the phase
+    for no in (1, 4, 6):
+        seven, n = written("l", "0", "S", "z", str(no), "h", "0", "t", "1", "G", "soc", "t", "0", *main, "p")
+        out = both(seven)[1]
+        check(seven[0] == no << 4 and ("the phase that didn't end: %d, " % no) in out,
+              f"sixth form: the stamp's bits 4-6 say the phase ({no}), and the decoder names it", out[-600:])
+    # jiffies that jump are no panic: the second clock says the phase hasn't had its time
+    args = ("l", "0", "S", "h", "0", "t", "1", "B", "soc", "w", "port3", "t", "0", "j", "300", "J", "7000", *up(*sched, "device_resume"))
+    f = flags(*args)
+    seven, n = written(*args, "p")
+    check(f[:2] == ["oops=early", "oops=panicked0:2:6701"] and seven[1] & 0x7F not in (0x3F, 0x30),
+          "sixth form: a timer that comes before the phase had its time by the second clock says so, is started again for "
+          "what is left, and leaves no record and no panic", (f, seven))
+    f = flags("l", "0", "S", "h", "0", *(("J", "7000", *up("device_resume")) * 9), *main)
+    ks = [x for x in f if x.startswith("oops=panicked")]
+    check(f.count("oops=early") == 9 and ks[:8] == ["oops=panicked0:2:7001"] * 8 and ks[8] == "oops=panicked0:2:1"
+          and ks[9].startswith("oops=panicked1:"),
+          "sixth form: it is started again eight times and then left off, and a phase that then has its time still panics", f)
     f = flags("S", "k", "3", "k", "2", "C", "8", "k", "3", "M", "0", "k", "3", "M", "30", "C", "5", "k", "3")
     check(f[:10] == ["oops=armed11:2,0:7000", "oops=after00", "oops=armed00:2,0:0", "oops=after00", "oops=armed10:2,0:7000", "oops=after00",
                      "oops=armed00:2,0:0", "oops=after00", "oops=armed11:2,5:3000", "oops=after00"],
@@ -889,8 +940,11 @@ def phase_checks(tmp, exe, written, hrow, text):
     calls = ["error = dpm_suspend_late(PMSG_SUSPEND);", "error = dpm_suspend_noirq(PMSG_SUSPEND);", "dpm_resume_noirq(PMSG_RESUME);",
              "dpm_resume_early(PMSG_RESUME);", "error = dpm_suspend_start(PMSG_SUSPEND);", "dpm_resume_end(PMSG_RESUME);"]
     whole = re.search(r"^diff --git i/kernel/power/suspend\.c .*?(?=^diff --git |\Z)", text, re.S | re.M).group(0)
-    check(all(f"+\tdark_phase_begin(state);\t/* local */\n \t{c}\n+\tdark_phase_end();\n" in whole for c in calls)
-          and sus.count("dark_phase_begin(state);") == 6 and sus.count("dark_phase_end();") == 6,
+    nos = {"error = dpm_suspend_start(PMSG_SUSPEND);": 1, "error = dpm_suspend_late(PMSG_SUSPEND);": 2,
+           "error = dpm_suspend_noirq(PMSG_SUSPEND);": 3, "dpm_resume_noirq(PMSG_RESUME);": 4, "dpm_resume_early(PMSG_RESUME);": 5,
+           "dpm_resume_end(PMSG_RESUME);": 6}
+    check(all(f"+\tdark_phase_begin(state, {nos[c]});\t/* local */\n \t{c}\n+\tdark_phase_end();\n" in whole for c in calls)
+          and sus.count("dark_phase_begin(state, ") == 6 and sus.count("dark_phase_end();") == 6,
           "sixth form: each of the six device phases of suspend.c is between the timers' start and their end", "")
     # The hardware watchdog after a wake: T6000_WDT_RESUME_SECS, 90 s from .wake to .end (drivers/soc/apple/sleep-t6000.h
     # at 784a855d). A timer that far out is up to 4.1 s late (the wheel's level at HZ=1000), and a panic takes up to 1 s to
@@ -898,7 +952,9 @@ def phase_checks(tmp, exe, written, hrow, text):
     m = re.search(r"^#define DARK_PHASE_SECS\t(\d+)$", sus, re.M)
     check(m and 60 + 5 <= int(m.group(1)) <= 90 - 5 - 1 - 10
           and "static unsigned int pm_dark_phase_secs = DARK_PHASE_SECS;\ncore_param(pm_dark_phase_secs, pm_dark_phase_secs, uint, 0644);\n" in sus
-          and "if (state != PM_SUSPEND_MEM || !secs || !READ_ONCE(pm_dark_crumb_fn))\n\t\treturn;" in sus,
+          and "if (state != PM_SUSPEND_MEM || !secs || !READ_ONCE(pm_dark_crumb_fn))\n\t\treturn;" in sus
+          and "\tu64 ran = sched_clock() - READ_ONCE(dark_phase_t0);\n" in sus
+          and sus.index("if (ran + NSEC_PER_SEC < (u64)secs * NSEC_PER_SEC) {") < sus.index("atomic_xchg(&dark_cause_once, 1))\n\t\treturn;\n\traw_spin_lock_irqsave"),
           "sixth form: the phase's time is past the PM core's watchdog's 60 s with the timer wheel's lateness, and 10 s or "
           "more short of the 90 s the hardware watchdog has after a wake; only a \"mem\" sleep with the PMU's writer has it",
           m and m.group(1))

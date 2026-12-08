@@ -5426,6 +5426,49 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The sixth form's first sleep ends in its own panic: a wait for the GPIO block after the wake, or a timer that came early; the build can't say which (2026-12-08, 13:54)
+
+Boot 13 (`results/hd-20261207/boot13-20261208/`): the sixth form (package 6e39c6f8), installed from the regular
+kernel at 13:51, up 13:53:22, on battery at 79%, `radios=on`, trace level 0. `names` and `syms` saved, the
+row before the run `88 2f 21`, notes `a5 7e 03 08 80` (boot 12's last).
+
+- **13:54:05.87: `go 30`, lid open, untraced, 43 s after the kernel started.** The journal's last line is the
+  helper's "writing mem, alarm 30 s on rtc1". The regular kernel started at 13:56:23 with nobody at the
+  Mac: 137 s after the entry.
+- Notes after: `a5 7e 03 01 80`. Attempt 1 was counted (the device suspend phases all ended) and the last
+  step is 0x7e again: the Mac slept and came back through the sleep driver.
+- The row: `01 bf 58 c0 07 00 00`. Stamp 0x01 (attempt 1: this sleep's; the row before had no such record),
+  **record 0x3f with the panic's bit: the phase's timer fired**, a task was in one of the PM core's waits,
+  the device waited on has crc16 0x07c0: **`39b028000.pinctrl`** (the AP's GPIO block), and the device the
+  wait was for has a crc16 that ends in 0x58: one of seven names of that boot, `590000000.pcie` among them
+  (its reset lines are that block's).
+
+**What isn't known: whether a phase stood for 70 s.** The restart came where the hardware watchdog puts it
+either way (90 s after a wake at about 13:54:37, then the boot chain), so its time doesn't say when the panic
+was. The record says a wait was in progress when the timer ran, which a resume has for milliseconds at a
+time. Before this one, plain timed sleeps of the fifth form came back every time (the three dry runs of
+today among them), which makes the new build the first suspect; this sleep was also sooner after its boot
+than any before it (boot 11's dry run: 57 s). Nothing was found by reading for a timer that comes early
+(none is armed across the sleep, the clock a timer runs on doesn't count the sleep, the PM core's own
+watchdog timers never misfired in a resume). The boot's kernel log up to the sleep has no line that boot
+12's lacks.
+
+**What the record can't carry, and the build now does** (package 5e34128f, built 14:12; the same patch file):
+- **The timer asks a second clock first** (`sched_clock()` since the phase began). If less than its time
+  less a second has passed, it logs "phase N's timer came after M ms of 70 s (jiffies, its time)", starts
+  itself again for the rest (eight times at most) and nothing else happens: an early timer becomes a line in
+  the journal of a Mac that is still up.
+- **A callback that stands goes first.** A wait at the end of a chain names the device that hasn't
+  completed, which may only not have had its turn: the suspending task runs the devices that aren't
+  asynchronous one after another, and one callback that stands holds every device after it, pinctrl among
+  them. So a callback under way for half the phase's time is the record (a wait for its own device if
+  there is one, else its device twice), ahead of any other wait.
+- **The stamp's bits 4-6 carry the phase** (1 suspend, 2 late, 3 noirq, 4 resume noirq, 5 early, 6 resume),
+  where the stamp is written (level 0, or no wake's reason kept in that boot).
+
+**Next:** install it (from this regular boot), and in the test boot the same `go 30`, but not before the
+boot is three minutes old; if that comes back, twice more, then one on purpose in the boot's first minute.
+
 ### The sixth form: a device phase of the sleep that doesn't end leaves a record before the hardware resets the Mac (2026-12-08, built 13:36)
 
 **Why.** 11:29's failure left a crumb and no mark: nothing in the kernel noticed that it had stopped. The PM

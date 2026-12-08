@@ -311,6 +311,12 @@ def decode_stamp(stamp: int | None, phase: int) -> list[str]:
            "record is an earlier boot's, and this sleep left none. The same number: this sleep's, unless the row saved "
            "before the run already had this record with this stamp (every boot counts from 1, and a stamp the PMU "
            "didn't take leaves the old one): then nothing here tells, as with no stamp."]
+    if phase in (0x3F, 0x30):
+        no = stamp >> 4 & 7
+        out.append("the stamp's own bits for this record: the phase that didn't end: " + (
+            "%d, %s" % (no, ("suspend (prepare, then the suspend callbacks)", "suspend late", "suspend noirq", "resume noirq",
+                             "resume early", "resume (then complete)")[no - 1]) if 1 <= no <= 6 else
+            "not said (the build of 12-08, 13:36 didn't write it)" if not no else "7, which no build writes"))
     if phase in (0x31, 0x33):
         read = ("first read empty within the head's 5 s of it" if stamp & 0x20 else
                 "first read empty later than the head's 5 s after it" if stamp & 0x40 else
@@ -410,8 +416,8 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
         out.append("The watchdog covers a device's suspend and resume callbacks and the wait for its lock, not the late, "
                    "noirq and early phases.")
     elif not old and phase == 0x3F:
-        head = ("detail 0x3f: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: a "
-                "device phase of the sleep didn't end in N s\")")
+        head = ("detail 0x3f: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
+                "phase N of the sleep's device phases didn't end in N s\")")
         if p[0] == p[2] and p[1] in (p[3], None):
             out.append(head + ", no task was in one of the PM core's own waits for a device, and a callback hadn't "
                        "returned: the oldest such is that of " + detail_device(p[2], p[3], names))
@@ -432,15 +438,17 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
             else:
                 by = detail_device(p[0], p[1], names)
             out.append("The device the wait was for (the one being suspended or resumed): " + by)
-            out.append("Of several waits it is the one at the end of a chain, the oldest of those. The device waited on "
+            out.append("Of several waits it is the one at the end of a chain, the oldest of those; since the build of "
+                       "12-08's afternoon a callback under way for half the phase's time goes first, and the wait is then "
+                       "the oldest one for that callback's device. The device waited on "
                        "either is still in its own callback (the usual case in the late, early and noirq phases, which "
                        "have no watchdog), or its completion never comes. A name that no line of the names file has: a "
                        "device registered after the list was taken (during the sleep, a port's partner at a plug for "
                        "one, whose completion the core doesn't signal again once a first wait has taken its one token) "
                        "is one reading; a names file of another boot, or an incomplete one, reads the same.")
     elif not old and phase == 0x30:
-        head = ("detail 0x30: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: a "
-                "device phase of the sleep didn't end in N s\"), no task was in one of the PM core's own waits for a "
+        head = ("detail 0x30: a device phase of the sleep didn't end in its time (70 s as built; the panic is \"PM: "
+                "phase N of the sleep's device phases didn't end in N s\"), no task was in one of the PM core's own waits for a "
                 "device, and no device callback was under way. The suspending task ")
         if not p[2] and not p[3]:
             out.append(head + "wasn't waiting: it runs (a loop, a poll), or its stack gave nothing.")
