@@ -64,7 +64,9 @@ sleeps woke, the fifth hung with record 0x71, mark 0x30: `1303000000.phy`'s resu
 pipehandler block, all three power words on. The sleep driver lowers ATC0-2_USB for a deep sleep and not
 ATC3_USB, over parents it does lower. The eighth form adds ATC3_USB to that table (`apple_sleep.atc3_usb=0`:
 as before). The blocks below are superseded where they differ. Next, in order:
-- Build, adversarial review (a new register write), install from the regular boot (password), restart.
+- Built (package 64d1dfb1), reviewed (one adversarial pass, no blocking problem: PR #188's comment) and
+  **installed at 16:03** from the regular boot; `s2rhd` is selected for the next boot. The next step is
+  Corey's restart into boot 17. Battery 39%, no charger.
 - **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
   wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
   after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
