@@ -5426,7 +5426,7 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
-### A failure with the trace on: the charger's dark wake dies in its resume phase, the last callback started the HDMI path's ATC PHY (2026-12-08, 11:29)
+### A failure with the trace on: the wake was the charger's dark one, and the last crumb, a record of its own, is a main resume phase's at the HDMI path's ATC PHY (2026-12-08, 11:29)
 
 Unplanned: Corey went to lunch, closed the lid on battery and plugged the charger in ("basically did the lid
 test accidentally and it crashed and I ended up at the dark login screen"; no times). Boot 11 still, 68
@@ -5444,6 +5444,13 @@ minutes old, trace level 1, `radios=on`, 70%. Records: `results/hd-20261207/boot
   or leaves a record 0x34 to 0x3d. The byte reads 0x13. So the kernel didn't panic in a way its notifier
   saw: the restart came from below it (a watchdog's reset, or a fault that never reached the notifier), and
   the PM core's own watchdog, which covers this phase, didn't get its 60 s or its panic didn't get to write.
+- **The reason and the crumb are two records, and only the reason is tied to one wake.** The row saved after
+  10:29 read `88 2f 70`, and the notes count one sleep entry since, so 0xea, written once at a wake, is the
+  wake of attempt 4. The crumb says a main resume phase after that entry. The dark wake's own is the
+  nearest; a resume after a re-entry that was called off before the sleep driver counted it isn't ruled
+  out: the count's high byte, which would tell them apart, is lost in a restart (0x6e fits the 254th or
+  510th crumb of the first resume, and about the 210th or 466th of a second: 10:25's run wrote 1601 in its
+  three phases).
 
 **What `1303000000.phy` is:** the fourth ATC PHY (`apple,t6000-atcphy`, driver `phy-apple-atc`, power domain
 `atc3_usb` in the always-on PMGR), which on the J314s has no USB-C port: its consumer in the device links is
@@ -5454,8 +5461,8 @@ domain was off. In a dark wake the display side stays down ("dark wake: outputs 
 
 **What the crumb does and doesn't say.** It is the last callback that was *started*. At level 1 the devices
 aren't handled one at a time, so a callback started before it may be the one that never returned, and the
-PM core's own waits between callbacks are charged to it. So: the charger's dark wake dies in the main
-resume phase, about that PHY's turn. **Not shown:** that the PHY's callback is the one, what in it (a
+PM core's own waits between callbacks are charged to it. So: after the charger's dark wake the Mac dies in a
+main resume phase, about that PHY's turn. **Not shown:** which resume (above), that the PHY's callback is the one, what in it (a
 register access to a block without power or clock would fit a death with no panic, and is a guess), or
 what reset the Mac.
 
@@ -5467,8 +5474,9 @@ trace not what decides it.
 and 2108f150d's ATC change is ATC1's common domain at the commit, not this PHY. So `s2rmn` is expected to
 do the same, and that is untested.
 
-**Next:** the same at **level 2**, which handles one device at a time through the dark wake: the last crumb
-is then the callback that didn't return. If level 2 never fails, the failure needs two callbacks at once.
+**Next:** the same at **level 2**, which handles one device at a time through the dark wake. A crumb still
+marks a callback's start only: a failure there would narrow the place to that callback or the PM core's work
+after it, and a run that works is a failure not reproduced, nothing more (a level 1 run worked at 10:25).
 
 ### The same run again, radios on, traced at level 1: it works; the failure is intermittent, and the port's number means nothing (2026-12-08, 10:25)
 
