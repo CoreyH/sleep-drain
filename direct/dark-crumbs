@@ -417,8 +417,11 @@ def decode_detail(rec: list[int | None], old: bool, names: list[str] | None = No
                        "returned: the oldest such is that of " + detail_device(p[2], p[3], names))
             out.append("Nobody waited for that device, so where its task stood isn't in the record: the function is the "
                        "device's callback of that phase (prepare and complete count), or something it called."
-                       + (" Read from the first value's low byte being the device's own: 1 time in 256 that is another "
-                          "device, in a wait for this one." if p[1] is None else ""))
+                       + (" That reading rests on the first value's low byte being the device's own, its high byte "
+                          "lost: 1 time in 256 that is another device, in a wait for this one"
+                          + (", and with a low byte of 0x00, as here, a wait for this device with nobody noted as its "
+                             "waiter (device_pm_wait_for_dev() from a callback) reads the same: either way this is the "
+                             "device that held the phase" if not p[0] else "") + "." if p[1] is None else ""))
         else:
             out.append(head + ", with a task in one of the PM core's own waits for another device (its parent, a "
                        "supplier, a child, a consumer), which the core's watchdog doesn't cover. The device that was "

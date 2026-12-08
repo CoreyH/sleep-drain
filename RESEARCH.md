@@ -5476,6 +5476,8 @@ the code around it as before: the sleep driver and the dark wake are aurora-sili
   that resets the SoC leaves nothing either. So a failure with no record stays what 11:29 is.
 - A name that isn't in the names file may be a device that came during the sleep (the mechanism of 12-04);
   a names file of another boot reads the same.
+- After a restart, for a device whose crc16 ends in 0x00 (11:29's PHY is one, 0x0a00): whether its callback
+  hadn't returned or something outside the core's four waits waited for it. The device is the same either way.
 
 **Reviewed** before the build that goes on the Mac: one adversarial pass by a subagent on the kernel delta,
 and Pullfrog on the PR. Neither found a way for the timer to fire in a healthy sleep (no phase's timer
@@ -5486,7 +5488,7 @@ whatever thread started one last), the tables at 256 (the first build's 64 would
 with a dock's devices), the switch, the timer standing back from a claimed cause, and the decoder's wording
 for a task that wasn't waiting and for a name the list lacks. Left: the record doesn't carry its phase.
 
-**Checked without the Mac** (`tests/dark_crumbs_test.py`, 27 new checks): the patch's own functions compiled
+**Checked without the Mac** (`tests/dark_crumbs_test.py`, 29 new checks): the patch's own functions compiled
 in user space, with devices and tasks by name and the timer fired by hand: a chain of waits, the older of
 two, a wait that ended or was left, callbacks under way with and without a wait for them, no noting outside
 "mem", the watchdog's record kept and no second panic; each record decoded in its boot and as a restart

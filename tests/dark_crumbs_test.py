@@ -822,6 +822,15 @@ def phase_checks(tmp, exe, written, hrow, text):
     check("a callback hadn't returned: the oldest such is that of 1303000000.phy\n" in now and "1 time in 256" not in now
           and "a callback hadn't returned: the oldest such is that of 1303000000.phy\n" in later and "1 time in 256" in later,
           "sixth form: that record names the device whole in its boot and after a restart, where it says what it rests on", later)
+    check("a wait for this device with nobody noted as its waiter" in later and "either way this is the device that held the phase" in later,
+          "sixth form: where that device's crc16 ends in 0x00 (11:29's PHY), a restart leaves a wait for it with nobody "
+          "noted reading the same, and the decoder says so", later)
+    s2, n = written(*sleep, "t", "1", "w", "1303000000.phy", "j", "7000", "t", "0", *main, "p")
+    s3, n = written(*sleep, "t", "1", "G", "289c00000.dcp", "t", "0", *main, "p")
+    check(hrow(s2, True) == hrow(seven, True) and hrow(s2) != hrow(seven)
+          and "1 time in 256" in both(s3)[1] and "nobody noted as its waiter" not in both(s3)[1],
+          "sixth form: those two records are the same row after a restart and differ in their boot; a device whose "
+          "crc16 doesn't end in 0x00 has no such second reading", (hrow(s2, True), hrow(seven, True)))
     seven, n = written(*sleep, "t", "1", "G", "1303000000.phy", "t", "2", "B", "289c00000.dcp", "w", "1303000000.phy",
                        "t", "0", *main, "p")
     check(seven[1:] == rec(0x3F, crc("289c00000.dcp"), crc("1303000000.phy")),
