@@ -94,6 +94,11 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   `sleep-log-night.txt` (the hook's `pre` and `post` lines of that sleep: the gauge's readings),
   `charger-crash-20261208.txt` (12-08, 09:51: the charger under a closed lid, the journal's end, the sleep
   log's line and the PMU's notes after the restart).
+- `boot11-20261208/`: the fifth form, trace level 1, radios on. `go30-boot11-dry-1.out` (the level's dry run,
+  lid open: woke), `journal-boot11.txt` (10:22 to 10:29: that sleep, then a lid close with the charger
+  plugged in under it: dark wake, re-entry, woken by the lid), `sleep-log-lid1.txt` (the hook's two lines),
+  `notes-boot11-*.txt` (the PMU's rows before, after the dry run and after the lid run), `status-boot11.txt`.
+- `bundle.sha256`: the bundle's hash alone, which `direct/install-direct.sh` checks (since #179).
 - Since 12-07, 15:30, the patch is its fourth form at this head (RESEARCH.md, "The fourth form"): a sleep
   request the enclave never read in the 35 s is no longer a panic. The record is 0x33 in 0x31's place, the
   sleep is refused, and after the resume the driver logs the last 32 messages either way with their times
