@@ -68,7 +68,8 @@ battery at 50%. The block of 15:00 below is superseded where it differs. Next, i
 - Boot 15 is over: its second `go 30` (15:20:57) hung after its wake and left the row as it was (boot 14's
   record again, or none). One good wake's line: parents 0x300 at the wake, 0x3ff after the first pass,
   ATC3_USB 0x2ff throughout. The Mac is in the regular boot, on battery at 48%.
-- **Install 7f7c6a22 from the regular boot**: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (password), restart.
+- **7f7c6a22 is installed** (15:33, from the regular boot; the installed `phy-apple-atc.ko` has the marks' probe
+  line) and `s2rhd` is selected for the next boot. The next step is Corey's restart into boot 16.
 - **Boot 16:** first `journalctl -b -k | grep "leaves marks"` (no line: stop, the marks are off again);
   `names`, `syms`, `status`, notes; one `go 30` and both "local debug" lines (the PHY's "resume done: mode
   ..." must be there); then up to 12, 20 s apart. The first that doesn't come back: `notes`, `decode`
