@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-07. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-08. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,25 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-08, 13:40: three more runs worked (level 2 twice, level 1 once); `s2rhd`'s sixth form is built and
+not installed** (RESEARCH.md, "The sixth form" and "Boot 12"). Two of six died today; the level, the radios,
+the port, the boot's age and the time awake don't sort them; the battery's level does (52%, 70% died; 79% and
+up worked), a lead. Boot 12 (fifth form, level 1) is still up, on battery, Corey draining it. Next, in order:
+- **Install the sixth form**, from the regular kernel's boot (the installer won't replace the running
+  kernel's image): Corey restarts (nothing is selected: the regular kernel), then
+  `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` (a password prompt; it selects
+  `s2rhd` at its end), restart. In that boot: `dark-crumbs names` and `syms` to `names-boot13.txt` and
+  `syms-boot13.txt` in `~/.local/share/sleep-drain/hd-20261207/`, `status`, one `go 30` at level 0 (a healthy
+  sleep with the new timer in it), then `trace 1` and its dry run.
+- **The low-battery run:** at 65% or less, the usual one (lid closed on battery, the charger in after 30 s,
+  four minutes untouched, open). A failure: after the restart `notes`, then `dark-crumbs decode --names
+  names-boot13.txt --syms syms-boot13.txt` on the 0x6000 row: record 0x3f names the device the PM core was
+  waiting for (or, with one device twice, the device whose callback hadn't returned), 0x30 the suspending
+  task's function. **No record is inconclusive**, not a finding: the timers' CPUs both dead, the hardware
+  watchdog (90 s after a wake) first, a fault, or a write that failed all read the same.
+- If runs at 65% or less work three times: the battery isn't it. Then the six-trial routine in one lid close.
+- **Then `s2rmn`** as below, and with Corey's OK a report upstream once a record names the place.
 
 **2026-12-08, 12:15: a traced failure: after the charger's dark wake the Mac dies in a main resume phase, last
 callback started `1303000000.phy`** (the HDMI path's ATC PHY; RESEARCH.md, "A failure with the trace on"). The

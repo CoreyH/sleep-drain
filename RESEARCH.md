@@ -5426,6 +5426,109 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The sixth form: a device phase of the sleep that doesn't end leaves a record before the hardware resets the Mac (2026-12-08, built 13:36)
+
+**Why.** 11:29's failure left a crumb and no mark: nothing in the kernel noticed that it had stopped. The PM
+core's watchdog (60 s, then a panic, whose record names the stuck callback) is armed around one device's
+callback in the two main phases, `device_suspend()` and `device_resume()`. It doesn't cover a callback of the
+late, early and noirq phases, nor `prepare` and `complete`, and it doesn't cover the core's own waits before
+a callback: a device is resumed after its parent and suppliers, and suspended after its children and
+consumers, by `wait_for_completion()` on the other device's `power.completion`, with no timeout. And its
+timer is on the CPU the callback runs on: a CPU that takes no interrupt any more silences it. The sleep
+driver's hardware watchdog then resets the SoC: WD1, 120 s from `.begin` and again from `.prepare`, and
+**90 s after a wake**, from `.wake` to `.end` (`T6000_WDT_RESUME_SECS` in `sleep-t6000.h` at 784a855d; the
+summary's "120 s" for a resume was wrong). A wait that can't end is 12-04's mechanism too (a device
+registered in mid-cycle, one token in its completion).
+
+**What it adds** (`results/hd-20261207/kernel-head-dark-wake.patch`, the fifth form plus this; credit for
+the code around it as before: the sleep driver and the dark wake are aurora-silicon/linux#3534's):
+- Each of the six device phases of a "mem" sleep (`dpm_suspend_start`, `dpm_suspend_late`,
+  `dpm_suspend_noirq`, `dpm_resume_noirq`, `dpm_resume_early`, `dpm_resume_end`) gets **70 s**, taken off
+  when the phase returns: past the core's watchdog's 60, and 15 s short of the 90 with the up to 4 s a timer
+  that far out is late and the second a panic takes to stop the other CPUs. At any trace level, the level 0
+  of an untraced sleep included; no other sleep state has it; `pm_dark_phase_secs=0` on the command line (or
+  in `/sys/module/kernel/parameters/`) switches it off. It is two timers, each pinned to a CPU, the
+  suspending task's and one other.
+- `dpm_wait()` notes, per task, the device waited on while the wait lasts, and `dpm_wait_for_superior()` and
+  `dpm_wait_for_subordinate()` the device the waits are for. Each callback's start and return are noted too
+  (`dpm_run_callback()`, and `prepare` and `complete`).
+- When the time is up, the first of these that holds: **record 0x3f** if a task is in such a wait: the
+  crc16 of the device waited on, whole (it survives a restart), and of the device the wait is for (its high
+  byte doesn't). Of several, the one at the end of a chain (what it waits on isn't itself waiting), the
+  oldest of those. **The same record with one device in both places** if no task waits and a callback
+  hasn't returned: the oldest such callback's device, whole. **Record 0x30** if neither: the last callback
+  started in that phase (low byte after a restart; it had returned) and the crc16 of the function the
+  suspending task waits in, whole. Then a panic, "PM: a device phase of the sleep didn't end in 70 s"; the
+  panic's notifier writes the record, as it does the watchdog's. If the watchdog or an oops has a record
+  noted already, the timer leaves the record and the panic to it.
+- `direct/dark-crumbs decode` reads them, with the boot's `names` and `syms` files.
+
+**What it won't say.**
+- Which of the six phases, and which resume (the dark wake's or a later one): the attempt in the notes and
+  the reason at 0x6008 bound that, as on 11:29.
+- Where the task of a callback that hasn't returned stands, unless the core's watchdog got there first (a
+  callback of a main phase that hangs in the phase's first seconds is the watchdog's: 60 s comes first).
+- Whether the device a 0x3f names as waited on is stuck in its own callback or will never be completed:
+  both read the same when something waits for it.
+- **Nothing at all, and that isn't a finding:** with both timers' CPUs taking no interrupts; after an entry
+  that was refused or called off, where the hardware watchdog isn't re-armed at the wake and runs on what
+  the entry left; where the wake's earlier steps used up the 15 s; where the record's write fails. A fault
+  that resets the SoC leaves nothing either. So a failure with no record stays what 11:29 is.
+- A name that isn't in the names file may be a device that came during the sleep (the mechanism of 12-04);
+  a names file of another boot reads the same.
+- After a restart, for a device whose crc16 ends in 0x00 (11:29's PHY is one, 0x0a00): whether its callback
+  hadn't returned or something outside the core's four waits waited for it. The device is the same either way.
+
+**Reviewed** before the build that goes on the Mac: one adversarial pass by a subagent on the kernel delta,
+and Pullfrog on the PR. Neither found a way for the timer to fire in a healthy sleep (no phase's timer
+outlives its phase; none is armed across the sleep itself, a `pm_test` delay or the enclave's wait; s2idle
+never arms it). Taken from them: the 90 s (the first build had 75 against an assumed 120: about 10 s of
+room), the two pinned timers, the callbacks under way (the first build's "last callback started" was
+whatever thread started one last), the tables at 256 (the first build's 64 would lose a link of a chain
+with a dock's devices), the switch, the timer standing back from a claimed cause, and the decoder's wording
+for a task that wasn't waiting and for a name the list lacks. Left: the record doesn't carry its phase.
+
+**Checked without the Mac** (`tests/dark_crumbs_test.py`, 29 new checks): the patch's own functions compiled
+in user space, with devices and tasks by name and the timer fired by hand: a chain of waits, the older of
+two, a wait that ended or was left, callbacks under way with and without a wait for them, no noting outside
+"mem", the watchdog's record kept and no second panic; each record decoded in its boot and as a restart
+leaves it (11:29's PHY among them: its crc16 ends in 0x00, which reads like "none"); the six calls wrapped,
+the two timers pinned, 65 <= 70 <= 74. Package 6e39c6f8 (the fifth form's: a6fe190e; this form's first
+build, d6a9e6a1 at 13:09, one timer of 75 s, was never installed). **Not installed yet, and not run:** it goes in from the regular
+kernel's boot, and its first sleep there is an untraced `go 30`.
+
+### Boot 12: three more plugs under the closed lid, all work; the trace's level doesn't decide it (2026-12-08, 12:18 to 12:54)
+
+Boot 12 (`results/hd-20261207/boot12-20261208/`): `s2rhd`'s fifth form, up 12:13:08, `radios=on`, the boot's
+`names` and `syms` saved first. Each lid run is Corey's: closed on battery, the charger into the right-hand
+port, a few minutes untouched, opened.
+
+| attempts | what | level | when | battery | end |
+|---|---|---|---|---|---|
+| 1 | `go 30`, lid open, the level's dry run | 2 | 12:17:13 | | woke after 32 s, 1071 crumbs |
+| 2, 3 | lid and charger | 2 | 12:18:08 | 91% | dark wake (`USB-C_plug`), re-entry, woken for the lid 12:20:40 |
+| 4, 5 | lid and charger | 2 | 12:41:33 | 90% | the same, woken for the lid 12:45:01 |
+| 6 | `go 30`, lid open, the level's dry run | 1 | 12:47:25 | | woke after 32 s |
+| 7, 8 | lid and charger | 1 | 12:54:24 | 93% | the same, woken for the lid 12:59:02 |
+
+Every row after a lid run ends in `88 2f` (a full wake for the lid, the trace over), 1601 crumbs a run, none
+skipped; the enclave read each sleep request in 28 or 29 us. Corey after the first: "back normaly but the
+fingerprint reader said unavailable" (the known refusal after a deep sleep: 8 "verify: refusing before
+touching the sensor" lines after that wake, 2 after each of the others); after the others, "came up
+normally".
+
+**The day's runs on the fifth form, radios on, a plug under the closed lid:** two died (09:51 untraced,
+11:29 at level 1), four worked (10:25 at level 1, 12:18 and 12:41 at level 2, 12:54 at level 1). With
+12-07's 11:22 (third form, radios blocked, worked) that is seven, under conditions that aren't the same.
+- **Not what decides it:** the trace's level (level 1 has both ends), the radios, the port (the same one
+  every time), how old the boot is (4 and 68 minutes at level 1; 5 to 41 here).
+- **Nor the time awake since the last deep sleep's wake:** an hour before 11:29, but 5 minutes before 09:51
+  (the night's sleep ended 09:46:33); the passes had 1 to 21 minutes (12:41 was run to test a longer one).
+- **One number sorts all seven: the battery.** 52% and 70% died; 79%, 83%, 90%, 91% and 93% worked. Seven runs
+  sorted by a number picked afterwards is weak (about 1 in 20 by chance for this split): a lead, not a
+  finding. What would make it one: runs at 65% or less that die and, after a charge, runs that don't.
+- A level 2 run that works is the failure not reproduced, as said before these were run.
+
 ### A failure with the trace on: the wake was the charger's dark one, and the last crumb, a record of its own, is a main resume phase's at the HDMI path's ATC PHY (2026-12-08, 11:29)
 
 Unplanned: Corey went to lunch, closed the lid on battery and plugged the charger in ("basically did the lid
