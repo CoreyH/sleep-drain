@@ -59,8 +59,32 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** Read this block first; the ones
-below are the record.
+**2026-12-10, 13:05: the test kernel is the everyday kernel from now on, at Corey's wish.** Asked whether
+more sessions are worth it, Corey chose: "maybe we should run the test kernel instead and I use the computer
+like normal with that and if something breaks, _then_ we spring into action?" Read this block first.
+- **What runs:** `s2rhd` as 7f7c6a22 (the seventh form: the marks and records, **no ATC3_USB write**, what
+  upstream's driver does today), through our bundle (9886c033), which went back at 13:00 over the update's
+  stock loader. The kept stock was the pre-update one and `ref-loader` refused it: it is archived as
+  `/var/lib/sleep-drain/ref-loader/old-stock-fea612dd.bin`, and today's stock (964186ec) is
+  `boot.bin.stock`. A lid close is a deep sleep; `off-after` and `sleep-guard` stand down there.
+- **Every restart lands on the regular kernel unless `s2rhd` is selected first**:
+  `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd` (no password; Corey has the command). An Omarchy
+  update that runs `update-m1n1` puts the stock loader back: then `arm` refuses until the bundle is
+  installed again (`ref-loader install --recovery-checked ~/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20`;
+  if the kept stock is older than the packages' again, archive it and its record first, as on 12-10).
+- **At the start of a session in such a boot:** `uname -r`; the sleeps since boot (`sleep-drain-report`, the
+  journal's "back from sleep" lines and each wake's "local debug" lines); save `dark-crumbs names` and `syms`
+  and the notes to the scratch directory early, since a hang's record needs that boot's names.
+- **If Corey reports a restart they didn't ask for** (the disk password instead of their session): that boot
+  is the regular kernel. `sleep-test notes`, `dark-crumbs decode` with the last saved names; `journalctl -b -1`
+  for the last sleep. Record 0x71, mark 0x30 again: that day is the day, step 4 of the session below (the
+  ninth form installed from that regular boot, fresh boots alternating `atc3 0` and the default).
+- When Omarchy ships a kernel with `apple,t6000-sleep`: `sleep-test restore` (the stock loader back) and the
+  regular kernel is the everyday one again; compare its sleeps with these.
+- Not checked on this kernel yet: camera, microphone and speakers for a Teams call.
+
+**2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** The record of that hour; the block
+above supersedes its "left that way on purpose".
 - **The machine:** Corey ran the update at 12:32 (linux-aurora 7.3.0.aurora11, aura b18, Omarchy 4.6.1) and
   `install.sh` ran on the new kernel at 12:37. aurora11 has no `apple,t6000-sleep`: the regular boot is
   s2idle, with `off-after` on (25 min). The update replaced `/boot/m1n1/boot.bin`: **the live second stage is
