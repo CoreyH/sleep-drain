@@ -5426,6 +5426,47 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Boots 17 and 18: a 42-hour deep sleep at 119 mW; the eighth form wakes 17 of 17, and so do 20 sleeps without its write: the hang of 12-08 doesn't come back on 12-10 (2026-12-10)
+
+The eighth form (package 64d1dfb1, kernel "#15 ... Dec 8 15:53:18"), installed 12-08 16:03.
+`results/hd-20261207/boot17-20261208/` and `boot18-20261210/`.
+
+- **The long sleep.** Boot 17 came up 12-08 16:05; the lid closed at 16:07:26 and the Mac went into deep
+  sleep through systemd (the hook's `pre` line: 38%, on battery, radios, wake and pcie flags as always,
+  `valid=yes`). It woke on the lid 12-10 10:13:10 ("woken for the lid, which is open"): **151,543 s, 42.1 h,
+  38% to 29%, 5005 mWh by the gauge's energy, 119 mW** (439 mAh by its charge, about the same at 11.3 V;
+  `avg_mw_cc` reads 0, as in every deep sleep). The longest deep sleep here by far; the first deep night
+  (11-30, 17 h) was about 100 to 125 mW. The wake was the eighth form's first: ATC3_USB "lowered for this
+  sleep: 1", `0x300 0x300 0x300` at the wake, `0x3ff 0x3ff 0x3ff` after the restores, the PHY's "resume
+  done". The fingerprint sensor refused after it ("refusing before touching the sensor"), as after earlier
+  deep sleeps.
+- **Boot 17, the write on:** sixteen `go 30`, 20 s apart (10:15 to 10:28, 29 to 27%, lid open, no charger,
+  level 0): **all woke**, each with the same line. 17 of 17 with the long sleep.
+- **Boot 17, the control:** `atc3_usb=0` written at 10:31, ten `go 30` (`c1` to `c10`, to 10:40): **all
+  woke**. "lowered for this sleep: 0"; ATC3_USB reads `0x3ff` at the wake over parents at `0x300`: bit 8
+  ("was power-gated") was set by the earlier cycles and stays.
+- **Boot 18, never cycled:** a restart into the same build (10:55, 21%), `atc3_usb=0` written at 10:58
+  before the first sleep, ten `go 30` (10:59 to 11:07): **all woke**, ATC3_USB `0x2ff` at each wake over
+  `0x300 0x300`, the words of 12-08.
+- **So:** on 12-10 no sleep hangs, 17 of 17 with the write and 20 of 20 without it. On 12-08, 6 of 16 hung
+  (fifth form, charger under the closed lid: 2 of 6; sixth and seventh, plain: 4 of 10). Twenty in a row
+  at 12-08's rate would be a few in 100,000. **The write isn't shown to be a fix: something else differs
+  between the two days, and it isn't known.** What differs that is known: the image (#15 where #14 hung;
+  with the switch off the added code reads one more word at the save and tests the latch twice); the
+  battery (44 to 93% on 12-08, 20 to 29% now); the 42 h sleep between; on 12-08 every test boot came
+  minutes after a hard reset (boot 18 came from a clean restart; boot 17 came after one too, and had the
+  write on). The kernel logs of boot 16 up to its fourth wake and of boot 18 show no line that differs
+  beyond addresses and times.
+- What stands from 12-08: the record (the PHY's resume at its first access to the pipehandler block, the
+  power words on) and the table without ATC3_USB.
+- **Pullfrog's point on #188** (the wake raises ATC3_USB before ATC3_COMMON is back, and the 5 ms poll's
+  result is dropped): right as far as the order goes, and it is the order the table gives ATC0_USB on this
+  Mac. In all 17 wakes with the write the word read `0x3ff` after `t6000_domains_restore()` (so it had
+  followed by then, with both parents on), and `apple_pmgr_ps_resume_noirq()` writes its target again
+  before the PHY resumes and logs "Failed to reach power state" if the word doesn't follow: no such line
+  in either boot. A version for upstream would raise it after both parents and act on the poll; this
+  build is the experiment and isn't changed while the hang can't be reproduced.
+
 ### Boot 16: the hang is the PHY's first access to the pipehandler block; the sleep driver lowers ATC0-2's USB domain and not ATC3's; the eighth form lowers it (2026-12-08, 15:47)
 
 Boot 16, `s2rhd` package 7f7c6a22 (the seventh form with the marks on: "this PHY's resume leaves marks" at
