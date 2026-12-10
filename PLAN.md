@@ -67,6 +67,12 @@ as before). The blocks below are superseded where they differ. Next, in order:
 - Built (package 64d1dfb1), reviewed (one adversarial pass, no blocking problem: PR #188's comment) and
   **installed at 16:03** from the regular boot; `s2rhd` is selected for the next boot. The next step is
   Corey's restart into boot 17. Battery 39%, no charger.
+- **Boot 17's result so far (12-10, 10:29):** the eighth form woke 17 of 17: one sleep of 42.1 h on a lid close
+  (12-08 16:07 to 12-10 10:13, 38% to 29%, 119 mW by the gauge) and sixteen `go 30`, 20 s apart. Every wake:
+  ATC3_USB `0x300` at the wake, `0x3ff` after the restores, the PHY's "resume done". Records in
+  `results/hd-20261207/boot17-20261208/`. Not written up in RESEARCH.md yet. Open on PR #188: Pullfrog's P1
+  (the wake raises ATC3_USB before ATC3_COMMON is back and doesn't check the poll) and its note on the test's
+  "read only" count. Next: the control in this boot (`atc3_usb=0`, runs until one hangs), then those two.
 - **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
   wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
   after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
