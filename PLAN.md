@@ -81,7 +81,16 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
   ninth form installed from that regular boot, fresh boots alternating `atc3 0` and the default).
 - When Omarchy ships a kernel with `apple,t6000-sleep`: `sleep-test restore` (the stock loader back) and the
   regular kernel is the everyday one again; compare its sleeps with these.
-- Not checked on this kernel yet: camera, microphone and speakers for a Teams call.
+- **Boot 20 (12-10, 12:54) is the first everyday boot**; names, syms, status and notes are in the scratch
+  directory (`*-boot20*`; the row still holds boot 16's record, `65 f1 30 ff ff`, and the notes' count starts
+  from 0x10 until this boot's first sleep).
+- **The built-in speakers don't work on `s2rhd`**, in this boot and in every `s2rhd` boot before it:
+  `speakersafetyd` 3.0.0 panics at start ("Could not lock elem Speaker Volume Unlock ... Operation not
+  permitted"; the kernel: "Speaker Volume Unlock refused: not selected on Speaker Protection Interface"), so
+  PipeWire has the headphone sink alone. The regular kernels (aurora4, aurora11) start it fine: the head's
+  `macaudio` wants a newer daemon. Not ours to fix here. The camera (`/dev/video0`, the ISP), the microphone
+  source, WiFi and Bluetooth are there; none tried in a call. For a call that needs the speakers: a plain
+  restart (the regular kernel), and `arm` again afterwards.
 
 **2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** The record of that hour; the block
 above supersedes its "left that way on purpose".
