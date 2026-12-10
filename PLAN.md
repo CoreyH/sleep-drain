@@ -98,8 +98,13 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
   compare its sleeps with these. **Look before restoring:** `ref-loader status` first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
   the recorded bundle", and `ref-loader verify-recipe` matches it), there is nothing to restore, and
   `sleep-test restore` must not run: it would put the older kept copy over the new stock. Archive the kept
-  copy and its record instead. Only if the live file is still our bundle: `pkexec
-  /usr/local/lib/sleep-drain/sleep-test restore`, then `verify-recipe` to see the stock is the packages'.
+  copy and its record instead. If the live file is still our bundle, compare before writing anything: the
+  sha256 `ref-loader verify-recipe` prints for "rebuilt from the installed inputs" against the kept stock's
+  (`ref-loader status`'s `boot.bin.stock` line). The same: `pkexec /usr/local/lib/sleep-drain/sleep-test
+  restore`, then `verify-recipe` once more, which must say "match". Different (the packages changed since
+  the stock was kept): don't restore the kept copy; `pkexec /usr/sbin/update-m1n1` writes the packages' own
+  stock over the bundle, `verify-recipe` must then say "match", and the stale kept copy and its record are
+  archived as on 12-10.
 - **Boot 20 (12-10, 12:54) is the first everyday boot**; names, syms, status and notes are in the scratch
   directory (`*-boot20*`; the row still holds boot 16's record, `65 f1 30 ff ff`, and the notes' count starts
   from 0x10 until this boot's first sleep).
