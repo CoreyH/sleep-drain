@@ -108,13 +108,21 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
 - **Boot 20 (12-10, 12:54) is the first everyday boot**; names, syms, status and notes are in the scratch
   directory (`*-boot20*`; the row still holds boot 16's record, `65 f1 30 ff ff`, and the notes' count starts
   from 0x10 until this boot's first sleep).
-- **The built-in speakers don't work on `s2rhd`**, in this boot and in every `s2rhd` boot before it:
-  `speakersafetyd` 3.0.0 panics at start ("Could not lock elem Speaker Volume Unlock ... Operation not
-  permitted"; the kernel: "Speaker Volume Unlock refused: not selected on Speaker Protection Interface"), so
-  PipeWire has the headphone sink alone. The regular kernels (aurora4, aurora11) start it fine: the head's
-  `macaudio` wants a newer daemon. Not ours to fix here. The camera (`/dev/video0`, the ISP), the microphone
-  source, WiFi and Bluetooth are there; none tried in a call. For a call that needs the speakers: a plain
-  restart (the regular kernel), and `arm` again afterwards.
+- **The built-in speakers on `s2rhd` need a root selection first** (fixed here 12-10, 13:20). The head's
+  `macaudio` (aurora-silicon/linux ea865dc5, in `main` too) lets `speakersafetyd` take the volume lock only
+  after a CAP_SYS_ADMIN write of "Speaker Volume Unlock" to the card's "Speaker Protection Interface" control
+  in that boot; without it the daemon gets EPERM and panics at start ("Could not lock elem Speaker Volume
+  Unlock"; the kernel: "refused: not selected"), nine times, in every `s2rhd` boot up to boot 20. The
+  drop-in `speakersafetyd-select.conf` (installed by hand as
+  `/etc/systemd/system/speakersafetyd.service.d/60-select-volume-unlock.conf`; not by `install.sh`) makes
+  that write before the daemon starts. With it: "Speaker Volume Unlock selected by the administrator",
+  "Speaker volumes unlocked", the daemon stays up, and a test tone ran through the speaker chain (the
+  daemon's "Sample rate: 48000", as on the regular kernel). Not yet seen: that it holds from a cold boot
+  (look at the next restart), and Corey hearing it. The speaker sink was in PipeWire all along (the
+  convolver, under Filters): what failed was the lock, not the graph. Omarchy will meet the same gate when
+  it ships this driver, unless its packages select the daemon or move this model to `speakerguardd` v2
+  (0.1.12 has a J700 profile alone). The camera (`/dev/video0`, the ISP), the microphone source, WiFi and
+  Bluetooth are there; none tried in a call.
 
 **2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** The record of that hour; the block
 above supersedes its "left that way on purpose".
