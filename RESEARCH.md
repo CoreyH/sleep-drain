@@ -5426,6 +5426,96 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Boots 17 and 18: a 42-hour deep sleep at 119 mW; the eighth form wakes 17 of 17, and so do 20 sleeps without its write: the hang of 12-08 doesn't come back on 12-10 (2026-12-10)
+
+The eighth form (package 64d1dfb1, kernel "#15 ... Dec 8 15:53:18"), installed 12-08 16:03.
+`results/hd-20261207/boot17-20261208/` and `boot18-20261210/`.
+
+- **The long sleep.** Boot 17 came up 12-08 16:05; the lid closed at 16:07:26 and the Mac went into deep
+  sleep through systemd (the hook's `pre` line: 38%, on battery, radios, wake and pcie flags as always,
+  `valid=yes`). It woke on the lid 12-10 10:13:10 ("woken for the lid, which is open"): **151,543 s, 42.1 h,
+  38% to 29%, 5005 mWh by the gauge's energy, 119 mW** (439 mAh by its charge, about the same at 11.3 V;
+  `avg_mw_cc` reads 0, as in every deep sleep). The longest deep sleep here by far; the first deep night
+  (11-30, 17 h) was about 100 to 125 mW. The wake was the eighth form's first: ATC3_USB "lowered for this
+  sleep: 1", `0x300 0x300 0x300` at the wake, `0x3ff 0x3ff 0x3ff` after the restores, the PHY's "resume
+  done". The fingerprint sensor refused after it ("refusing before touching the sensor"), as after earlier
+  deep sleeps.
+- **Boot 17, the write on:** sixteen `go 30`, 20 s apart (10:15 to 10:28, 29 to 27%, lid open, no charger,
+  level 0): **all woke**, each with the same line. 17 of 17 with the long sleep.
+- **Boot 17, the control:** `atc3_usb=0` written at 10:31, ten `go 30` (`c1` to `c10`, to 10:40): **all
+  woke**. "lowered for this sleep: 0"; ATC3_USB reads `0x3ff` at the wake over parents at `0x300`: bit 8
+  ("was power-gated") was set by the earlier cycles and stays.
+- **Boot 18, never cycled:** a restart into the same build (10:55, 21%), `atc3_usb=0` written at 10:58
+  before the first sleep, ten `go 30` (10:59 to 11:07): **all woke**, ATC3_USB `0x2ff` at each wake over
+  `0x300 0x300`, the words of 12-08.
+- **So:** on 12-10 no sleep hangs, 17 of 17 with the write and 20 of 20 without it. On 12-08, 6 of 16 hung
+  (fifth form, charger under the closed lid: 2 of 6; sixth and seventh, plain: 4 of 10). Twenty in a row
+  at 12-08's rate would be a few in 100,000. **The write isn't shown to be a fix: something else differs
+  between the two days, and it isn't known.** What differs that is known: the image (#15 where #14 hung;
+  with the switch off the added code reads one more word at the save and tests the latch twice); the
+  battery (44 to 93% on 12-08, 20 to 29% now); the 42 h sleep between; on 12-08 every test boot came
+  minutes after a hard reset (boot 18 came from a clean restart; boot 17 came after one too, and had the
+  write on). The kernel logs of boot 16 up to its fourth wake and of boot 18 show no line that differs
+  beyond addresses and times.
+- **Boot 19: the build that hung, again.** 7f7c6a22 (kernel #14, the image and module of boot 16)
+  installed again from the regular boot at 11:25, the battery charged to 86%, the charger out, boot at
+  12:02: sixteen `go 30`, 20 s apart (12:04 to 12:17, 86 to 84%): **all woke**, ATC3_USB `0x2ff` over
+  `0x300 0x300` at each wake, the PHY's "resume done" each time
+  (`results/hd-20261207/boot19-20261210/`). So neither the image nor the battery level is the difference:
+  the same build, 4 hangs in 10 on 12-08 and none in 16 on 12-10. 12-10 in all: 53 deep sleeps, none hung
+  (17 with the write, 36 without). The journals of both days show no external display's hotplug and no
+  USB device.
+- What stands from 12-08: the record (the PHY's resume at its first access to the pipehandler block, the
+  power words on) and the table without ATC3_USB.
+- **Pullfrog's point on #188** (the wake raises ATC3_USB before ATC3_COMMON is back, and the 5 ms poll's
+  result is dropped): right as far as the order goes, and it is the order the table gives ATC0_USB on this
+  Mac. In all 17 wakes with the write the word read `0x3ff` after `t6000_domains_restore()` (so it had
+  followed by then, with both parents on), and `apple_pmgr_ps_resume_noirq()` writes its target again
+  before the PHY resumes and logs "Failed to reach power state" if the word doesn't follow: no such line
+  in either boot. What the 17 wakes don't say is whether the loop's own 5 ms wait ran out before
+  ATC3_COMMON was back (Pullfrog, again). **The ninth form** (package c7d86462, 12-10 12:22, built and not
+  installed) answers in the patch: the table's loop leaves ATC3_USB out at the wake, the word is written
+  once after `t6000_domains_restore()`, and the wait's result and the word are in the wake's line. It
+  hasn't run.
+
+### Boot 16: the hang is the PHY's first access to the pipehandler block; the sleep driver lowers ATC0-2's USB domain and not ATC3's; the eighth form lowers it (2026-12-08, 15:47)
+
+Boot 16, `s2rhd` package 7f7c6a22 (the seventh form with the marks on: "this PHY's resume leaves marks" at
+15:42:48), level 0, lid open, no charger, 44%. Five plain `go 30`, 20 s apart
+(`results/hd-20261207/boot16-20261208/`).
+
+- **Sleeps 1 to 4 woke** (15:43:26, 15:44:31, 15:45:23, 15:46:15; 31-32 s each). Each wake's two lines read the
+  same: the PHY's "resume done: mode 6 (was 6), the domain was noted off: 1, ret 0", and ATC3_USB,
+  ATC3_USB_AON, ATC3_COMMON `0x2ff 0x300 0x300` at the wake, `0x2ff 0x3ff 0x3ff` after the restores (pass 0,
+  no word that didn't follow) and at `.end`. The notes after each wake count 1, 2, 3, 4; the row stayed
+  `62 bf 00 00 0a`.
+- **Sleep 5 (15:47:08) didn't come back.** After the restart: notes `a5 7e 03 05 80` (attempt 5 came back
+  through the sleep driver), row `65 f1 30 ff ff`. The stamp is attempt 5, phase 6 (the main resume), and
+  the row differs from the one saved after sleep 4: this sleep's record. **Record 0x71, mark 0x30**, bit 7
+  clear: in `atcphy_resume()` of `1303000000.phy`, the restore had reached the callback's first register
+  access, `_atcphy_dwc3_reset_assert()` on PIPEHANDLER_AON_GEN in the pipehandler block (0x1302a84000), and
+  never reached the mark after it (0x31). The device byte is the one a restart takes. The power words 70 s
+  later: ATC3_USB target and actual 0xf, ATC3_USB_AON and ATC3_COMMON actual 0xf: all on, as on a good wake.
+- So the callback stands at (or in) the first MMIO access to a block of ATC3_USB's domain, with every power
+  word reading on. The words don't tell a good wake from this one. Four passes and one failure here; with
+  boots 13 to 15 that is six wakes and four hangs on the sixth and seventh forms (the hang was a boot's first sleep once,
+  its second twice, its fifth once).
+- **What the sleep driver does with that domain** (read now, `sleep-t6000.h`): `t6000_aon_commit_off[]`,
+  the always-on power words the commit lowers and the wake restores, has ATC0_USB, ATC1_USB, ATC2_USB and
+  all four `_USB_AON` words. **ATC3_USB isn't in it** (nor in any other list), while both its parents are
+  lowered (ATC3_USB_AON there, ATC3_COMMON in `t6000_ps_commit_state[]`). So through a deep sleep ATC3_USB
+  alone keeps a target of on over parents that go off and come back (the `0x2ff` beside `0x300 0x300` at
+  each wake), and its block is the one whose first access hangs. That the missing transition is the cause
+  isn't shown: it is the one difference found between this port and the three that don't hang. The DT keeps
+  the domain on for s2idle (`apple,sleep-wakeup-path`: "The HDMI DCP keeps driving this PHY through
+  s2idle"), which says nothing about a deep sleep.
+- **The eighth form** (the patch, `sleep-t6000.h`): ATC3_USB is in that table with the other three, before
+  the `_USB_AON` entries, so the commit lowers it before its parent and the wake restores it after it, by the
+  table's own loops (saved at `.prepare`, written back with the flags and actual bits clear, polled 5 ms).
+  `apple_sleep.atc3_usb` (0644, default 1; read once per sleep at the save) at 0 skips the entry's two
+  writes: the control. The wake's line says which it was ("lowered for this sleep: 1"). One new write to a
+  PMGR power word per sleep and one per wake; the PHY already treats its state as lost after a deep sleep.
+
 ### Boot 15: the seventh form's marks were off on this Mac (the PHY isn't `dp_only`); a good wake's power words; the marks rebuilt by the PHY's name (2026-12-08, 15:16)
 
 Boot 15: the seventh form (package 654e039d, kernel "#14 ... 15:01:49"), up 15:15:12, on battery at 50%, no

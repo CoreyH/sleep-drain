@@ -59,6 +59,87 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-08, 15:55: boot 16 named the access; the eighth form tries a fix** (RESEARCH.md, "Boot 16"). Four
+sleeps woke, the fifth hung with record 0x71, mark 0x30: `1303000000.phy`'s resume at its first access to the
+pipehandler block, all three power words on. The sleep driver lowers ATC0-2_USB for a deep sleep and not
+ATC3_USB, over parents it does lower. The eighth form adds ATC3_USB to that table (`apple_sleep.atc3_usb=0`:
+as before). The blocks below are superseded where they differ. Next, in order:
+- Built (package 64d1dfb1), reviewed (one adversarial pass, no blocking problem: PR #188's comment) and
+  **installed at 16:03** from the regular boot; `s2rhd` is selected for the next boot. The next step is
+  Corey's restart into boot 17. Battery 39%, no charger.
+- **Boot 17's result so far (12-10, 10:29):** the eighth form woke 17 of 17: one sleep of 42.1 h on a lid close
+  (12-08 16:07 to 12-10 10:13, 38% to 29%, 119 mW by the gauge) and sixteen `go 30`, 20 s apart. Every wake:
+  ATC3_USB `0x300` at the wake, `0x3ff` after the restores, the PHY's "resume done". Records in
+  `results/hd-20261207/boot17-20261208/`. Not written up in RESEARCH.md yet. Open on PR #188: Pullfrog's P1
+  (the wake raises ATC3_USB before ATC3_COMMON is back and doesn't check the poll) and its note on the test's
+  "read only" count.
+- **The control in boot 17 didn't hang (12-10, 10:31 to 10:40):** `atc3_usb=0` written at 10:31, then ten
+  `go 30` (`c1` to `c10`), all woke; each wake's line says "lowered for this sleep: 0" and ATC3_USB reads
+  `0x3ff` at the wake over parents at `0x300` (on 12-08 it read `0x2ff`: bit 8, "was power-gated", is set
+  now and stays). So this boot doesn't hang with or without the write, 27 of 27. Either the earlier off/on
+  cycles of this boot changed the block for the rest of it, or boot 17 differs from boots 13 to 16 in
+  something else (battery 26-29%, the 42 h sleep, the day), or the rate of 12-08 was that day's. **The fix
+  isn't shown by this boot.** Next: a fresh `s2rhd` boot with `atc3_usb=0` written before its first sleep
+  (password), then `go 30` until one hangs (12 at least); if one does, the same in a fresh boot with the
+  default, as many. Then Pullfrog's two points on #188.
+- **Boot 18 (12-10, 10:55; the eighth form, `atc3_usb=0` written at 10:58 before its first sleep): ten
+  `go 30`, all woke**, ATC3_USB `0x2ff` at each wake over parents at `0x300`, as on 12-08
+  (`results/hd-20261207/boot18-20261210/`). So on 12-10 nothing hangs: 17 of 17 with the write, 20 of 20
+  without it (ten after this boot's cycles, ten in a boot that never cycled the block); on 12-08, 6 of 16
+  sleeps hung (fifth to seventh forms). **The write isn't shown to be a fix, and what differs between the
+  two days isn't known** (the kernel logs of boot 16 and boot 18 show nothing; battery 44-93% then, 20-29%
+  now; the 42 h sleep in between; the image is #15, not #14). Not written up in RESEARCH.md yet.
+- **12-10, 11:25: 7f7c6a22 is installed again** (from the regular boot, `main` checked out for the
+  installer's hash check; the image on `/boot` has no "lowered for this sleep" string) and `s2rhd` is
+  selected. The eighth form's package is `...pkg.tar.zst.v8a` in the scratch directory; the canonical name
+  holds 7f7c6a22 now, while this branch's `package.sha256` names 64d1dfb1: copy `.v8a` back before
+  installing the eighth form again. The charger is in (27% at 11:24); boot 19 starts at about 45-50%, charger out.
+- **The ninth form is built (12-10, 12:22, package c7d86462), not installed**: ATC3_USB raised after both
+  parents, the wait's result in the wake's line (Pullfrog on #188). The packages in the scratch directory:
+  the canonical name and `.v9a` are c7d86462 (what this branch's `package.sha256` names), `.v8a` is
+  64d1dfb1, `.v7d` is 7f7c6a22 (**the one on `/boot`**). The installer takes the canonical file and the
+  checkout's hash: to install another, copy it over the canonical name and check out a commit whose
+  `package.sha256` names it (`main` before #188 for 7f7c6a22).
+  For its next build (Pullfrog's note on the ninth form, not built now): sample ATC3_USB_AON and ATC3_COMMON
+  right before the child's write and put them in the wake's line, so that a wake where a parent stayed
+  down reads differently from one where the child didn't follow with both up (today the line has the three
+  words after the write and the restore's count of words that didn't follow).
+- **Boot 19 (12-10, 12:02; 7f7c6a22 again, kernel #14, the marks on; charger out, 86 to 84%): sixteen
+  `go 30`, 20 s apart, all woke**, each with `0x2ff 0x300 0x300` at the wake and the PHY's "resume done"
+  (`results/hd-20261207/boot19-20261210/`). So the build that hung 4 times in 10 on 12-08 wakes 16 of 16
+  on 12-10 at a battery level inside 12-08's range: not the image, not the battery level. 12-10 in all: 53
+  deep sleeps, none hung (17 with the ATC3_USB write, 36 without). The journals show nothing attached on
+  either day (no external display's hotplug, no USB device). **What made 12-08 different isn't known**, and
+  the write can't be tested until the hang shows again. Installed now: 7f7c6a22; nothing selected.
+- What happens next (decided 12-10, 12:20): no more runs to reproduce it today. (1) Ask Corey what was
+  different on 12-08 (place, anything in the HDMI or SD slot, the Power-Z meter and charger of that
+  morning). (2) Done: the ninth form, above; it gets installed on the day a hang shows, to test against. (3) Corey's Omarchy update (34 packages; told 12-10 to go ahead, from the regular boot):
+  linux-aurora 7.3.0.aurora11 (built 12-06) has `apple-sleep` for t8103, t8122, t8132, t8140, t8142,
+  t6041 and t6050 and **not for t6000**, so this Mac stays on s2idle with it; aura b17 to b18 probably
+  replaces `/boot/m1n1/boot.bin`: after the update, `install-direct.sh` again for the bundle (password),
+  and `install.sh` on the new kernel. (4) A build with the marks stays the test kernel for ordinary sleeps: the
+  next hang, whenever it comes, leaves record 0x71, and that day is the day to alternate fresh boots with
+  and without the write.
+(The paragraph below is the plan as it stood before boot 19.)
+- Next: reproduce first. The build that hung in boot 16 (7f7c6a22, kept as
+  `linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst.v7d` in the scratch directory; `main`'s `package.sha256` names it)
+  installed again from the regular boot, the battery charged to about 45-50% and the charger out, then
+  `go 30` 20 s apart, 16 at least. A hang: the same battery level with the eighth form and its default, then
+  with `atc3_usb=0`. No hang: the day's conditions, not the image; then vary the battery level and the time
+  after a hard reset before spending more on the write.
+- **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
+  wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
+  after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
+  after each (`run16.sh` in the scratch directory does one run; copy it per boot). The failure rate so far is
+  4 of 10, so 10 passes in a row would be about 1 in 160 by chance and 16 about 1 in 3500: run at least 12.
+- A hang with the fix: `notes`, `decode`. The same mark: the transition isn't it (or isn't enough); look at
+  what the three other ports get that this one doesn't (their controller's reset, the DART). Another mark or
+  device: a new failure, maybe the fix's own.
+- No hang in 12 or more: the control, in the same build: `apple_sleep.atc3_usb=0` (a write to
+  `/sys/module/apple_sleep/parameters/atc3_usb` as root: Corey's password, or the command line) and the same
+  runs until one hangs. Then, with Corey's OK, the report upstream: the device, the phase, the access, the
+  table, the one-line change and both counts (no AI attribution, no serials).
+
 **2026-12-08, 15:25: boot 15 found the seventh form's marks off on this Mac; the module is rebuilt with them
 on** (RESEARCH.md, "Boot 15"). The marks asked for the driver's `dp_only` flag, which `1303000000.phy` doesn't
 have: the first wake's log lacked the PHY's line. Package 7f7c6a22 takes the PHY by its name, adds the USB
