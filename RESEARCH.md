@@ -5457,6 +5457,14 @@ The eighth form (package 64d1dfb1, kernel "#15 ... Dec 8 15:53:18"), installed 1
   minutes after a hard reset (boot 18 came from a clean restart; boot 17 came after one too, and had the
   write on). The kernel logs of boot 16 up to its fourth wake and of boot 18 show no line that differs
   beyond addresses and times.
+- **Boot 19: the build that hung, again.** 7f7c6a22 (kernel #14, the image and module of boot 16)
+  installed again from the regular boot at 11:25, the battery charged to 86%, the charger out, boot at
+  12:02: sixteen `go 30`, 20 s apart (12:04 to 12:17, 86 to 84%): **all woke**, ATC3_USB `0x2ff` over
+  `0x300 0x300` at each wake, the PHY's "resume done" each time
+  (`results/hd-20261207/boot19-20261210/`). So neither the image nor the battery level is the difference:
+  the same build, 4 hangs in 10 on 12-08 and none in 16 on 12-10. 12-10 in all: 53 deep sleeps, none hung
+  (17 with the write, 36 without). The journals of both days show no external display's hotplug and no
+  USB device.
 - What stands from 12-08: the record (the PHY's resume at its first access to the pipehandler block, the
   power words on) and the table without ATC3_USB.
 - **Pullfrog's point on #188** (the wake raises ATC3_USB before ATC3_COMMON is back, and the 5 ms poll's

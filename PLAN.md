@@ -96,6 +96,22 @@ as before). The blocks below are superseded where they differ. Next, in order:
   installing the eighth form again. The charger is in (27% at 11:24); boot 19 starts at about 45-50%, charger out.
 - A version of the write for upstream raises ATC3_USB after both parents and acts on the poll's result
   (Pullfrog on #188); the experiment's build isn't changed while the hang can't be reproduced.
+- **Boot 19 (12-10, 12:02; 7f7c6a22 again, kernel #14, the marks on; charger out, 86 to 84%): sixteen
+  `go 30`, 20 s apart, all woke**, each with `0x2ff 0x300 0x300` at the wake and the PHY's "resume done"
+  (`results/hd-20261207/boot19-20261210/`). So the build that hung 4 times in 10 on 12-08 wakes 16 of 16
+  on 12-10 at a battery level inside 12-08's range: not the image, not the battery level. 12-10 in all: 53
+  deep sleeps, none hung (17 with the ATC3_USB write, 36 without). The journals show nothing attached on
+  either day (no external display's hotplug, no USB device). **What made 12-08 different isn't known**, and
+  the write can't be tested until the hang shows again. Installed now: 7f7c6a22; nothing selected.
+- What happens next (decided 12-10, 12:20): no more runs to reproduce it today. (1) Ask Corey what was
+  different on 12-08 (place, anything in the HDMI or SD slot, the Power-Z meter and charger of that
+  morning). (2) Close Pullfrog's point on #188 in the patch (ATC3_USB raised after both parents, the poll's
+  result logged), built but not installed until there is a hang to test it against. (3) Read what
+  linux-aurora 7.3.0.aurora11 and aura b18 bring before Corey's Omarchy update; after it, the bundle again
+  if the loader was replaced. (4) A build with the marks stays the test kernel for ordinary sleeps: the
+  next hang, whenever it comes, leaves record 0x71, and that day is the day to alternate fresh boots with
+  and without the write.
+(The paragraph below is the plan as it stood before boot 19.)
 - Next: reproduce first. The build that hung in boot 16 (7f7c6a22, kept as
   `linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst.v7d` in the scratch directory; `main`'s `package.sha256` names it)
   installed again from the regular boot, the battery charged to about 45-50% and the charger out, then

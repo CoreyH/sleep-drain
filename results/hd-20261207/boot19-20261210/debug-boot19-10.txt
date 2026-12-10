@@ -1,0 +1,5 @@
+Dec 10 12:12:36.519062 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 9 -> 10
+Dec 10 12:12:36.522111 kernel: phy-apple-atc 1303000000.phy: local debug: resume done: mode 6 (was 6), the domain was noted off: 1, ret 0
+Dec 10 12:12:36.523813 kernel: apple-display-crossbar 130304c000.mux: Switched dpphy to dispext0,0
+Dec 10 12:12:36.528828 kernel: apple_sep 396400000.sep: local debug: sleep request read after 28 us, answered after 13659 us; outbox empty before it: 1
+Dec 10 12:12:36.529548 kernel: apple-sleep 28e080000.sleep-controller: local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON at the wake 0x2ff 0x300 0x300, after its restores 0x2ff 0x3ff 0x3ff (last pass 0, 0 words that didn't follow), now 0x2ff 0x3ff 0x3ff
