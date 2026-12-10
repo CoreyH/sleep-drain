@@ -248,6 +248,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   posted. `patches/pmu-alarm-t600x/` is the PMU RTC alarm for omacom/linux-aurora
   (B2); its README says what's in it and how it was checked.
 - `results/`: raw output of the awake tests.
+- `speakersafetyd-select.conf`: a drop-in for `speakersafetyd.service` (by hand, into
+  `/etc/systemd/system/speakersafetyd.service.d/`): selects the daemon's interface on the sound card as
+  root before it starts, which aurora-silicon/linux's `macaudio` asks for since ea865dc5. Without it the
+  built-in speakers stay locked on `s2rhd`. Not installed by `install.sh`.
 
 ## How changes land
 
