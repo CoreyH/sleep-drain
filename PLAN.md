@@ -82,6 +82,19 @@ as before). The blocks below are superseded where they differ. Next, in order:
   isn't shown by this boot.** Next: a fresh `s2rhd` boot with `atc3_usb=0` written before its first sleep
   (password), then `go 30` until one hangs (12 at least); if one does, the same in a fresh boot with the
   default, as many. Then Pullfrog's two points on #188.
+- **Boot 18 (12-10, 10:55; the eighth form, `atc3_usb=0` written at 10:58 before its first sleep): ten
+  `go 30`, all woke**, ATC3_USB `0x2ff` at each wake over parents at `0x300`, as on 12-08
+  (`results/hd-20261207/boot18-20261210/`). So on 12-10 nothing hangs: 17 of 17 with the write, 20 of 20
+  without it (ten after this boot's cycles, ten in a boot that never cycled the block); on 12-08, 6 of 16
+  sleeps hung (fifth to seventh forms). **The write isn't shown to be a fix, and what differs between the
+  two days isn't known** (the kernel logs of boot 16 and boot 18 show nothing; battery 44-93% then, 20-29%
+  now; the 42 h sleep in between; the image is #15, not #14). Not written up in RESEARCH.md yet.
+- Next: reproduce first. The build that hung in boot 16 (7f7c6a22, kept as
+  `linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst.v7d` in the scratch directory; `main`'s `package.sha256` names it)
+  installed again from the regular boot, the battery charged to about 45-50% and the charger out, then
+  `go 30` 20 s apart, 16 at least. A hang: the same battery level with the eighth form and its default, then
+  with `atc3_usb=0`. No hang: the day's conditions, not the image; then vary the battery level and the time
+  after a hard reset before spending more on the write.
 - **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
   wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
   after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
