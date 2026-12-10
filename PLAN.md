@@ -89,6 +89,13 @@ as before). The blocks below are superseded where they differ. Next, in order:
   sleeps hung (fifth to seventh forms). **The write isn't shown to be a fix, and what differs between the
   two days isn't known** (the kernel logs of boot 16 and boot 18 show nothing; battery 44-93% then, 20-29%
   now; the 42 h sleep in between; the image is #15, not #14). Not written up in RESEARCH.md yet.
+- **12-10, 11:25: 7f7c6a22 is installed again** (from the regular boot, `main` checked out for the
+  installer's hash check; the image on `/boot` has no "lowered for this sleep" string) and `s2rhd` is
+  selected. The eighth form's package is `...pkg.tar.zst.v8a` in the scratch directory; the canonical name
+  holds 7f7c6a22 now, while this branch's `package.sha256` names 64d1dfb1: copy `.v8a` back before
+  installing the eighth form again. The charger is in (27% at 11:24); boot 19 starts at about 45-50%, charger out.
+- A version of the write for upstream raises ATC3_USB after both parents and acts on the poll's result
+  (Pullfrog on #188); the experiment's build isn't changed while the hang can't be reproduced.
 - Next: reproduce first. The build that hung in boot 16 (7f7c6a22, kept as
   `linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst.v7d` in the scratch directory; `main`'s `package.sha256` names it)
   installed again from the regular boot, the battery charged to about 45-50% and the charger out, then
