@@ -70,9 +70,9 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
 - **Every restart lands on the regular kernel unless `s2rhd` is selected first**:
   `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd` (no password; Corey has the command). An Omarchy
   update that runs `update-m1n1` puts the stock loader back: then `arm` refuses until the bundle is
-  installed again, as root from the regular boot: `pkexec /home/corey/src/sleep-drain/ref-loader install
-  --recovery-checked /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20` (the repo's copy
-  by its full path: pkexec doesn't start in the repo, and `/usr/local/bin` has none). If it refuses because
+  installed again, as root from the regular boot: `pkexec /usr/local/bin/ref-loader install
+  --recovery-checked /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20` (`install.sh`
+  puts `ref-loader` there; full paths, since pkexec doesn't start in the repo). If it refuses because
   the kept stock is older than the packages' stock, archive `boot.bin.stock` and remove its record first, as
   on 12-10 (the command is in that day's transcript and in `ref-loader`'s own message).
 - **At the start of a session in such a boot:** `uname -r`; the sleeps since boot (`sleep-drain-report`, the
@@ -88,8 +88,7 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
   hang in A within 16: the bad state didn't outlast the reinstall, write that down and go back to everyday
   use (on the ninth form with `atc3 0` written at each boot, or the seventh installed again).
 - When Omarchy ships a kernel with `apple,t6000-sleep`: the regular kernel is the everyday one again;
-  compare its sleeps with these. **Look before restoring:** `/home/corey/src/sleep-drain/ref-loader status`
-  first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
+  compare its sleeps with these. **Look before restoring:** `ref-loader status` first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
   the recorded bundle", and `ref-loader verify-recipe` matches it), there is nothing to restore, and
   `sleep-test restore` must not run: it would put the older kept copy over the new stock. Archive the kept
   copy and its record instead. Only if the live file is still our bundle: `pkexec
