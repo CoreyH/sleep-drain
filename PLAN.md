@@ -100,6 +100,10 @@ as before). The blocks below are superseded where they differ. Next, in order:
   64d1dfb1, `.v7d` is 7f7c6a22 (**the one on `/boot`**). The installer takes the canonical file and the
   checkout's hash: to install another, copy it over the canonical name and check out a commit whose
   `package.sha256` names it (`main` before #188 for 7f7c6a22).
+  For its next build (Pullfrog's note on the ninth form, not built now): sample ATC3_USB_AON and ATC3_COMMON
+  right before the child's write and put them in the wake's line, so that a wake where a parent stayed
+  down reads differently from one where the child didn't follow with both up (today the line has the three
+  words after the write and the restore's count of words that didn't follow).
 - **Boot 19 (12-10, 12:02; 7f7c6a22 again, kernel #14, the marks on; charger out, 86 to 84%): sixteen
   `go 30`, 20 s apart, all woke**, each with `0x2ff 0x300 0x300` at the wake and the PHY's "resume done"
   (`results/hd-20261207/boot19-20261210/`). So the build that hung 4 times in 10 on 12-08 wakes 16 of 16
