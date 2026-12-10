@@ -14,6 +14,10 @@
 #   sleep-test trace LEVEL   how much the s2rdw or s2rhd kernel traces a dark wake and the sleep after it, 0..3 (its
 #                            pm_dark_level; 0, the kernel's default, nothing). Above 0 the next deep sleep is
 #                            also traced from its start, as a dry run of that level on a sleep that works
+#   sleep-test atc3 0|1      s2rhd's eighth form and later: whether a deep sleep lowers ATC3_USB with the other ports'
+#                            USB domains and raises it at the wake (the kernel's apple_sleep.atc3_usb; 1, its
+#                            default, does). Read once per sleep: for a boot that never cycles the domain, set 0
+#                            before its first sleep. Refused on a kernel without the switch
 #   sleep-test notes         the PMU's scratch rows and the sleep driver's five note bytes, read only
 #   sleep-test status        what this boot is, read only
 #   sleep-test restore       the stock loader back, and no experimental entry selected for the next boot; a
@@ -50,6 +54,7 @@ SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
 LEVEL=/sys/module/kernel/parameters/pm_dark_level
 DRY=/sys/module/kernel/parameters/pm_dark_dry_run
+ATC3=/sys/module/apple_sleep/parameters/atc3_usb
 [[ $(id -u) == 0 ]] || { echo "sleep-test: run through pkexec" >&2; exit 1; }
 # pkexec keeps the caller's umask, and the log is appended to as root: the directory has to be root's alone to write,
 # or the log's name could be somebody's link.
@@ -105,6 +110,10 @@ trace_state() { # the s2rdw kernel's trace switches, if this kernel has them
   [[ -f $LEVEL && -f $DRY ]] || return 1
   echo "level $(cat "$LEVEL"), the next deep sleep a dry run: $(cat "$DRY")"
 }
+atc3_state() { # the ATC3_USB switch of s2rhd's eighth form and later, if this kernel has it: Y or N
+  [[ -f $ATC3 ]] || return 1
+  cat "$ATC3"
+}
 row() { dd if="$1" bs=1 skip=$(($2)) count="$3" 2> /dev/null | xxd -p -c 32 | sed 's/../& /g'; }
 
 case ${1:-} in
@@ -117,6 +126,7 @@ status)
   echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
   echo "wake RTC: $(pmu_rtc || echo none)"
   echo "trace: $(trace_state || echo 'this kernel has none')"
+  echo "atc3: $(st=$(atc3_state) && echo "ATC3_USB lowered for a deep sleep: $st" || echo 'this kernel has no switch')"
   # Unread isn't unset: "none" is said only for an environment that was read.
   if was=$(next_entry 2> /dev/null); then echo "next_entry: ${was:+next_entry=}${was:-none}"; else echo "next_entry: UNKNOWN (GRUB's environment couldn't be read)"; fi
   ;;
@@ -129,6 +139,13 @@ trace)
   [[ $(cat "$LEVEL") == "$2" && $(cat "$DRY") == "$( (($2 > 0)) && echo Y || echo N)" ]] ||
     die "the trace switches read back as: $(trace_state)"
   say "trace: $(trace_state)"
+  ;;
+atc3)
+  [[ $# == 2 && $2 =~ ^[01]$ ]] || { echo "sleep-test atc3 0|1" >&2; exit 2; }
+  atc3_state > /dev/null || die "this kernel has no ATC3_USB switch ($(uname -r))"
+  echo "$2" > "$ATC3" || die "the ATC3_USB switch couldn't be written"
+  [[ $(atc3_state) == "$([[ $2 == 1 ]] && echo Y || echo N)" ]] || die "the ATC3_USB switch reads back as: $(atc3_state)"
+  say "atc3: ATC3_USB lowered for a deep sleep: $(atc3_state)"
   ;;
 notes)
   f=$(nvmem) || { echo "sleep-test: the PMU's nvmem device isn't there" >&2; exit 1; }
@@ -205,7 +222,7 @@ go)
   rtcwake -d "$rtc" -m no -s "$secs" > /dev/null 2>&1 || die "couldn't arm $rtc"
   mark="sleep-test $$-$(date +%s)"
   echo "$mark: writing mem, alarm $secs s on $rtc" > /dev/kmsg
-  say "go $secs: starting ($mark); trace: $(trace_state || echo none)"
+  say "go $secs: starting ($mark); trace: $(trace_state || echo none); atc3: $(atc3_state || echo none)"
   sync
   t0=$(date +%s)
   echo mem > /sys/power/state
@@ -225,7 +242,7 @@ go)
   exit "$rc"
   ;;
 *)
-  echo "usage: sleep-test go SECONDS | arm | trace LEVEL | notes | status | restore" >&2
+  echo "usage: sleep-test go SECONDS | arm | trace LEVEL | atc3 0|1 | notes | status | restore" >&2
   exit 2
   ;;
 esac

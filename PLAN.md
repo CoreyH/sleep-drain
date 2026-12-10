@@ -59,6 +59,37 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** Read this block first; the ones
+below are the record.
+- **The machine:** Corey ran the update at 12:32 (linux-aurora 7.3.0.aurora11, aura b18, Omarchy 4.6.1) and
+  `install.sh` ran on the new kernel at 12:37. aurora11 has no `apple,t6000-sleep`: the regular boot is
+  s2idle, with `off-after` on (25 min). The update replaced `/boot/m1n1/boot.bin`: **the live second stage is
+  the new stock** (964186ec, which `ref-loader verify-recipe` rebuilds), not our bundle, so `sleep-test arm`
+  refuses until `install-direct.sh s2rhd` has run again (it puts the bundle back, keeps the new stock as
+  `boot.bin.stock`, and selects `s2rhd`). Left that way on purpose: no run is planned today. On `/boot`:
+  7f7c6a22 (the seventh form with the marks) as `s2rhd`, and `s2rdw`.
+- **The hang:** located on 12-08 (record 0x71, mark 0x30), 6 of 16 sleeps that day; none in 53 on 12-10 on
+  three builds, 7f7c6a22 among them. The ATC3_USB write is untested. The ninth form (c7d86462) is built,
+  never run.
+- **The next test session** (Corey at the Mac for about 30 min, two restarts, one password):
+  1. From the regular boot: `pkexec bash /home/corey/src/sleep-drain/direct/install-direct.sh s2rhd` with
+     `main` checked out (the canonical package and `package.sha256` are the ninth form's): the ninth form,
+     the bundle, the helper with `atc3`, `s2rhd` selected. Restart.
+  2. Boot A, the write off: `pkexec /usr/local/lib/sleep-drain/sleep-test atc3 0` before the first sleep (no
+     password), names, syms, status, notes, then `go 30` 20 s apart, 16 at least, the notes after each.
+  3. No hang in A: the day is like 12-10. In the same boot, no restart: `pkexec
+     /usr/local/lib/sleep-drain/sleep-test atc3 1` and four more `go 30`, to see the ninth form's own line
+     ("raised after both parents: wait 0, word 0x3ff" is what's expected), and stop: nothing to compare.
+  4. A hang in A (record 0x71, mark 0x30 expected): that day is the day. The hang's restart comes up on the
+     regular kernel (the installer's selection was boot A's, once): read the record there, then alternate
+     fresh boots, B (default, the write on) and A, 16 sleeps or the first hang each, at least two of each.
+     **Before every one of those restarts: `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd`** (from
+     the regular boot after a hang, from the test boot after a clean run), and in the new boot check
+     `uname -r` reads `7.3.0-s2rhd` before anything else. Only then say what the write does.
+- Also open: what was different on 12-08 (asked Corey 12-10); `s2rmn` (what ships) untested; the report
+  upstream (the device, the phase, the access, both days' counts) needs Corey's OK and is better with step
+  4's answer; the older items at the end of the block of 12-08 15:00.
+
 **2026-12-08, 15:55: boot 16 named the access; the eighth form tries a fix** (RESEARCH.md, "Boot 16"). Four
 sleeps woke, the fifth hung with record 0x71, mark 0x30: `1303000000.phy`'s resume at its first access to the
 pipehandler block, all three power words on. The sleep driver lowers ATC0-2_USB for a deep sleep and not

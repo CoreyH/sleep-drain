@@ -99,13 +99,14 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   let's just run the experimental kernel and hope for the best"). `sleep-test`
   is installed root-owned as `/usr/local/lib/sleep-drain/sleep-test`, and a
   polkit rule (`49-sleep-drain-sleep-test.rules`) lets this Mac's owner run that
-  one program through pkexec without a password. It does six fixed things and
+  one program through pkexec without a password. It does seven fixed things and
   takes no path: `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
   kernel's plain entry for the next boot), `trace LEVEL` (how much `s2rdw` or `s2rhd` traces, 0 to 3; 0 is its default,
-  and above 0 the next deep sleep is a dry run of that level), `notes`, `status`, `restore` (the
+  and above 0 the next deep sleep is a dry run of that level), `atc3 0|1` (the eighth form's switch, below: whether a deep sleep lowers ATC3_USB;
+  read once per sleep, so 0 goes in before a boot's first sleep), `notes`, `status`, `restore` (the
   stock loader back, nothing selected). The experimental kernels are a fixed
   list of names in the helper (`s2rpr`, the PR; `s2rcf`, its author's test
   branch; `s2rdw`, that branch with our dark-wake patch, `results/dw-20261203/`;
