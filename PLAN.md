@@ -77,11 +77,15 @@ below are the record.
      the bundle, the helper with `atc3`, `s2rhd` selected. Restart.
   2. Boot A, the write off: `pkexec /usr/local/lib/sleep-drain/sleep-test atc3 0` before the first sleep (no
      password), names, syms, status, notes, then `go 30` 20 s apart, 16 at least, the notes after each.
-  3. No hang in A: the day is like 12-10. One `atc3 1` boot of 4 sleeps to see the ninth form's own line
-     ("raised after both parents: wait 0, word 0x3ff" is what's expected) and stop: nothing to compare.
-  4. A hang in A (record 0x71, mark 0x30 expected): that day is the day. Alternate fresh boots, B (default,
-     the write on) and A, 16 sleeps or the first hang each, at least two of each; `sleep-test arm s2rhd`
-     before each restart. Only then say what the write does.
+  3. No hang in A: the day is like 12-10. In the same boot, no restart: `pkexec
+     /usr/local/lib/sleep-drain/sleep-test atc3 1` and four more `go 30`, to see the ninth form's own line
+     ("raised after both parents: wait 0, word 0x3ff" is what's expected), and stop: nothing to compare.
+  4. A hang in A (record 0x71, mark 0x30 expected): that day is the day. The hang's restart comes up on the
+     regular kernel (the installer's selection was boot A's, once): read the record there, then alternate
+     fresh boots, B (default, the write on) and A, 16 sleeps or the first hang each, at least two of each.
+     **Before every one of those restarts: `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd`** (from
+     the regular boot after a hang, from the test boot after a clean run), and in the new boot check
+     `uname -r` reads `7.3.0-s2rhd` before anything else. Only then say what the write does.
 - Also open: what was different on 12-08 (asked Corey 12-10); `s2rmn` (what ships) untested; the report
   upstream (the device, the phase, the access, both days' counts) needs Corey's OK and is better with step
   4's answer; the older items at the end of the block of 12-08 15:00.
