@@ -94,8 +94,12 @@ as before). The blocks below are superseded where they differ. Next, in order:
   selected. The eighth form's package is `...pkg.tar.zst.v8a` in the scratch directory; the canonical name
   holds 7f7c6a22 now, while this branch's `package.sha256` names 64d1dfb1: copy `.v8a` back before
   installing the eighth form again. The charger is in (27% at 11:24); boot 19 starts at about 45-50%, charger out.
-- A version of the write for upstream raises ATC3_USB after both parents and acts on the poll's result
-  (Pullfrog on #188); the experiment's build isn't changed while the hang can't be reproduced.
+- **The ninth form is built (12-10, 12:22, package c7d86462), not installed**: ATC3_USB raised after both
+  parents, the wait's result in the wake's line (Pullfrog on #188). The packages in the scratch directory:
+  the canonical name and `.v9a` are c7d86462 (what this branch's `package.sha256` names), `.v8a` is
+  64d1dfb1, `.v7d` is 7f7c6a22 (**the one on `/boot`**). The installer takes the canonical file and the
+  checkout's hash: to install another, copy it over the canonical name and check out a commit whose
+  `package.sha256` names it (`main` before #188 for 7f7c6a22).
 - **Boot 19 (12-10, 12:02; 7f7c6a22 again, kernel #14, the marks on; charger out, 86 to 84%): sixteen
   `go 30`, 20 s apart, all woke**, each with `0x2ff 0x300 0x300` at the wake and the PHY's "resume done"
   (`results/hd-20261207/boot19-20261210/`). So the build that hung 4 times in 10 on 12-08 wakes 16 of 16
@@ -105,10 +109,11 @@ as before). The blocks below are superseded where they differ. Next, in order:
   the write can't be tested until the hang shows again. Installed now: 7f7c6a22; nothing selected.
 - What happens next (decided 12-10, 12:20): no more runs to reproduce it today. (1) Ask Corey what was
   different on 12-08 (place, anything in the HDMI or SD slot, the Power-Z meter and charger of that
-  morning). (2) Close Pullfrog's point on #188 in the patch (ATC3_USB raised after both parents, the poll's
-  result logged), built but not installed until there is a hang to test it against. (3) Read what
-  linux-aurora 7.3.0.aurora11 and aura b18 bring before Corey's Omarchy update; after it, the bundle again
-  if the loader was replaced. (4) A build with the marks stays the test kernel for ordinary sleeps: the
+  morning). (2) Done: the ninth form, above; it gets installed on the day a hang shows, to test against. (3) Corey's Omarchy update (34 packages; told 12-10 to go ahead, from the regular boot):
+  linux-aurora 7.3.0.aurora11 (built 12-06) has `apple-sleep` for t8103, t8122, t8132, t8140, t8142,
+  t6041 and t6050 and **not for t6000**, so this Mac stays on s2idle with it; aura b17 to b18 probably
+  replaces `/boot/m1n1/boot.bin`: after the update, `install-direct.sh` again for the bundle (password),
+  and `install.sh` on the new kernel. (4) A build with the marks stays the test kernel for ordinary sleeps: the
   next hang, whenever it comes, leaves record 0x71, and that day is the day to alternate fresh boots with
   and without the write.
 (The paragraph below is the plan as it stood before boot 19.)

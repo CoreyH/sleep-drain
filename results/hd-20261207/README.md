@@ -167,3 +167,14 @@ RESEARCH.md, "The PR's head of 12-07 with the trace, on a bundle of its own", sa
   ATC3_USB_AON: one new write to a PMGR power word on the way in and one at the wake.
   `apple_sleep.atc3_usb=0` skips both; the wake's line says which ("lowered for this sleep: N"). The kernel
   image differs. Its package is 64d1dfb1.
+- Since 12-10, 12:22, its ninth form (RESEARCH.md, "Boots 17 and 18"; Pullfrog on #188): the wake raises
+  ATC3_USB once, after `t6000_domains_restore()` has ATC3_COMMON back (ATC3_USB_AON is back in the table's
+  loop before), not in that loop, and keeps the wait's result: the wake's line says "raised after both
+  parents: wait N, word W" (0: the word followed within 5 ms; -110: it didn't). Its package is c7d86462.
+  **Built, never installed or run**: what ran on 12-10 is 64d1dfb1 (boots 17 and 18) and 7f7c6a22 (boot
+  19, the one on `/boot`).
+- `boot17-20261208/`, `boot18-20261210/`, `boot19-20261210/`: 12-10's runs, none of which hung. Boot 17
+  (64d1dfb1): the wake from 42 h of sleep (`debug-boot17-long-sleep.txt`), sixteen `go 30` with the write,
+  ten with it off (`c1` to `c10`, `boot17-control.txt`). Boot 18 (64d1dfb1, the write off before the first
+  sleep, `boot18-control.txt`): ten. Boot 19 (7f7c6a22): sixteen. Each run's output, the notes after it and
+  the wake's "local debug" lines.

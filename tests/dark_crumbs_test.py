@@ -1047,7 +1047,7 @@ def phase_checks(tmp, exe, written, hrow, text):
           and "static inline bool apple_sleep_dark_words(u8 out[2])\n{\n\tout[0] = out[1] = 0;\n\treturn false;\n}\n"
               in added_lines(HEAD_PATCH, "include/linux/soc/apple/sleep.h") and "\tout[0] = w[0];\n\tout[1] = FIELD_GET(PS_ACTUAL, w[1]) << 4 | "
               "FIELD_GET(PS_ACTUAL, w[2]);\n" in wfn
-          and not re.search(r"\bwrite[lq]\(", t6k[t6k.index("static void t6000_atc3_words("):].split("static void t6000_sleep_wake(")[0])
+          and not re.search(r"\bwrite[lq]\(", fn[:fn.index("\n}\n")])
           and "write" not in wfn,
           "seventh form: the sleep driver's two readers of ATC3_USB, ATC3_USB_AON and ATC3_COMMON (the wake's sample and "
           "the record's) write none of them", "")
@@ -1065,12 +1065,22 @@ def phase_checks(tmp, exe, written, hrow, text):
           and "\tt->aon_atc3_usb = READ_ONCE(sleep_atc3_usb);\n\tfor (i = 0; i < ARRAY_SIZE(t6000_aon_commit_off); i++)\n"
               "\t\tt->aon_saved[i] = readl(" in side
           and "\t\tif (" + skip + " && !t->aon_atc3_usb)\n\t\t\tcontinue;\n\t\twritel(t6000_aon_commit_off[i].value,\n" in side
-          and "\t\t\tif (" + skip + " &&\n\t\t\t    !t->aon_atc3_usb)\n\t\t\t\tcontinue;\n"
+          # the ninth form: the wake's table loop leaves the entry out whatever the switch says, and the word is
+          # written once after t6000_domains_restore() (so after ATC3_COMMON), only for a sleep that lowered it,
+          # with the wait's result kept for the log
+          and "\t\t\tif (" + skip + ") {\n\t\t\t\tt->atc3_usb_raise = t->aon_atc3_usb;\n\t\t\t\tcontinue;\n\t\t\t}\n"
               "\t\t\twritel(saved & ~(PS_FLAGS | PS_ACTUAL), reg);\n" in side
-          and t6k.count("sleep_atc3_usb") == 3 and t6k.count("aon_atc3_usb") == 5
-          and "ATC3_USB (lowered for this sleep: %d)" in t6k,
-          "eighth form: ATC3_USB is in the commit's table before the first _USB_AON entry (so before its parent), the switch is read once at the save, and "
-          "both of the entry's writes (the commit's, the wake's) are skipped with it off", "")
+          and re.search(r"\tt6000_domains_restore\(\);\n(\t[^\n]*\n)*?\tt->atc3_usb_ret = 0;\n\tt->atc3_usb_after = 0;\n"
+                        r"\tif \(t->atc3_usb_raise\) \{\n\t\tvoid __iomem \*reg = s->ps_aon \+ T6000_PS_AON_ATC3_USB;\n", side)
+          and "\t\tt->atc3_usb_raise = false;\n\t\twritel(saved & ~(PS_FLAGS | PS_ACTUAL), reg);\n"
+              "\t\tt->atc3_usb_ret = readl_poll_timeout_atomic(reg, val,\n" in t6k
+          and len(re.findall(r"\bwritel\([^;]*;", t6k[t6k.index("\tt->atc3_usb_ret = 0;"):t6k.index("\t\tt->atc3_usb_after = val;")])) == 1
+          and t6k.count("sleep_atc3_usb") == 3 and t6k.count("aon_atc3_usb") == 5 and t6k.count("atc3_usb_raise") == 4
+          and "ATC3_USB (lowered for this sleep: %d; raised after both parents: wait %d, word %#x)" in t6k
+          and "\t\t\t t->aon_atc3_usb, t->atc3_usb_ret, t->atc3_usb_after,\n" in t6k,
+          "eighth and ninth forms: ATC3_USB is in the commit's table before the first _USB_AON entry (so before its parent), "
+          "the switch is read once at the save and skips the commit's write, and the wake raises the word once, after "
+          "both parents, only for a sleep that lowered it", "")
     sus = added_lines(HEAD_PATCH, "kernel/power/suspend.c")
     calls = ["error = dpm_suspend_late(PMSG_SUSPEND);", "error = dpm_suspend_noirq(PMSG_SUSPEND);", "dpm_resume_noirq(PMSG_RESUME);",
              "dpm_resume_early(PMSG_RESUME);", "error = dpm_suspend_start(PMSG_SUSPEND);", "dpm_resume_end(PMSG_RESUME);"]

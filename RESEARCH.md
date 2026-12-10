@@ -5472,8 +5472,11 @@ The eighth form (package 64d1dfb1, kernel "#15 ... Dec 8 15:53:18"), installed 1
   Mac. In all 17 wakes with the write the word read `0x3ff` after `t6000_domains_restore()` (so it had
   followed by then, with both parents on), and `apple_pmgr_ps_resume_noirq()` writes its target again
   before the PHY resumes and logs "Failed to reach power state" if the word doesn't follow: no such line
-  in either boot. A version for upstream would raise it after both parents and act on the poll; this
-  build is the experiment and isn't changed while the hang can't be reproduced.
+  in either boot. What the 17 wakes don't say is whether the loop's own 5 ms wait ran out before
+  ATC3_COMMON was back (Pullfrog, again). **The ninth form** (package c7d86462, 12-10 12:22, built and not
+  installed) answers in the patch: the table's loop leaves ATC3_USB out at the wake, the word is written
+  once after `t6000_domains_restore()`, and the wait's result and the word are in the wake's line. It
+  hasn't run.
 
 ### Boot 16: the hang is the PHY's first access to the pipehandler block; the sleep driver lowers ATC0-2's USB domain and not ATC3's; the eighth form lowers it (2026-12-08, 15:47)
 

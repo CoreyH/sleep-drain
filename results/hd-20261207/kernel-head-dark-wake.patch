@@ -888,7 +888,7 @@ index f09161f6b081..29519b639470 100644
              return;
          }
 diff --git i/drivers/soc/apple/sleep-t6000.h w/drivers/soc/apple/sleep-t6000.h
-index d3fb021fbedd..1bb9e134d60b 100644
+index d3fb021fbedd..bcd4a5cc3d2c 100644
 --- i/drivers/soc/apple/sleep-t6000.h
 +++ w/drivers/soc/apple/sleep-t6000.h
 @@ -202,6 +202,7 @@
@@ -899,7 +899,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  
  /* PS word fields the core doesn't name, as pmgr-pwrstate has them */
  #define T6000_PS_RESET			BIT(31)
-@@ -445,6 +446,13 @@ static const struct {
+@@ -445,6 +446,14 @@ static const struct {
  	{ T6000_PS_AON_ATC0_USB,     T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
  	{ T6000_PS_AON_ATC2_USB,     T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
  	{ T6000_PS_AON_ATC1_USB,     T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
@@ -908,12 +908,13 @@ index d3fb021fbedd..1bb9e134d60b 100644
 +	 * below and it kept its target of on through the sleep: the HDMI path's PHY then stood at its
 +	 * first access to the pipehandler block in one wake of a few (record 0x71, mark 0x30).
 +	 * apple_sleep.atc3_usb=0 leaves it alone (its write at the commit and at the wake are skipped).
++	 * Since the ninth form the wake raises it after ATC3_COMMON too, not in this table's loop.
 +	 */
 +	{ T6000_PS_AON_ATC3_USB,     T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
  	{ T6000_PS_AON_ATC0_USB_AON, T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
  	{ T6000_PS_AON_ATC2_USB_AON, T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
  	{ T6000_PS_AON_ATC1_USB_AON, T6000_PS_WORD(false, 0, PS_FLAGS, 0) },
-@@ -452,6 +460,10 @@ static const struct {
+@@ -452,6 +461,10 @@ static const struct {
  	{ T6000_PS_AON_MSG,          T6000_PS_WORD(false, 0, T6000_PS_WAS_CLKGATED, 0) },
  };
  
@@ -924,11 +925,15 @@ index d3fb021fbedd..1bb9e134d60b 100644
  /* Non-AON PMGR domains programmed into their sequencer commit state before the S2R timer */
  static const struct {
  	u8 block;
-@@ -576,6 +588,11 @@ static struct t6000_sleep {
+@@ -576,6 +589,15 @@ static struct t6000_sleep {
  
  	u32 aon_saved[ARRAY_SIZE(t6000_aon_commit_off)];
  	bool aon_saved_valid;
 +	bool aon_atc3_usb;	/* local debug: this sleep lowers ATC3_USB too */
++	/* local debug: its own restore at the wake, after both parents: the poll's result and the word then */
++	bool atc3_usb_raise;
++	int atc3_usb_ret;
++	u32 atc3_usb_after;
 +	/* local debug: ATC3_USB, ATC3_USB_AON, ATC3_COMMON before the wake's restores and after */
 +	u32 atc3_words[2][3];
 +	unsigned int atc3_passes, atc3_stuck;
@@ -936,7 +941,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  
  	u32 sep_pg_saved;
  	bool sep_pg_cleared;
-@@ -1342,6 +1359,7 @@ static void t6000_sleep_prepare_regs(struct apple_sleep *s)
+@@ -1342,6 +1364,7 @@ static void t6000_sleep_prepare_regs(struct apple_sleep *s)
  	t6000_wdt_arm(s, 100);
  	sleep_note(s, 0x70);
  
@@ -944,7 +949,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  	for (i = 0; i < ARRAY_SIZE(t6000_aon_commit_off); i++)
  		t->aon_saved[i] = readl(s->ps_aon + t6000_aon_commit_off[i].offset);
  	t->aon_saved_valid = true;
-@@ -1529,9 +1547,12 @@ static void t6000_commit_late_state(struct apple_sleep *s)
+@@ -1529,9 +1552,12 @@ static void t6000_commit_late_state(struct apple_sleep *s)
  	writel(T6000_PS_WORD(true, 0xf, 0, 0xf), t->ps_east + T6000_PS_EAST_SIO);
  	udelay(2000);
  
@@ -958,7 +963,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  
  	for (i = 0; i < ARRAY_SIZE(t6000_ps_commit_state); i++)
  		writel(t6000_ps_commit_state[i].value,
-@@ -1750,6 +1771,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+@@ -1750,6 +1776,8 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
  	t6000_nco_enable();
  
  	sleep_note(s, 0x7a);
@@ -967,7 +972,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  	t6000_wdt_arm(s, 125);
  
  	/* 10. Final PMGR, clock, fabric p-state and SIO state for the S2R sequencer */
-@@ -1766,10 +1789,22 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
+@@ -1766,10 +1794,22 @@ static void t6000_sleep_commit_regs(struct apple_sleep *s)
  
  	/* 12. Every interrupt line masked here, so the timer's is the last write */
  	t6000_aic_mask_all();
@@ -991,7 +996,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  static void t6000_sleep_wake(struct apple_sleep *s)
  {
  	struct t6000_sleep *t = &t6000_sleep;
-@@ -1777,7 +1812,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+@@ -1777,7 +1817,7 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  	u32 val;
  	u64 qval;
  
@@ -1000,7 +1005,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  	/* For the rest of the wake, until .finish puts WD1 back */
  	t6000_wdt_arm(s, T6000_WDT_WAKE_SECS);
  
-@@ -1841,6 +1876,12 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+@@ -1841,6 +1881,12 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  		}
  		t->late_state_saved = false;
  	}
@@ -1013,7 +1018,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  
  	/*
  	 * The complexes' targets. AFR's was already 0 when the commit read it, after the GPU's
-@@ -1913,12 +1954,16 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+@@ -1913,12 +1959,18 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  		t->zeros_done = false;
  	}
  
@@ -1024,16 +1029,38 @@ index d3fb021fbedd..1bb9e134d60b 100644
  			void __iomem *reg = s->ps_aon + t6000_aon_commit_off[i].offset;
  			u32 saved = t->aon_saved[i];
  
-+			if (t6000_aon_commit_off[i].offset == T6000_PS_AON_ATC3_USB &&
-+			    !t->aon_atc3_usb)
++			/* ATC3_USB: below, once ATC3_COMMON is back too (the ninth form) */
++			if (t6000_aon_commit_off[i].offset == T6000_PS_AON_ATC3_USB) {
++				t->atc3_usb_raise = t->aon_atc3_usb;
 +				continue;
++			}
  			writel(saved & ~(PS_FLAGS | PS_ACTUAL), reg);
  			readl_poll_timeout_atomic(reg, val,
  						  FIELD_GET(PS_ACTUAL, val) ==
-@@ -1929,6 +1974,10 @@ static void t6000_sleep_wake(struct apple_sleep *s)
+@@ -1929,6 +1981,30 @@ static void t6000_sleep_wake(struct apple_sleep *s)
  
  	/* Every other PMGR domain that was on, back on */
  	t6000_domains_restore();
++	/*
++	 * local debug (the ninth form): ATC3_USB after both of its parents, ATC3_USB_AON in the loop
++	 * above and ATC3_COMMON just now, and what the wait for it said.
++	 */
++	t->atc3_usb_ret = 0;
++	t->atc3_usb_after = 0;
++	if (t->atc3_usb_raise) {
++		void __iomem *reg = s->ps_aon + T6000_PS_AON_ATC3_USB;
++		u32 saved = 0;
++
++		for (i = 0; i < ARRAY_SIZE(t6000_aon_commit_off); i++)
++			if (t6000_aon_commit_off[i].offset == T6000_PS_AON_ATC3_USB)
++				saved = t->aon_saved[i];
++		t->atc3_usb_raise = false;
++		writel(saved & ~(PS_FLAGS | PS_ACTUAL), reg);
++		t->atc3_usb_ret = readl_poll_timeout_atomic(reg, val,
++							    FIELD_GET(PS_ACTUAL, val) ==
++							    FIELD_GET(PS_TARGET, saved), 1, 5000);
++		t->atc3_usb_after = val;
++	}
 +	t6000_atc3_words(s, t->atc3_words[1]);
 +	t->atc3_passes = t->domain_pass;
 +	t->atc3_stuck = t->domains_stuck;
@@ -1041,7 +1068,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  
  	/* The PMP's address filter and reset vector, before its driver restarts it */
  	for (i = 0; t->pmp_dapf && i < t->pmp_dapf_n; i++) {
-@@ -2023,6 +2072,18 @@ static void t6000_sleep_finish(struct apple_sleep *s)
+@@ -2023,6 +2099,18 @@ static void t6000_sleep_finish(struct apple_sleep *s)
  		t6000_wdt_arm(s, T6000_WDT_RESUME_SECS);
  
  	t6000_report_incomplete(s);
@@ -1051,8 +1078,8 @@ index d3fb021fbedd..1bb9e134d60b 100644
 +
 +		t->atc3_read = false;
 +		t6000_atc3_words(s, now);
-+		dev_info(s->dev, "local debug: ATC3_USB (lowered for this sleep: %d), ATC3_USB_AON, ATC3_COMMON at the wake %#x %#x %#x, after its restores %#x %#x %#x (last pass %u, %u words that didn't follow), now %#x %#x %#x\n",
-+			 t->aon_atc3_usb,
++		dev_info(s->dev, "local debug: ATC3_USB (lowered for this sleep: %d; raised after both parents: wait %d, word %#x), ATC3_USB_AON, ATC3_COMMON at the wake %#x %#x %#x, after its restores %#x %#x %#x (last pass %u, %u words that didn't follow), now %#x %#x %#x\n",
++			 t->aon_atc3_usb, t->atc3_usb_ret, t->atc3_usb_after,
 +			 t->atc3_words[0][0], t->atc3_words[0][1], t->atc3_words[0][2],
 +			 t->atc3_words[1][0], t->atc3_words[1][1], t->atc3_words[1][2],
 +			 t->atc3_passes, t->atc3_stuck, now[0], now[1], now[2]);
@@ -1060,7 +1087,7 @@ index d3fb021fbedd..1bb9e134d60b 100644
  	if (t->dcs_floors) {
  		dev_dbg(s->dev, "T6000: minimum state cleared in %u dcs power words at the first sleep\n",
  			t->dcs_floors);
-@@ -2070,13 +2131,34 @@ static const struct apple_sleep_ops t6000_sleep_ops = {
+@@ -2070,13 +2158,34 @@ static const struct apple_sleep_ops t6000_sleep_ops = {
  	.cpu_restore   = t6000_sleep_cpu_restore,
  };
  
