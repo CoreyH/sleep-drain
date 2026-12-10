@@ -70,17 +70,30 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
 - **Every restart lands on the regular kernel unless `s2rhd` is selected first**:
   `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd` (no password; Corey has the command). An Omarchy
   update that runs `update-m1n1` puts the stock loader back: then `arm` refuses until the bundle is
-  installed again (`ref-loader install --recovery-checked ~/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20`;
-  if the kept stock is older than the packages' again, archive it and its record first, as on 12-10).
+  installed again, as root from the regular boot: `pkexec /home/corey/src/sleep-drain/ref-loader install
+  --recovery-checked /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20` (the repo's copy
+  by its full path: pkexec doesn't start in the repo, and `/usr/local/bin` has none). If it refuses because
+  the kept stock is older than the packages' stock, archive `boot.bin.stock` and remove its record first, as
+  on 12-10 (the command is in that day's transcript and in `ref-loader`'s own message).
 - **At the start of a session in such a boot:** `uname -r`; the sleeps since boot (`sleep-drain-report`, the
   journal's "back from sleep" lines and each wake's "local debug" lines); save `dark-crumbs names` and `syms`
   and the notes to the scratch directory early, since a hang's record needs that boot's names.
 - **If Corey reports a restart they didn't ask for** (the disk password instead of their session): that boot
   is the regular kernel. `sleep-test notes`, `dark-crumbs decode` with the last saved names; `journalctl -b -1`
-  for the last sleep. Record 0x71, mark 0x30 again: that day is the day, step 4 of the session below (the
-  ninth form installed from that regular boot, fresh boots alternating `atc3 0` and the default).
-- When Omarchy ships a kernel with `apple,t6000-sleep`: `sleep-test restore` (the stock loader back) and the
-  regular kernel is the everyday one again; compare its sleeps with these.
+  for the last sleep. Record 0x71, mark 0x30 again: that day is a day on which the hang shows, **seen on the
+  seventh form** (it says nothing yet about the ninth). Then, in order: (a) from that regular boot, the
+  session's step 1 below (the installer with `main` checked out: the ninth form, the helper with `atc3`,
+  `s2rhd` selected); (b) its step 2, boot A with `atc3 0`, which has to hang too before anything is compared
+  (the control on the build under test); (c) only after a hang in A, step 4's alternation of B and A. No
+  hang in A within 16: the bad state didn't outlast the reinstall, write that down and go back to everyday
+  use (on the ninth form with `atc3 0` written at each boot, or the seventh installed again).
+- When Omarchy ships a kernel with `apple,t6000-sleep`: the regular kernel is the everyday one again;
+  compare its sleeps with these. **Look before restoring:** `/home/corey/src/sleep-drain/ref-loader status`
+  first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
+  the recorded bundle", and `ref-loader verify-recipe` matches it), there is nothing to restore, and
+  `sleep-test restore` must not run: it would put the older kept copy over the new stock. Archive the kept
+  copy and its record instead. Only if the live file is still our bundle: `pkexec
+  /usr/local/lib/sleep-drain/sleep-test restore`, then `verify-recipe` to see the stock is the packages'.
 - **Boot 20 (12-10, 12:54) is the first everyday boot**; names, syms, status and notes are in the scratch
   directory (`*-boot20*`; the row still holds boot 16's record, `65 f1 30 ff ff`, and the notes' count starts
   from 0x10 until this boot's first sleep).
