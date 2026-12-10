@@ -114,8 +114,9 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
   in that boot; without it the daemon gets EPERM and panics at start ("Could not lock elem Speaker Volume
   Unlock"; the kernel: "refused: not selected"), nine times, in every `s2rhd` boot up to boot 20. The
   drop-in `speakersafetyd-select.conf` (installed by hand as
-  `/etc/systemd/system/speakersafetyd.service.d/60-select-volume-unlock.conf`; not by `install.sh`) makes
-  that write before the daemon starts. With it: "Speaker Volume Unlock selected by the administrator",
+  `/etc/systemd/system/speakersafetyd.service.d/60-select-volume-unlock.conf`; not by `install.sh`; after copying it, as root: `systemctl
+  daemon-reload`, `systemctl reset-failed speakersafetyd.service` (the unit is at its start limit by then)
+  and `systemctl restart speakersafetyd.service`) makes that write before the daemon starts. With it: "Speaker Volume Unlock selected by the administrator",
   "Speaker volumes unlocked", the daemon stays up, and a test tone ran through the speaker chain (the
   daemon's "Sample rate: 48000", as on the regular kernel). Not yet seen: that it holds from a cold boot
   (look at the next restart), and Corey hearing it. The speaker sink was in PipeWire all along (the
