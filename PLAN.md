@@ -59,8 +59,65 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** Read this block first; the ones
-below are the record.
+**2026-12-10, 13:05: the test kernel is the everyday kernel from now on, at Corey's wish.** Asked whether
+more sessions are worth it, Corey chose: "maybe we should run the test kernel instead and I use the computer
+like normal with that and if something breaks, _then_ we spring into action?" Read this block first.
+- **What runs:** `s2rhd` as 7f7c6a22 (the seventh form: the marks and records, **no ATC3_USB write**, what
+  upstream's driver does today), through our bundle (9886c033), which went back at 13:00 over the update's
+  stock loader. The kept stock was the pre-update one and `ref-loader` refused it: it is archived as
+  `/var/lib/sleep-drain/ref-loader/old-stock-fea612dd.bin`, and today's stock (964186ec) is
+  `boot.bin.stock`. A lid close is a deep sleep; `off-after` and `sleep-guard` stand down there.
+- **Every restart lands on the regular kernel unless `s2rhd` is selected first**:
+  `pkexec /usr/local/lib/sleep-drain/sleep-test arm s2rhd` (no password; Corey has the command). An Omarchy
+  update that runs `update-m1n1` puts the stock loader back: then `arm` refuses until the bundle is
+  installed again, as root from the regular boot: `pkexec /usr/local/bin/ref-loader install
+  --recovery-checked /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20` (`install.sh`
+  puts `ref-loader` there; full paths, since pkexec doesn't start in the repo). If it refuses because
+  the kept stock is older than the packages' stock, archive `boot.bin.stock` and remove its record first, as
+  on 12-10 (the command is in that day's transcript and in `ref-loader`'s own message).
+- **At the start of a session in such a boot:** `uname -r`; the sleeps since boot (`sleep-drain-report`, the
+  journal's "back from sleep" lines and each wake's "local debug" lines); save `dark-crumbs names` and `syms`
+  and the notes to the scratch directory early, since a hang's record needs that boot's names.
+- **If Corey reports a restart they didn't ask for** (the disk password instead of their session): that boot
+  is the regular kernel. `sleep-test notes`, `dark-crumbs decode` with the last saved names; `journalctl -b -1`
+  for the last sleep. Record 0x71, mark 0x30 again: that day is a day on which the hang shows, **seen on the
+  seventh form** (it says nothing yet about the ninth). Then, in order: (a) from that regular boot, the
+  session's step 1 below (the installer with `main` checked out: the ninth form, the helper with `atc3`,
+  `s2rhd` selected); (b) its step 2, boot A with `atc3 0`, which has to hang too before anything is compared
+  (the control on the build under test); (c) only after a hang in A, step 4's alternation of B and A. No
+  hang in A within 16: the bad state didn't outlast the reinstall, write that down and go back to everyday
+  use on the ninth form with `atc3 0` written at each boot.
+- **What a hang means depends on the boot it happened in, so each everyday boot's `status` is saved**
+  (`status-bootN.txt`: `uname -v`'s build number is in the journal's first line, #14 for the seventh form;
+  the helper's `atc3:` line says the switch, or that the kernel has none). After a hang, read that boot's
+  file first: the seventh form, or the ninth with the switch N: a hang without the write, and on the ninth
+  it already is boot A's hang, so (c) follows with no reinstall. The ninth with the switch Y: a hang with
+  the write on, which alone says the write doesn't prevent it. A boot whose switch wasn't saved before its
+  first sleep counts for neither.
+- When Omarchy ships a kernel with `apple,t6000-sleep`: the regular kernel is the everyday one again;
+  compare its sleeps with these. **Look before restoring:** `ref-loader status` first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
+  the recorded bundle", and `ref-loader verify-recipe` matches it), there is nothing to restore, and
+  `sleep-test restore` must not run: it would put the older kept copy over the new stock. Archive the kept
+  copy and its record instead. If the live file is still our bundle, compare before writing anything: the
+  sha256 `ref-loader verify-recipe` prints for "rebuilt from the installed inputs" against the kept stock's
+  (`ref-loader status`'s `boot.bin.stock` line). The same: `pkexec /usr/local/lib/sleep-drain/sleep-test
+  restore`, then `verify-recipe` once more, which must say "match". Different (the packages changed since
+  the stock was kept): don't restore the kept copy; `pkexec /usr/sbin/update-m1n1` writes the packages' own
+  stock over the bundle, `verify-recipe` must then say "match", and the stale kept copy and its record are
+  archived as on 12-10.
+- **Boot 20 (12-10, 12:54) is the first everyday boot**; names, syms, status and notes are in the scratch
+  directory (`*-boot20*`; the row still holds boot 16's record, `65 f1 30 ff ff`, and the notes' count starts
+  from 0x10 until this boot's first sleep).
+- **The built-in speakers don't work on `s2rhd`**, in this boot and in every `s2rhd` boot before it:
+  `speakersafetyd` 3.0.0 panics at start ("Could not lock elem Speaker Volume Unlock ... Operation not
+  permitted"; the kernel: "Speaker Volume Unlock refused: not selected on Speaker Protection Interface"), so
+  PipeWire has the headphone sink alone. The regular kernels (aurora4, aurora11) start it fine: the head's
+  `macaudio` wants a newer daemon. Not ours to fix here. The camera (`/dev/video0`, the ISP), the microphone
+  source, WiFi and Bluetooth are there; none tried in a call. For a call that needs the speakers: a plain
+  restart (the regular kernel), and `arm` again afterwards.
+
+**2026-12-10, 12:45: after Omarchy's update; where the hang work stands.** The record of that hour; the block
+above supersedes its "left that way on purpose".
 - **The machine:** Corey ran the update at 12:32 (linux-aurora 7.3.0.aurora11, aura b18, Omarchy 4.6.1) and
   `install.sh` ran on the new kernel at 12:37. aurora11 has no `apple,t6000-sleep`: the regular boot is
   s2idle, with `off-after` on (25 min). The update replaced `/boot/m1n1/boot.bin`: **the live second stage is
