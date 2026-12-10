@@ -72,7 +72,16 @@ as before). The blocks below are superseded where they differ. Next, in order:
   ATC3_USB `0x300` at the wake, `0x3ff` after the restores, the PHY's "resume done". Records in
   `results/hd-20261207/boot17-20261208/`. Not written up in RESEARCH.md yet. Open on PR #188: Pullfrog's P1
   (the wake raises ATC3_USB before ATC3_COMMON is back and doesn't check the poll) and its note on the test's
-  "read only" count. Next: the control in this boot (`atc3_usb=0`, runs until one hangs), then those two.
+  "read only" count.
+- **The control in boot 17 didn't hang (12-10, 10:31 to 10:40):** `atc3_usb=0` written at 10:31, then ten
+  `go 30` (`c1` to `c10`), all woke; each wake's line says "lowered for this sleep: 0" and ATC3_USB reads
+  `0x3ff` at the wake over parents at `0x300` (on 12-08 it read `0x2ff`: bit 8, "was power-gated", is set
+  now and stays). So this boot doesn't hang with or without the write, 27 of 27. Either the earlier off/on
+  cycles of this boot changed the block for the rest of it, or boot 17 differs from boots 13 to 16 in
+  something else (battery 26-29%, the 42 h sleep, the day), or the rate of 12-08 was that day's. **The fix
+  isn't shown by this boot.** Next: a fresh `s2rhd` boot with `atc3_usb=0` written before its first sleep
+  (password), then `go 30` until one hangs (12 at least); if one does, the same in a fresh boot with the
+  default, as many. Then Pullfrog's two points on #188.
 - **Boot 17:** `journalctl -b -k | grep "leaves marks"`; `names`, `syms`, `status`, notes; one `go 30`: the
   wake's line must say "lowered for this sleep: 1" and ATC3_USB must read off at the wake (0x?00) and on
   after the restores; the PHY's "resume done" line must be there. Then sleeps 20 s apart, the notes saved
