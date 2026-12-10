@@ -86,7 +86,14 @@ like normal with that and if something breaks, _then_ we spring into action?" Re
   `s2rhd` selected); (b) its step 2, boot A with `atc3 0`, which has to hang too before anything is compared
   (the control on the build under test); (c) only after a hang in A, step 4's alternation of B and A. No
   hang in A within 16: the bad state didn't outlast the reinstall, write that down and go back to everyday
-  use (on the ninth form with `atc3 0` written at each boot, or the seventh installed again).
+  use on the ninth form with `atc3 0` written at each boot.
+- **What a hang means depends on the boot it happened in, so each everyday boot's `status` is saved**
+  (`status-bootN.txt`: `uname -v`'s build number is in the journal's first line, #14 for the seventh form;
+  the helper's `atc3:` line says the switch, or that the kernel has none). After a hang, read that boot's
+  file first: the seventh form, or the ninth with the switch N: a hang without the write, and on the ninth
+  it already is boot A's hang, so (c) follows with no reinstall. The ninth with the switch Y: a hang with
+  the write on, which alone says the write doesn't prevent it. A boot whose switch wasn't saved before its
+  first sleep counts for neither.
 - When Omarchy ships a kernel with `apple,t6000-sleep`: the regular kernel is the everyday one again;
   compare its sleeps with these. **Look before restoring:** `ref-loader status` first. If the update already wrote its own stock loader (the live file is "neither the recorded stock nor
   the recorded bundle", and `ref-loader verify-recipe` matches it), there is nothing to restore, and
