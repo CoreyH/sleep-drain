@@ -1,0 +1,35 @@
+2026-12-14T13:53:49+01:00 pre  ts=1797252829 energy_uwh=47161800 charge_uah=4137000 capacity=83 ac=0 cc=-72723 uv=11920000 wifi=on bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-14-1-ARCH aop=bound radios=on wake=on pcie=on pmp_release=- safe=no snap=20261214T135349
+2026-12-14T13:54:57+01:00 post ts=1797252897 energy_uwh=47082000 charge_uah=4130000 capacity=83 ac=0 cc=-72987 uv=12116000 wifi=none bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-14-1-ARCH aop=bound snap=20261214T135349 slept_s=68 drained_mwh=80 avg_mw=4225 avg_mw_cc=47 pct_per_h=0.00 valid=no-short
+13:48:50 kernel: apple_soc_edac 28e080000.event-log: monitoring 28 error sources
+13:48:50 kernel: EDAC DEVICE1: Giving out device to module apple_soc_edac controller apple_soc_edac: DEV 395440000.error-handler (INTERRUPT)
+13:48:50 kernel: apple_soc_edac 395440000.error-handler: monitoring 46 error sources
+13:48:51 kernel: apple_sep 396400000.sep: trusted-keys: registering "trusted" key type backed by the SEP ref-key seal
+13:48:53 kernel: apple_sep 396400000.sep: sbio: restore owner catacomb state None outcome Failed
+13:48:53 kernel: apple_sep 396400000.sep: sbio: restore user catacomb state None outcome Failed
+13:49:49 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or the identity proof (the device view, or a bag's listed identities) did not complete. Th
+13:53:49 kernel: PM: suspend entry (deep)
+13:54:57 kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+13:54:57 kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+13:54:57 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+13:54:57 kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+13:54:57 kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+13:54:57 kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+13:54:57 kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+13:54:57 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+13:54:57 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+13:54:57 kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+13:54:57 kernel: PM: suspend exit
+13:54:58 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+13:54:58 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+13:54:58 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or the identity proof (the device view, or a bag's listed identities) did not complete. Th
+13:54:59 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or the identity proof (the device view, or a bag's listed identities) did not complete. Th
+13:55:00 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+13:55:00 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+13:55:00 kernel: apple_sep 396400000.sep: verify: refusing before touching the sensor; cold-match prep, restore, or the identity proof (the device view, or a bag's listed identities) did not complete. Th
+13:55:04 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+13:55:04 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+13:55:12 kernel: EDAC DEVICE0: UE: apple_soc_edac instance: 28e080000.event-log0 block: platform0 count: 1 'event-log source 19'
+13:55:12 kernel: apple_soc_edac 28e080000.event-log: hardware error: event-log source 19 (IRQ 167)
+13:53:49 kernel: snd-soc-macaudio sound: Speaker volumes locked: System suspend
+13:54:57 kernel: snd-soc-macaudio sound: Speaker volumes unlocked
+2026-12-14T13:53:49+01:00 pre not-armed why=deep-sleep

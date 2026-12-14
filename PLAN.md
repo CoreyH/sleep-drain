@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-08. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-14. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,65 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-14, 14:00: the everyday kernel is Omarchy's own again, the edge channel's, with deep sleep by default.
+This block replaces the 12-10 arrangement below (no `arm` before a restart, no bundle of ours, `s2rhd` retired).**
+
+- **Upstream.** The T6000 driver is in aurora-silicon/linux `main` (#3534, 12-08), deep sleep is its default
+  on this model, and #5380 (Ante042, merged 12-10, commit 75397c07) lowers ATC3_USB at the commit: the same
+  stall we recorded on 12-08 (the HDMI path's PHY at its first register access) and the eighth form's
+  change, except that it leaves the raise to genpd's resync at `resume_noirq`, after both parents. Omarchy's
+  **edge** channel ships it: `linux-aurora 7.3.0.aurora14` (built 12-12) with `aura 1.0.0b20.r140`. `rc`
+  (this Mac's channel) and stable are still on aurora11 and aura b18.
+- **This Mac.** Five packages from edge, by `pacman -U` on 12-14, 13:45 (`results/edge-20261214/packages.txt`):
+  `linux-aurora`, `linux-aurora-headers`, `aura`, and `alsa-ucm-conf-aurora` and `aurora-audio`, which the
+  kernel's package conflicts with below aurora5. Everything else stays on `rc`; the whole channel would
+  also swap the desktop for `omarchy-dev` and Mesa for 27.0-devel. pacman leaves the five alone until `rc`
+  passes them. The way back: the five older packages are in `/var/cache/pacman/pkg`. This Mac has no
+  `omarchy-mac` package (Omarchy's Mac add-on; `pacman -Q omarchy-mac`: not found), so the kernel's sixth
+  conflict, `omarchy-mac<0.2.13-5`, didn't apply. A Mac that has it needs 0.2.13-5 or later from edge as
+  well: `rc` has 0.2.13-4.
+- **The loader** is the packages' own (`ref-loader verify-recipe`: match, c8e2c27b). The stock kept on 12-10
+  (964186ec, aura b18) is archived as `/var/lib/sleep-drain/ref-loader/old-stock-964186ec.bin` and both
+  records moved to `retired-20261214/` there: `ref-loader restore` and `sleep-test restore` now refuse,
+  as they should. `s2rhd` is still on `/boot` (kernel and GRUB entries) but its bundle isn't live, so
+  `sleep-test arm` refuses; to boot it again its bundle goes back first, from the regular boot, with the
+  full command of the 12-10 block below (`pkexec /usr/local/bin/ref-loader install --recovery-checked
+  /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20`). `s2rdw` was removed for room (60 MB were free; its package
+  is in the scratch directory's `dw-20261203/`). `install.sh` ran on aurora14.
+- **First boot and first sleep (13:48, 13:53).** `deep sleep is the default: boot object resumes 0`;
+  `apple_sep` bound, its store writable (`/etc/modprobe.d/apple-sep.conf`, `xart_guard=0`); a lid close of
+  68 s on battery came back in the same boot (`back from sleep, boot object resumes 0 -> 1`, wake source
+  `SMC.OutboxNotEmpty`; `results/edge-20261214/first-deep-sleep.txt`). As in others' reports on this model:
+  three "Unable to change power state from D3hot to D0" lines (Wi-Fi, Bluetooth, SD), all three back, and
+  `event-log source 19` EDAC lines for some seconds after the wake.
+- **The speakers** work from a cold boot with our drop-in ("Speaker Volume Unlock selected by the
+  administrator"), and come back unlocked after the sleep. Omarchy's own answer to the gate is in
+  `omarchy-mac` since 0.2.13-5 (`speakersafetyd.service.d/60-omarchy-mac-speaker-interface.conf`, which runs
+  `/usr/lib/omarchy-mac/speaker-protection-select`; seen in edge's 0.2.14-1). This Mac doesn't have that
+  package, so our drop-in stands in for it and stays; nothing to report upstream.
+- **The fingerprint sensor refuses in this boot before any sleep** ("matching unavailable this boot ...
+  template state is unproven", "sbio: restore ... outcome Failed"), and the same line is in the boots of
+  12-10 on aurora11 and on `s2rhd`. That shows the refusal can come before any sleep; whether the ones
+  noted after deep sleeps had that cause or another is open. Not looked into.
+- **`omarchy-wifi-resume-fix.service` fails after every wake** with 203/EXEC (its program isn't installed;
+  11 times in the `s2rhd` boot too). Omarchy's leftover, harmless: Wi-Fi comes back by itself.
+- **What holds T6000 deep sleep back for others** (read 12-14): a reset on entry where `apple_sep` isn't
+  bound (aurora-silicon/linux#5923, four machines, J314s and J316s; Omarchy's answer is
+  omacom/omarchy-mac-pkgs#312, open: s2idle unless the driver is bound, with a read-only load as opt-in);
+  a USB-C display through a deep sleep (linux#5638; the draft #5759 refuses such a sleep on J314s with
+  firmware 13.5 and asks for a hardware row on exactly this model); firmware 27.2's display coprocessor
+  (#6095, draft; this Mac has system firmware 26.6.2).
+- **What we can add, each post with Corey's OK and without AI attribution:** (1) a row for this Mac on
+  aurora14: system firmware 26.6.2, driver bound and writable, the counts below; (2) the numbers on our own
+  omacom/linux-aurora#290 (s2idle at about 1.9 W): 119 mW over 42.1 h and 90 mW over 66.1 h in deep sleep
+  on `s2rhd`; (3) #5759's row, if Corey has a USB-C hub and display at hand; (4) our November runs around
+  the enclave's power gate without the driver (the ninth and tenth runs), reread first, for #5923.
+- **Everyday use from here:** nothing to arm. A disk-password prompt where the session should be is still
+  a hung or reset sleep: `journalctl -b -1`, and this kernel leaves no record of ours (no marks, no notes).
+  After an Omarchy update: `ref-loader verify-recipe` and `pacman -Q` of the five. If the kernel changed,
+  `install.sh` runs **after the restart into the new kernel**, not before: it builds the modules for
+  `uname -r`.
 
 **2026-12-10, 13:05: the test kernel is the everyday kernel from now on, at Corey's wish.** Asked whether
 more sessions are worth it, Corey chose: "maybe we should run the test kernel instead and I use the computer
