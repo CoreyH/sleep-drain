@@ -5426,6 +5426,28 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Four days of everyday use on `s2rhd`, then Omarchy's edge kernel: deep sleep by default on packaged software (2026-12-14)
+
+- **Boot 20 on `s2rhd`** (the seventh form, 7f7c6a22: marks, no ATC3_USB write) ran from 12-10 12:54 to
+  12-14 13:47 as the everyday boot: every sleep a deep sleep through systemd, no hang, no record. The valid
+  rows: 1.2 h, 18.0 h (84% to 83%), **66.1 h over the weekend, 68% to 57%, 90 mW**, and 2.0 h. With the 42.1 h
+  at 119 mW of 12-08 that is two multi-day sleeps near 0.1 W, against about 1.9 W in s2idle.
+- **Upstream merged the ATC3_USB change on 12-10** (aurora-silicon/linux#5380, Ante042): its message names
+  the stall we recorded on 12-08, `atcphy_resume()` at its first register access while the domain's parents
+  had lost power under it. It doesn't restore the word with the other always-on words: genpd still has the
+  domain on, and pmgr-pwrstate's resync raises it at `resume_noirq`, after both parents (what the ninth form
+  did by hand). The hang didn't come back here on any build after 12-08, so nothing of ours tests it.
+- **`linux-aurora 7.3.0.aurora14`** (Omarchy's edge channel, built 12-12, with `aura 1.0.0b20.r140`),
+  installed 12-14 13:45 with the two audio packages it needs. First boot 13:48: deep is the default, the
+  mailbox is there, `apple_sep` bound (store writable). First deep sleep 13:53:49 to 13:54:57, a lid close
+  on battery at 83%, nothing attached: woke in the same boot, wake source `SMC.OutboxNotEmpty`,
+  `suspend_stats` 1 success, 0 failures. 68 s is too short for a drain figure (47 mW by the coulomb
+  counter, `valid=no-short`). `results/edge-20261214/`.
+- **Not ours, seen on the way:** three PCI functions log "Unable to change power state from D3hot to D0,
+  device inaccessible" at the wake and work afterwards; `event-log source 19` EDAC lines follow the wake
+  for some seconds; the fingerprint sensor refuses from boot on, sleep or no sleep, on aurora11, `s2rhd`
+  and aurora14 alike.
+
 ### Boots 17 and 18: a 42-hour deep sleep at 119 mW; the eighth form wakes 17 of 17, and so do 20 sleeps without its write: the hang of 12-08 doesn't come back on 12-10 (2026-12-10)
 
 The eighth form (package 64d1dfb1, kernel "#15 ... Dec 8 15:53:18"), installed 12-08 16:03.

@@ -1,0 +1,5 @@
+https://pkgs.omarchy.org/edge/aarch64/linux-aurora-7.3.0.aurora14-1-aarch64.pkg.tar.zst
+https://pkgs.omarchy.org/edge/aarch64/linux-aurora-headers-7.3.0.aurora14-1-aarch64.pkg.tar.zst
+https://pkgs.omarchy.org/edge/aarch64/aura-1.0.0b20.r140.g4c41805a-1-aarch64.pkg.tar.zst
+https://pkgs.omarchy.org/edge/aarch64/alsa-ucm-conf-aurora-10.aurora5-1-aarch64.pkg.tar.zst
+https://pkgs.omarchy.org/edge/aarch64/aurora-audio-4.1.aurora5-1-aarch64.pkg.tar.zst
