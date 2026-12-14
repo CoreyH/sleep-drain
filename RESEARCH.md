@@ -5430,7 +5430,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
 
 - **Boot 20 on `s2rhd`** (the seventh form, 7f7c6a22: marks, no ATC3_USB write) ran from 12-10 12:54 to
   12-14 13:47 as the everyday boot: every sleep a deep sleep through systemd, no hang, no record. The valid
-  rows: 1.2 h, 18.0 h (84% to 83%), **66.1 h over the weekend, 68% to 57%, 90 mW**, and 2.0 h. With the 42.1 h
+  rows: 1.2 h, 18.0 h (84% to 83%), **66.1 h over the weekend, 68% to 57%, 90 mW**, and 2.0 h. Flags for all
+  four, from their `pre` lines: `radios=on wake=on pcie=on pmp_release=-`, on battery, Wi-Fi connected,
+  nothing attached, `safe=no`. With the 42.1 h
   at 119 mW of 12-08 that is two multi-day sleeps near 0.1 W, against about 1.9 W in s2idle.
 - **Upstream merged the ATC3_USB change on 12-10** (aurora-silicon/linux#5380, Ante042): its message names
   the stall we recorded on 12-08, `atcphy_resume()` at its first register access while the domain's parents
@@ -5445,8 +5447,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   counter, `valid=no-short`). `results/edge-20261214/`.
 - **Not ours, seen on the way:** three PCI functions log "Unable to change power state from D3hot to D0,
   device inaccessible" at the wake and work afterwards; `event-log source 19` EDAC lines follow the wake
-  for some seconds; the fingerprint sensor refuses from boot on, sleep or no sleep, on aurora11, `s2rhd`
-  and aurora14 alike.
+  for some seconds; the fingerprint sensor refuses in aurora14's boot before any sleep, and the same boot-time
+  line is in the 12-10 boots of aurora11 and `s2rhd` (what caused the refusals noted after earlier deep
+  sleeps stays open).
 
 ### Boots 17 and 18: a 42-hour deep sleep at 119 mW; the eighth form wakes 17 of 17, and so do 20 sleeps without its write: the hang of 12-08 doesn't come back on 12-10 (2026-12-10)
 

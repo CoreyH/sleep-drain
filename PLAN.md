@@ -72,13 +72,17 @@ This block replaces the 12-10 arrangement below (no `arm` before a restart, no b
   `linux-aurora`, `linux-aurora-headers`, `aura`, and `alsa-ucm-conf-aurora` and `aurora-audio`, which the
   kernel's package conflicts with below aurora5. Everything else stays on `rc`; the whole channel would
   also swap the desktop for `omarchy-dev` and Mesa for 27.0-devel. pacman leaves the five alone until `rc`
-  passes them. The way back: the five older packages are in `/var/cache/pacman/pkg`.
+  passes them. The way back: the five older packages are in `/var/cache/pacman/pkg`. This Mac has no
+  `omarchy-mac` package (Omarchy's Mac add-on; `pacman -Q omarchy-mac`: not found), so the kernel's sixth
+  conflict, `omarchy-mac<0.2.13-5`, didn't apply. A Mac that has it needs 0.2.13-5 or later from edge as
+  well: `rc` has 0.2.13-4.
 - **The loader** is the packages' own (`ref-loader verify-recipe`: match, c8e2c27b). The stock kept on 12-10
   (964186ec, aura b18) is archived as `/var/lib/sleep-drain/ref-loader/old-stock-964186ec.bin` and both
   records moved to `retired-20261214/` there: `ref-loader restore` and `sleep-test restore` now refuse,
   as they should. `s2rhd` is still on `/boot` (kernel and GRUB entries) but its bundle isn't live, so
-  `sleep-test arm` refuses; to boot it again its bundle goes back first (`ref-loader install
-  --recovery-checked`, from the regular boot). `s2rdw` was removed for room (60 MB were free; its package
+  `sleep-test arm` refuses; to boot it again its bundle goes back first, from the regular boot, with the
+  full command of the 12-10 block below (`pkexec /usr/local/bin/ref-loader install --recovery-checked
+  /home/corey/.local/share/sleep-drain/hd-20261207/boot.bin.aura-b20`). `s2rdw` was removed for room (60 MB were free; its package
   is in the scratch directory's `dw-20261203/`). `install.sh` ran on aurora14.
 - **First boot and first sleep (13:48, 13:53).** `deep sleep is the default: boot object resumes 0`;
   `apple_sep` bound, its store writable (`/etc/modprobe.d/apple-sep.conf`, `xart_guard=0`); a lid close of
@@ -87,13 +91,14 @@ This block replaces the 12-10 arrangement below (no `arm` before a restart, no b
   three "Unable to change power state from D3hot to D0" lines (Wi-Fi, Bluetooth, SD), all three back, and
   `event-log source 19` EDAC lines for some seconds after the wake.
 - **The speakers** work from a cold boot with our drop-in ("Speaker Volume Unlock selected by the
-  administrator"), and come back unlocked after the sleep. Not known: whether aurora14 with `aurora-audio`
-  aurora5 would unlock them without it (its `macaudio` has the gate; nothing in the package looked like a
-  selection). To find out: move the drop-in away, `daemon-reload`, restart the unit.
+  administrator"), and come back unlocked after the sleep. Omarchy's own answer to the gate is in
+  `omarchy-mac` since 0.2.13-5 (`speakersafetyd.service.d/60-omarchy-mac-speaker-interface.conf`, which runs
+  `/usr/lib/omarchy-mac/speaker-protection-select`; seen in edge's 0.2.14-1). This Mac doesn't have that
+  package, so our drop-in stands in for it and stays; nothing to report upstream.
 - **The fingerprint sensor refuses in this boot before any sleep** ("matching unavailable this boot ...
   template state is unproven", "sbio: restore ... outcome Failed"), and the same line is in the boots of
-  12-10 on aurora11 and on `s2rhd`. So the refusals noted after deep sleeps weren't the sleep's doing.
-  Not looked into.
+  12-10 on aurora11 and on `s2rhd`. That shows the refusal can come before any sleep; whether the ones
+  noted after deep sleeps had that cause or another is open. Not looked into.
 - **`omarchy-wifi-resume-fix.service` fails after every wake** with 203/EXEC (its program isn't installed;
   11 times in the `s2rhd` boot too). Omarchy's leftover, harmless: Wi-Fi comes back by itself.
 - **What holds T6000 deep sleep back for others** (read 12-14): a reset on entry where `apple_sep` isn't
@@ -109,8 +114,9 @@ This block replaces the 12-10 arrangement below (no `arm` before a restart, no b
   the enclave's power gate without the driver (the ninth and tenth runs), reread first, for #5923.
 - **Everyday use from here:** nothing to arm. A disk-password prompt where the session should be is still
   a hung or reset sleep: `journalctl -b -1`, and this kernel leaves no record of ours (no marks, no notes).
-  After an Omarchy update: `ref-loader verify-recipe` and `pacman -Q` of the five; `install.sh` if the
-  kernel changed.
+  After an Omarchy update: `ref-loader verify-recipe` and `pacman -Q` of the five. If the kernel changed,
+  `install.sh` runs **after the restart into the new kernel**, not before: it builds the modules for
+  `uname -r`.
 
 **2026-12-10, 13:05: the test kernel is the everyday kernel from now on, at Corey's wish.** Asked whether
 more sessions are worth it, Corey chose: "maybe we should run the test kernel instead and I use the computer
