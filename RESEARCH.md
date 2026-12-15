@@ -5426,6 +5426,62 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### A boot without the enclave's driver: the enclave's domain reads powered, and a deep-sleep request ends in a reset here too (2026-12-15)
+
+The row offered on aurora-silicon/linux#5923, run by Corey in the afternoon with `no-sep-row` (PR #195;
+`results/nosep-20261215/`). A safe boot of `linux-aurora 7.3.0.aurora14-1` with `apple_sep` on the module
+blacklist (`sleep-drain-safe boot --no-sep`: the disk read-only, the driver never loaded, its unit failing
+with "Module apple_sep is blacklisted"), OS firmware 13.5, system firmware 26.6.2, on battery at 37%, the lid
+open, nothing attached, deep selected as that kernel's default.
+
+- **The two words, three reads a second apart, before the sleep** (15:30:24 to :26):
+
+  | | SEP power word, 0x28e580c00 | `sep-pg`, 0x28e0cc200 |
+  |---|---|---|
+  | this boot, no driver | `0x1f0000ff`: target f, **actual f**, auto f | `0x00000004`: wait bit set |
+  | regular boot the same day, `apple_sep` loaded, idle (14:54) | `0x1000030f`: target f, **actual 0**, auto 0 | `0x00000004` |
+
+  Both rows are what November read on 7.2.11 (11-23 with the driver, 11-24 without). So on aurora14 too:
+  without a driver the enclave's power domain is up, as the loader left it; with the driver bound and idle
+  it reads off. The wait bit is set either way.
+- **The request.** `no-sep-row` saved (the tar is stamped 15:30:26, a stamp taken before the journal is
+  gathered and the tar written), armed the PMU RTC for 30 s, marked the log and wrote `mem`. The write
+  didn't return: the Mac reset (Corey, at the Mac: "it rebooted as you expected") and started the regular
+  boot by itself, whose kernel began at 15:31:15 (`uptime -s` there): 49 s after the save's stamp, so
+  somewhat less after the write, whose own time isn't recorded. The others in #5923 report 44 to 48 s to
+  the next boot. There is no second save, so nothing of the entry's own log: how far the entry got, in
+  which phase the reset came, and what the two words read by then aren't recorded. The powered domain is a
+  reading from before the request.
+- **What that adds, and what it doesn't isolate.** This is the 8-core J314s on system firmware 26.6.2 whose
+  deep sleeps with the driver bound have woken in the series counted here (five lid closes on aurora14 so
+  far, five wakes; 57 sleeps on the test build after 12-08; not all of its history: 12-08's hangs and a
+  reset on 11-30 were with the driver bound too). So a reset after a deep-sleep request without the driver isn't
+  particular to system firmware 27.0 or 27.2. **The two sides differ in more than the driver:** this run
+  was a safe boot (read-only root, RAM overlays), a direct write of `mem`, the lid open, the PMU's alarm
+  armed; aurora14's five wakes were regular boots and lid closes through logind. Each of those other
+  conditions has woken here with the driver bound, on other builds (direct writes with the alarm and an
+  open lid: `sleep-test go` on `s2rhd`, dozens; a safe boot with them: `s2rpr` on 11-30), but not on
+  aurora14 as packaged, so this is one reset under these conditions beside wakes under others, not a
+  comparison with only the driver changed. That would be a plain safe boot (`sleep-drain-safe boot`: the
+  driver loads, with its store writable as in every regular boot here, since aurora14's `apple_sep` doesn't
+  know the two words `boot --sep-ro` asks with) and the same request: a direct write of `mem` with the
+  alarm 30 s ahead and the lid open. `no-sep-row` refuses a boot with the driver, so by another procedure
+  (`ref-sleep --upstream go --xart-writable-ok` wants the masked boot; a `--with-driver` form of
+  `no-sep-row` would be the short way). It also doesn't say what the driver does that matters
+  (its sleep request, or only that the domain is off), and it says nothing about the 10-core J314s that
+  resets with the driver bound.
+- **A lead, not shown:** both boots log `apple-pmgr-pwrstate ...power-controller@c00: sync_state() pending
+  due to 396400000.sep` early on. That is the SEP's power word (0x28e580000 + 0xc00): genpd keeps a domain
+  the loader left on until its consumer has a driver, which in the no-driver boot never comes. That would be
+  why the word reads actual f there. Upstream's commit clears the wait bit when no enclave stop is
+  registered and goes on whatever that word reads (what it read at that point in this run isn't recorded);
+  the reference driver refuses a sleep whose SEP word
+  doesn't read actual 0. Whether the powered domain is what stalls the sequencer isn't tested: the test
+  would be the same boot with the domain lowered by hand before the sleep, a PMGR write under a running
+  enclave that nobody has OK'd. It isn't needed for a guard either: upstream has the refusal
+  (`require_enclave`: no deep sleep where no enclave driver registered a sleep request), set on the T6001
+  profile only. T6000's would have to set it too; as it stands nothing refuses this sleep on a J314s.
+
 ### aurora14's second day: 57 mW over a night, a dark wake for the charger, and a camera that doesn't survive a deep sleep (2026-12-15)
 
 - **Four sleeps in the boot of 12-14 13:48**, all lid closes on battery through logind, `radios=on wake=on

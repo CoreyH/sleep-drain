@@ -1,0 +1,17 @@
+# no-sep-row go, 2026-12-15, in a safe boot of linux-aurora 7.3.0.aurora14-1 without apple_sep (sleep-drain-safe boot --no-sep).
+# What the boot partition has of it: the save made before the sleep (20261215T153026.tar). There is no second save:
+# the write of mem didn't return. Corey, at the Mac: it reset, and the regular boot started by itself.
+#
+# Times: the run's directory is stamped 15:30:24, the last of the three reads 15:30:26, the save's tar 15:30:26;
+# the alarm (30 s), the mark and the write of mem follow the save. The write's own time isn't recorded. The next
+# boot's kernel started at 15:31:15 (uptime -s there), 49 s after the save's stamp, so somewhat less after the write.
+# How far the entry got and in which phase the reset came isn't recorded either. That boot is a regular one (next_entry empty),
+# apple_sep loaded, suspend_stats 0.
+#
+# The safe boot's own lines about the driver, from the journal saved with it (kernel lines only). The two
+# sync_state lines are in a regular boot's log as well, before apple_sep loads: they say the two domains wait for
+# the enclave's node to get a driver, which in this boot never came.
+Dec 15 15:29:49.879770 kernel: apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: sync_state() pending due to 396400000.sep
+Dec 15 15:29:49.880274 kernel: apple-pmgr-pwrstate 28e580000.power-management:power-controller@c00: sync_state() pending due to 396400000.sep
+Dec 15 15:29:49.852313 kernel: apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+Dec 15 15:29:50.606771 kernel: Module apple_sep is blacklisted
