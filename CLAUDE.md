@@ -357,7 +357,19 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   then `systemctl suspend`, so the hook runs. `rtc1` is the kernel's alarm RTC
   since linux-aurora 7.3.0.aurora4 (at most 3600 s ahead; `sleep-drain-nights`
   names the alarm RTC); an older kernel needs `rtc-alarm-test/load` on that
-  boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`.
+  boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`. A deep sleep is
+  compared by `avg_mw` instead, over hours: the coulomb counter hardly moves
+  while the Mac is in it (RESEARCH.md, 12-01), so `valid=yes` there says less
+  than it does for s2idle. Check the wake's kernel lines too: a charger that
+  came while the Mac slept shows as a dark wake ("woken for a port with the
+  lid closed"; a second commit follows unless another wake event calls the
+  re-entry off, so count the line, not the commits), one that came with the
+  lid as `USB-C_plug` beside `lid` in the one wake record, with no such line
+  (the line needs a record with the port alone and a closed lid; a record with
+  both says only that both came within one wake, not which was first: the
+  "lid open ... at +N ms in sleep" line beside it is the time the driver
+  handled the lid, measured from the suspend's start). One night's `avg_mw` scatters (54 to
+  154 mW so far): the gauge steps by 1 mAh and settles after a wake.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
 - The goal is an upstream fix (omacom/linux-aurora), framed as the right

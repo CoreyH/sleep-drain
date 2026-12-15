@@ -1,0 +1,31 @@
+# linux-aurora 7.3.0.aurora14-1, boot of 2026-12-14 13:48: kernel lines of the sleep of 12-15 11:35 to 12:04
+# (lid closed on battery at 44%; a USB-C charger plugged in while asleep: one dark wake, then the lid).
+# The journal stamps a sleep's lines when it reads them, at the wake: the kernel's own times are kept.
+[12197.860248] kernel: PM: suspend entry (deep)
+[12200.542711] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[12200.542791] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[12200.543015] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 3 -> 4
+[12200.543085] kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[12200.543505] kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 00 00 00 00 04 00 00: USB-C_plug
+[12200.543634] kernel: apple-sleep 28e080000.sleep-controller: woken for a port with the lid closed: dark wake
+[12200.546041] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[12200.546583] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[12200.546693] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[12200.549265] kernel: apple-drm soc:display-subsystem: dark wake: outputs stay off
+[12200.549870] kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+[12200.550573] kernel: hci_bcm4377 0000:01:00.1: dark wake: deferring firmware boot
+[12200.550719] kernel: brcmfmac 0000:01:00.0: dark wake: deferring firmware reprobe
+[12200.553098] kernel: PM: dark wake: suspending again (deep)
+[12200.553111] kernel: macsmc 290400000.smc: dark wake's re-entry: the SMC was busy for 10 ms (0)
+[12200.554423] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[12200.554525] kernel: apple-sleep 28e080000.sleep-controller: 195 of 252 AP pins changed by the sleep, all put back
+[12200.554741] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 4 -> 5
+[12200.554871] kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[12200.554987] kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 01 00 00 00 00 00 00: lid
+[12200.555167] kernel: macsmc-input macsmc-input: lid open 72030001 at +1538925 ms in sleep, MSLD=0: wakeup
+[12200.555417] kernel: macsmc 290400000.smc: woken for the lid, which is open
+[12200.558267] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[12200.558374] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[12200.558655] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[12200.564919] kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+[12200.566928] kernel: PM: suspend exit

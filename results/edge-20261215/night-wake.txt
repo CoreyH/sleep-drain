@@ -1,0 +1,25 @@
+# linux-aurora 7.3.0.aurora14-1, boot of 2026-12-14 13:48: kernel lines of the night's sleep (12-14 14:33:47 to 12-15 08:53:26),
+# kept for when the charger came: one commit, no dark wake, and a wake record with the lid and the plug together.
+# The journal stamps a sleep's lines when it reads them, at the wake: the kernel's own times are kept.
+[ 2667.199844] kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 01 00
+[ 2668.132129] kernel: PM: suspend entry (deep)
+[ 2669.302660] kernel: apple-sleep 28e080000.sleep-controller: 0 coprocessors up and stopped
+[ 2669.302736] kernel: apple-sleep 28e080000.sleep-controller: 193 of 252 AP pins changed by the sleep, all put back
+[ 2669.302917] kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 1 -> 2
+[ 2669.302986] kernel: apple-sleep 28e080000.sleep-controller: wake source: SMC.OutboxNotEmpty
+[ 2669.303050] kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x0
+[ 2669.303124] kernel: macsmc 290400000.smc: RTKit: syslog message: charger.cpp:3203: Not charging:0
+[ 2669.303190] kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x200000
+[ 2669.303255] kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x8080
+[ 2669.303324] kernel: macsmc 290400000.smc: wake record: MBSE 0x10030, MBSW 00 01 00 00 00 04 00 00: lid USB-C_plug
+[ 2669.303385] kernel: macsmc 290400000.smc: RTKit: syslog message: apComms.cpp:354: SMC HID Event: 03 00 01
+[ 2669.303448] kernel: macsmc-input macsmc-input: lid open 72030001 at +65978550 ms in sleep, MSLD=0: wakeup
+[ 2669.307676] kernel: sdhci-pci 0000:02:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[ 2669.307811] kernel: hci_bcm4377 0000:01:00.1: Unable to change power state from D3hot to D0, device inaccessible
+[ 2669.307916] kernel: brcmfmac 0000:01:00.0: Unable to change power state from D3hot to D0, device inaccessible
+[ 2669.311349] kernel: macsmc 290400000.smc: RTKit: syslog message: aceElec.cpp:1151:         Elec: Elec Cause 0x20
+[ 2669.312945] kernel: apple_sep 396400000.sep: the enclave is back from its sleep request
+[ 2669.314912] kernel: PM: suspend exit
+# The hook's lines for it (/var/log/sleep-drain.log):
+2026-12-14T14:33:47+01:00 pre  ts=1797255226 energy_uwh=41986200 charge_uah=3683000 capacity=74 ac=0 cc=-517145 uv=11824000 wifi=on bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-14-1-ARCH aop=bound radios=on wake=on pcie=on pmp_release=- safe=no snap=20261214T143346
+2026-12-15T08:53:26+01:00 post ts=1797321206 energy_uwh=40937400 charge_uah=3591000 capacity=72 ac=1 cc=-517342 uv=12173000 wifi=none bt=on bt_connected=0 typec=- displays=eDP-1 usb=- kernel=7.3.0-14-1-ARCH aop=bound snap=20261214T143346 slept_s=65980 drained_mwh=1049 avg_mw=57 avg_mw_cc=0 pct_per_h=0.11 valid=yes
