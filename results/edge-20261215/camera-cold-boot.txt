@@ -1,0 +1,31 @@
+# linux-aurora 7.3.0.aurora14-1, two boots of 2026-12-15. Capture command in both:
+#   v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=/dev/null
+#
+# Boot of 13:02:54: one deep sleep (lid, 13:22:36 to 13:30:32), then the camera's first use at 13:31:14:
+#   VIDIOC_STREAMON returned -1 (No such device)
+2026-12-15T13:03:08+01:00 kernel: apple-isp 384000000.isp: ch 0: sensor 0x558, 6 configs, platform 0x3, setfile apple/isp_1921_01XX.dat
+2026-12-15T13:03:08+01:00 kernel: apple-isp 384000000.isp: ch 0: per-module LSC 15x15 (8-bit)
+2026-12-15T13:22:36+01:00 kernel: PM: suspend entry (deep)
+2026-12-15T13:30:32+01:00 kernel: apple-sleep 28e080000.sleep-controller: back from sleep, boot object resumes 0 -> 1
+2026-12-15T13:30:32+01:00 kernel: PM: suspend exit
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c000
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c240
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c240
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T13:31:14+01:00 kernel: apple-isp 384000000.isp: [isp_firmware_boot_stage1] never received first magic number from firmware
+2026-12-15T13:31:14+01:00 kernel: apple-isp 384000000.isp: [isp_firmware_boot] failed firmware boot stage 1: -19
+2026-12-15T13:31:14+01:00 kernel: apple-isp 384000000.isp: failed to boot firmware: -19
+2026-12-15T13:31:14+01:00 kernel: apple-isp 384000000.isp: failed to boot firmware: -19
+2026-12-15T13:31:14+01:00 kernel: apple-isp 384000000.isp: failed to start camera: -19
+#
+# Boot of 13:49:55: no sleep (suspend_stats success 0). The camera ran in a Teams meeting (Corey's report), and at 14:31:52:
+#   <<<<<<<<<<   (ten frames)
+# All the kernel's ISP and ISP-DART lines of that boot up to then:
+2026-12-15T13:50:45+01:00 kernel: apple-isp 384000000.isp: ch 0: sensor 0x558, 6 configs, platform 0x3, setfile apple/isp_1921_01XX.dat
+2026-12-15T13:50:45+01:00 kernel: apple-isp 384000000.isp: ch 0: per-module LSC 15x15 (8-bit)
