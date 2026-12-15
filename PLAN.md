@@ -88,6 +88,8 @@ still describes the setup.**
   `sleep-drain-nights` shows it; `pkexec /usr/local/bin/sleep-drain-nights off` for a day on which the
   session has to last, and `... on 25` again afterwards: `off` outlasts a restart, and without it an
   s2idle sleep on battery runs on at about 1.9 W.
+- **Posted on 12-15 in the afternoon, with Corey's OK:** the camera failure as a second board's baseline on
+  aurora-silicon/linux#6362 (issuecomment-7737259150), with its limits (two boots, the fix untested).
 - **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
   power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
   omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's
@@ -114,11 +116,34 @@ still describes the setup.**
   is merged and has reached this Mac's channel: install it with the opt-in that keeps the driver loaded
   (`/etc/omarchy-mac/m1-pro-deep-sleep`), and check that `apple_sep` is bound before the first lid close.
 - **Next, each needing Corey (restarts, or an OK to post):**
-  1. The row our #5923 post offers: a boot of aurora14 with `apple_sep` kept out, both words read (the
-     SEP's power word 0x28e580c00 and `sep-pg` 0x28e0cc200, with `pmgr-peek`), then one deep sleep, which
-     is expected to reset the Mac. In a safe boot (`sleep-drain-safe boot --no-sep`: the disk read-only)
-     if its initramfs works on aurora14, which is to be checked first; otherwise announced as an unclean
-     shutdown. Two restarts.
+  1. **The row our #5923 post offers, OK'd by Corey on 12-15 ("yes to both, go ahead"); built as
+     `no-sep-row`.** A boot of aurora14 with `apple_sep` kept out, both words read (the SEP's power word
+     0x28e580c00 and `sep-pg` 0x28e0cc200, with `sep-words`: the second is outside pmgr-peek's windows),
+     then one deep sleep, which is expected to reset the Mac. The steps:
+     - regular boot: `pkexec /usr/local/bin/sleep-drain-safe boot --no-sep` (it builds the safe initramfs
+       for the running kernel, so aurora14's), then Corey restarts;
+     - in the safe boot, Corey: `pkexec /home/corey/src/sleep-drain/no-sep-row go` (`check` first shows
+       what holds). It saves to the boot partition before the sleep. **The lid stays open from the restart
+       until that command has run:** that boot's sleep targets aren't masked (sleep-drain-safe has no such
+       entry for the regular kernel, and one more entry there wasn't built for a single run), so a lid
+       close before `go` has saved is the same sleep with nothing recorded: harmless to the disk, the run
+       made again. `go` itself runs under systemd-inhibit (lid switch, sleep, idle).
+       The same goes for an idle suspend, as for `ref-sleep`'s boots: none is set up on this desktop today
+       (no hypridle runs, and every sleep in the log since 12-10 began with the lid), but one that is
+       switched on later is switched off for that session before the restart, and `go` is run soon after
+       the login;
+     - after the reset the Mac starts the regular boot by itself (the selection was for one boot): the
+       disk's password, then `pkexec /usr/local/bin/sleep-drain-safe collect`, and the run is under
+       `/var/log/sleep-drain/safe-saved-<time>/run/no-sep-row/nosep-<time>/` (one copy per save: the run's
+       directory is kept out of `/var/log/sleep-drain`, whose new entries each save sweeps up, and two
+       saves of a directory that grew would leave the second tar uncollected). An older tar of 11-27 is still waiting on the boot
+       partition and comes in with the same `collect`.
+     - if the write of `mem` returns instead, the script says which of three it was and saves again:
+       WOKE only with the sleep driver's "back from sleep, boot object resumes N -> M" line after its
+       mark (then this 8-core unit on system firmware 26.6.2 doesn't reset without the driver), REFUSED
+       if the write failed, UNCONFIRMED if it returned 0 with no such line.
+     The same words with the driver loaded, on aurora14 (12-15 14:54, regular boot, no sleep yet):
+     0x1000030f (actual 0) and 0x4, as on 11-23 (`results/edge-20261215/sep-words-driver-loaded.txt`).
   2. A row for #6362, as a matched pair: the same kernel, the same aura and the same device-tree source in
      both, differing only in #6362's hunk (the `dapf` window and `reg-names` on `iommu@3860e8000`). **Not on
      aurora14's kernel:** its `apple-dart` maps a named `dapf` window only for the T8020 kind of DART, and

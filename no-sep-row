@@ -1,0 +1,348 @@
+#!/bin/bash
+# One row for aurora-silicon/linux#5923: a boot of the regular kernel in which
+# the Secure Enclave's driver never loaded, the enclave's two power words read
+# there, and then one deep sleep, which on other M1 Pro Macs resets the machine
+# 34 to 48 s after the entry.
+#
+#   no-sep-row check          say whether a run could be made here, and read the two words
+#   no-sep-row go [SECONDS]   read them, save, then one deep sleep with the PMU RTC's
+#                             alarm SECONDS from now (30; 5 to 3540: the PMU's RTC
+#                             refuses an alarm an hour ahead)
+#
+# Run as root by its full path (pkexec /home/corey/src/sleep-drain/no-sep-row ...):
+# install.sh doesn't install it. It needs ./sep-words beside it
+# (cc -O2 -Wall -o sep-words sep-words.c), built before the safe boot.
+#
+# Both commands hold the boot against the same list, and "go" writes nothing
+# unless all of it holds:
+# - a safe boot: sleep-drain-safe's marker is there and sleepdrain.safe is on
+#   the kernel's command line (pkexec sleep-drain-safe boot --no-sep, then a
+#   restart). The sleep is expected to end in a reset, and the disk is
+#   read-only in such a boot;
+# - apple_sep is on the kernel's module blacklist, isn't loaded, and no device
+#   is bound to it: the enclave was never started by Linux in this boot;
+# - the loader handed the kernel its mailbox (/proc/device-tree/chosen/
+#   aurora,s2r-mailbox), the kernel log has the sleep driver's line "deep sleep
+#   is the default: boot object resumes N", and /sys/power/mem_sleep has deep
+#   selected: the sleep this makes is the one a lid close would make;
+# - no suspend test is selected (/sys/power/pm_test reads "[none]", where the
+#   kernel has that file): with one, the write of mem returns without a sleep;
+# - the PMU's RTC is there (the one RTC with "pmu" in its name) and enabled as
+#   a wake source;
+# - sep-words is there and both of its reads return.
+#
+# That boot's sleep targets aren't masked (sleep-drain-safe has no such entry
+# for the regular kernel): until "go" has saved, a lid close there is the same
+# deep sleep with nothing recorded, harmless to the disk, and the run would be
+# made again. So the lid stays open from the restart on, and "go" runs under
+# systemd-inhibit (handle-lid-switch, sleep, idle: blocked) from its first
+# line, so that nothing of logind's starts a sleep between its reads and its
+# own write.
+#
+# "go", in this order:
+#  1. reads the two words three times, a second apart, and writes them with
+#     the conditions (kernel, firmware, blacklist, battery, the sleep driver's
+#     lines) to /run/no-sep-row/nosep-<time>/. All three reads have to have
+#     both words: no baseline, no attempt. (Not under /var/log/sleep-drain:
+#     "save" sweeps what is new there into each tar by itself, and "collect"
+#     keeps the first of two copies that differ and leaves the second tar on
+#     the boot partition);
+#  2. saves that directory and the boot's log (sleep-drain-safe save DIR). No
+#     save, no attempt: after a reset the save is all there is;
+#  3. arms the alarm: rtcwake -d rtcN -m no -s SECONDS;
+#  4. marks the kernel log and syncs;
+#  5. writes mem to /sys/power/state.
+# If that write returns it writes the result, the two words again and the
+# kernel log's lines since the mark to the same directory, switches the alarm
+# off and saves again. The result is one of three, and its exit status says
+# which: WOKE (0: the write returned 0 and the sleep driver's "back from sleep,
+# boot object resumes N -> M" line follows the mark with M above N, as
+# direct/sleep-test takes it), REFUSED (3: the write failed), UNCONFIRMED (4:
+# the write returned 0 and no such line followed: not shown to be a deep
+# sleep's wake). After "collect" both saves' copies are under
+# /var/log/sleep-drain/safe-saved-<time>/run/no-sep-row/.
+#
+# It loads and unloads nothing, writes no register, and changes no setting but
+# the alarm. The NS_* variables point its paths elsewhere for
+# tests/no_sep_row_test.py (pkexec passes no such variable on).
+set -euo pipefail
+
+HERE=$(dirname "$(readlink -f "$0")")
+SAFE_FLAG=${NS_SAFE_FLAG:-/run/sleep-drain-safe/active}
+PROC_CMDLINE=${NS_PROC_CMDLINE:-/proc/cmdline}
+BLACKLIST=${NS_BLACKLIST:-/sys/module/kernel/parameters/module_blacklist}
+SEP_MODULE=${NS_SEP_MODULE:-/sys/module/apple_sep}
+SEP_DRIVER=${NS_SEP_DRIVER:-/sys/bus/platform/drivers/apple_sep}
+MAILBOX_NODE=${NS_MAILBOX_NODE:-/proc/device-tree/chosen/aurora,s2r-mailbox}
+MEM_SLEEP=${NS_MEM_SLEEP:-/sys/power/mem_sleep}
+STATE=${NS_STATE:-/sys/power/state}
+RTC_CLASS=${NS_RTC_CLASS:-/sys/class/rtc}
+DEV=${NS_DEV:-/dev}
+KMSG=${NS_KMSG:-/dev/kmsg}
+SAVE=${NS_SAVE:-/usr/local/bin/sleep-drain-safe}
+WORDS=${NS_WORDS:-$HERE/sep-words}
+OUT_ROOT=${NS_OUT_ROOT:-/run/no-sep-row}
+PM_TEST=${NS_PM_TEST:-/sys/power/pm_test}
+STATS=${NS_STATS:-/sys/power/suspend_stats}
+FW=${NS_FW:-/proc/device-tree/chosen}
+BAT=${NS_BAT:-/sys/class/power_supply/macsmc-battery}
+AC=${NS_AC:-/sys/class/power_supply/macsmc-ac}
+LOCK=${NS_LOCK:-/run/no-sep-row.lock}
+UP_LINE='deep sleep is the default: boot object resumes [0-9]+'
+
+die() { echo "no-sep-row: $*" >&2; exit 1; }
+usage() { die "usage: no-sep-row check | go [SECONDS]"; }
+
+bad=0
+ok() { echo "  ok    $*"; }
+no() { echo "  NO    $*"; bad=$((bad + 1)); }
+
+# The kernel's command line as words, up to a "--" (what follows it is init's).
+has_cmdline_word() {
+  local w line
+  read -r line < "$PROC_CMDLINE" 2> /dev/null || [[ -n ${line:-} ]] || return 1
+  local -a ws
+  read -ra ws <<< "$line"
+  for w in "${ws[@]}"; do
+    [[ $w != -- ]] || return 1
+    [[ $w != "$1" ]] || return 0
+  done
+  return 1
+}
+
+sep_devices() {
+  local d
+  for d in "$SEP_DRIVER"/*; do
+    [[ -L $d && ${d##*/} != module ]] && echo "${d##*/}"
+  done
+  return 0
+}
+
+rtc=
+rtc_why=
+find_rtc() {
+  local d n found=() seen=
+  rtc=
+  for d in "$RTC_CLASS"/rtc*; do
+    [[ -e $d/name ]] || continue
+    n=$(cat "$d/name" 2> /dev/null) || n=
+    seen+="${seen:+, }${d##*/} \"$n\""
+    [[ ${n,,} == *pmu* ]] && found+=("${d##*/}")
+  done
+  if ((${#found[@]} != 1)); then
+    rtc_why="${#found[@]} RTCs have \"pmu\" in their name (the RTCs here: ${seen:-none})"
+    return 1
+  fi
+  if [[ ! -e $DEV/${found[0]} ]]; then
+    rtc_why="${found[0]} has no device node in $DEV"
+    return 1
+  fi
+  n=$(cat "$RTC_CLASS/${found[0]}/device/power/wakeup" 2> /dev/null) || n="nothing"
+  if [[ $n != enabled ]]; then
+    rtc_why="${found[0]} isn't enabled as a wake source (its device/power/wakeup reads $n)"
+    return 1
+  fi
+  rtc=${found[0]}
+}
+
+words=
+read_words() {
+  words=$("$WORDS" 2>&1) || return 1
+  [[ $(grep -c ' = 0x[0-9a-f]\{8\} ' <<< "$words") -eq 2 ]]
+}
+
+preconditions() {
+  local v devs
+  echo "the boot:"
+  if [[ -f $SAFE_FLAG ]] && has_cmdline_word sleepdrain.safe; then
+    ok "a safe boot: nothing written here reaches the disk"
+  else
+    no "not a safe boot (pkexec sleep-drain-safe boot --no-sep, then restart)"
+  fi
+  v=$(cat "$BLACKLIST" 2> /dev/null) || v=
+  if [[ ,$v, == *,apple_sep,* ]]; then
+    ok "apple_sep is on the module blacklist ($v)"
+  else
+    no "apple_sep isn't on the module blacklist (it reads \"$v\")"
+  fi
+  devs=$(sep_devices)
+  if [[ ! -e $SEP_MODULE && -z $devs ]]; then
+    ok "apple_sep isn't loaded and nothing is bound to it"
+  else
+    no "apple_sep is loaded${devs:+, and bound to $devs}"
+  fi
+  if [[ -e $MAILBOX_NODE ]]; then
+    ok "the loader's mailbox node is there"
+  else
+    no "no $MAILBOX_NODE"
+  fi
+  if v=$(dmesg 2> /dev/null | grep -E "$UP_LINE" | tail -n 1) && [[ -n $v ]]; then
+    ok "the sleep driver: ${v#*] }"
+  else
+    no "the kernel log doesn't have the sleep driver's \"deep sleep is the default\" line"
+  fi
+  v=$(cat "$MEM_SLEEP" 2> /dev/null) || v=
+  if [[ " $v " == *" [deep] "* ]]; then
+    ok "mem_sleep has deep selected ($v)"
+  else
+    no "mem_sleep doesn't have deep selected (it reads \"$v\")"
+  fi
+  if [[ ! -e $PM_TEST ]]; then
+    ok "no suspend test to be selected (no $PM_TEST)"
+  elif v=$(cat "$PM_TEST" 2> /dev/null) && [[ " $v " == *" [none] "* ]]; then
+    ok "no suspend test is selected ($v)"
+  else
+    no "a suspend test is selected, or $PM_TEST can't be read (it reads \"${v:-}\"): mem would return without a sleep"
+  fi
+  if find_rtc; then
+    ok "the PMU's RTC is $rtc, enabled as a wake source"
+  else
+    no "no alarm to arm: $rtc_why"
+  fi
+  if [[ ! -x $WORDS ]]; then
+    no "no $WORDS (cc -O2 -Wall -o sep-words sep-words.c, in a regular boot)"
+  elif read_words; then
+    ok "the two words read:"
+    sed 's/^/          /' <<< "$words"
+  else
+    no "$WORDS failed:"
+    sed 's/^/          /' <<< "$words"
+  fi
+}
+
+conditions() {
+  local f
+  echo "time: $(date -Iseconds)"
+  echo "kernel: $(uname -r)"
+  for f in asahi,os-fw-version asahi,system-fw-version; do
+    echo "$f: $(tr -d '\0' < "$FW/$f" 2> /dev/null || echo "?")"
+  done
+  echo "module_blacklist: $(cat "$BLACKLIST" 2> /dev/null || echo "?")"
+  echo "safe boot: $([[ -f $SAFE_FLAG ]] && echo yes || echo no)"
+  echo "apple_sep loaded: $([[ -e $SEP_MODULE ]] && echo yes || echo no)"
+  echo "mem_sleep: $(cat "$MEM_SLEEP" 2> /dev/null || echo "?")"
+  echo "battery: $(cat "$BAT/capacity" 2> /dev/null || echo "?")%, $(cat "$BAT/status" 2> /dev/null || echo "?")"
+  echo "charger online: $(cat "$AC/online" 2> /dev/null || echo "?")"
+}
+
+# The kernel log's lines about the sleep, the enclave and the PM core, without the rest.
+kernel_lines() {
+  grep -E 'apple-sleep|apple_sep|\bsep\b|PM: |no-sep-row|wake record|woken|D3hot' || true
+}
+
+three_reads() {
+  local i
+  for i in 1 2 3; do
+    echo "read $i, $(date -Iseconds):"
+    "$WORDS" 2>&1 || echo "sep-words failed ($?)"
+    ((i == 3)) || sleep 1
+  done
+}
+
+cmd_check() {
+  (($# == 0)) || usage
+  [[ $EUID -eq 0 ]] || die "run as root (pkexec): /dev/mem and the kernel log need it"
+  preconditions
+  if ((bad)); then
+    echo "$bad of the preconditions don't hold: \"go\" would refuse and write nothing"
+    exit 1
+  fi
+  echo "all of the preconditions hold. \"go [SECONDS]\" would read the words, save, arm $rtc and write mem to $STATE."
+  echo "Nothing was changed by this check."
+}
+
+armed=0
+out=
+finish() {
+  local rc=$?
+  trap - EXIT
+  if ((armed)); then
+    rtcwake -d "$rtc" -m disable > /dev/null 2>&1 || echo "no-sep-row: couldn't switch $rtc's alarm off" >&2
+  fi
+  exit "$rc"
+}
+
+cmd_go() {
+  local secs=${1-30} t0 t1 rc stamp mark line n m outcome
+  (($# <= 1)) || usage
+  # No leading zero: the shell would read one as octal.
+  [[ $secs =~ ^[1-9][0-9]{0,3}$ ]] && ((secs >= 5 && secs <= 3540)) || die "SECONDS is 5 to 3540, in decimal; nothing written"
+  [[ $EUID -eq 0 ]] || die "run as root (pkexec)"
+  # Under logind's inhibitor from here on: a lid close or an idle action mustn't start a sleep before this one.
+  if [[ -z ${NS_INHIBITED:-} ]]; then
+    NS_INHIBITED=1 exec systemd-inhibit --what=handle-lid-switch:sleep:idle --who=no-sep-row \
+      --why="one deep sleep without the enclave's driver, started by this run" --mode=block "$0" go "$secs" ||
+      die "couldn't run under systemd-inhibit; nothing written"
+  fi
+  exec 9> "$LOCK"
+  flock -n 9 || die "another go is running"
+  preconditions
+  ((bad == 0)) || die "$bad of the preconditions don't hold: nothing written"
+  trap finish EXIT
+
+  stamp=$(date +%Y%m%dT%H%M%S)
+  out=$OUT_ROOT/nosep-$stamp
+  mkdir -p "$out"
+  conditions > "$out/conditions.txt"
+  three_reads > "$out/words-before.txt"
+  dmesg | kernel_lines > "$out/kernel-before.txt"
+  echo "the words before the sleep:"
+  sed 's/^/  /' "$out/words-before.txt"
+  [[ $(grep -c '^0x28e580c00 = 0x[0-9a-f]\{8\} ' "$out/words-before.txt") -eq 3 &&
+     $(grep -c '^0x28e0cc200 = 0x[0-9a-f]\{8\} ' "$out/words-before.txt") -eq 3 ]] ||
+    die "not all three reads have both words: no baseline, no attempt ($out is in RAM only)"
+
+  "$SAVE" save "$out" || die "the save failed: no attempt"
+
+  rtcwake -d "$rtc" -m no -s "$secs" > /dev/null || die "couldn't arm $rtc's alarm: no attempt"
+  armed=1
+  mark="no-sep-row: go $stamp, alarm in $secs s"
+  echo "$mark" > "$KMSG" || die "couldn't mark the kernel log: no attempt"
+  sync
+
+  cat <<EOF
+
+Writing mem to $STATE now. On other M1 Pro Macs without the enclave's driver this
+ends in a reset 34 to 48 s after the entry. If this Mac resets, it starts the
+regular boot by itself: enter the disk's password there and tell Claude. If it
+wakes instead ($rtc's alarm is $secs s from now), this goes on and says so.
+EOF
+  sync
+  t0=$(date +%s)
+  rc=0
+  echo mem > "$STATE" || rc=$?
+  t1=$(date +%s)
+
+  # The kernel's own buffer, not the journal: journald may not have the wake's lines yet.
+  dmesg | awk -v m="$mark" 'f || index($0, m) { f = 1; print }' | kernel_lines > "$out/kernel-after.txt"
+  line=$(grep -o 'back from sleep, boot object resumes [0-9]* -> [0-9]*' "$out/kernel-after.txt" | tail -n 1) || line=
+  n=${line##*resumes } n=${n%% *} m=${line##* }
+  if ((rc != 0)); then
+    outcome="REFUSED: the write of mem failed ($rc) after $((t1 - t0)) s"
+    rc=3
+  elif [[ -n $line && $n =~ ^[0-9]+$ && $m =~ ^[0-9]+$ ]] && ((10#$m > 10#$n)); then
+    outcome="WOKE: the write of mem returned 0 after $((t1 - t0)) s, and the sleep driver says: $line"
+  else
+    outcome="UNCONFIRMED: the write of mem returned 0 after $((t1 - t0)) s, and no \"back from sleep\" line with a higher resume count follows the mark: not shown to be a deep sleep's wake"
+    rc=4
+  fi
+  {
+    echo "time: $(date -Iseconds)"
+    echo "$outcome"
+    echo "suspend_stats: success $(cat "$STATS/success" 2> /dev/null || echo "?"), fail $(cat "$STATS/fail" 2> /dev/null || echo "?")"
+  } | tee "$out/result.txt"
+  three_reads > "$out/words-after.txt"
+  echo "the words after it:"
+  sed 's/^/  /' "$out/words-after.txt"
+  echo "the kernel log since the mark:"
+  sed 's/^/  /' "$out/kernel-after.txt"
+  "$SAVE" save "$out" || die "the Mac is back, but the second save failed: $out is in RAM only"
+  echo "done: restart into the regular boot, then pkexec sleep-drain-safe collect"
+  return "$rc"
+}
+
+case ${1:-} in
+  check) shift; cmd_check "$@" ;;
+  go) shift; cmd_go "$@" ;;
+  *) usage ;;
+esac

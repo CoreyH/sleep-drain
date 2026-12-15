@@ -1,0 +1,6 @@
+# linux-aurora 7.3.0.aurora14-1, regular boot of 2026-12-15 13:49 (no sleep yet), apple_sep loaded by aurora-touchid's unit,
+# diag/xart enabled: pkexec ./sep-words at 14:54:24.
+0x28e580c00 reading...
+0x28e580c00 = 0x1000030f  SEP power word: target f, actual 0, auto 0
+0x28e0cc200 reading...
+0x28e0cc200 = 0x00000004  sep-pg: wait bit (2) set
