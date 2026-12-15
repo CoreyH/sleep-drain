@@ -5426,6 +5426,46 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### aurora14's second day: 57 mW over a night, a dark wake for the charger, and a camera that doesn't survive a deep sleep (2026-12-15)
+
+- **Four sleeps in the boot of 12-14 13:48**, all lid closes on battery through logind, `radios=on wake=on
+  pcie=on pmp_release=-`, `displays=eDP-1`, nothing attached at entry, `apple_sep` bound and writable:
+
+  | Entry | Slept | Battery at entry | Ended by | Row |
+  |---|---|---|---|---|
+  | 12-14 13:53 | 68 s | 83% | lid | `no-short` |
+  | 12-14 14:33 | 18.3 h | 74% | lid, charger plugged in at the wake | 72%, 1049 mWh, **57 mW**, `valid=yes` |
+  | 12-15 10:30 | 184 s | 60% | lid | `no-short` |
+  | 12-15 11:35 | 29 min | 44% | a dark wake for the charger, then the lid | `no-charged` |
+
+  `suspend_stats`: 4 successes, 0 failures; the driver's count of resumes is 5, the fourth sleep having two
+  commits. Three "Unable to change power state from D3hot to D0" lines at every wake, six in the fourth.
+  `event-log source 19` followed the first wake only: 19 lines from 13:54 to 13:58 (the entry of 12-14
+  below says "some seconds"; it was four minutes), none after the other three.
+- **The coulomb counter stands still across a deep sleep.** The night moved `cc` by 197 counts in 18.3 h
+  (`avg_mw_cc=0`), the two short sleeps by 264 and 688 (47 and 43 mW over their length): what it counts is
+  the way in and out. A deep sleep's figure is the gauge's energy (`avg_mw`), which needs hours: the gauge
+  steps by 1 mAh, about 11 mWh.
+- **The dark wake** (`results/edge-20261215/dark-wake-on-charger.txt`): a USB-C charger plugged in with the
+  lid closed woke the SoC (wake record `USB-C_plug`), the driver called it ("woken for a port with the lid
+  closed: dark wake"), the display stayed off, Wi-Fi and Bluetooth put their firmware boot off, and the PM
+  core suspended again ("PM: dark wake: suspending again (deep)") inside the same `suspend entry`. The lid
+  then ended the second commit. Upstream's driver has a dark wake of its own now (`s2rdw` carried a patch of ours for one on 12-03).
+- **The camera is gone after a deep sleep** (`results/edge-20261215/camera-after-deep.txt`). Its first use
+  in that boot, at 12:08 after the four sleeps: `v4l2-ctl --stream-mmap` on `/dev/video0` got
+  `VIDIOC_STREAMON` "No such device"; the kernel logged ten translation faults on `apple-dart 3860e8000`
+  (status 0x80000800, code 0x800), "never received first magic number from firmware" and "failed to start
+  camera: -19". aurora-silicon/linux#6362 (RyanTheTide, opened that morning) describes the same on a J316s
+  with firmware 27.2: code 0x800 is "no DAPF match", `isp_dart0` in `t600x-die0.dtsi` doesn't name its
+  `dapf` window, so `apple-dart` never saves the loader's address filter and can't put it back after a deep
+  sleep clears it. Not shown here: that the camera works after a cold boot of aurora14 (not tried before
+  the first sleep), and that the fix works on this board.
+- **Posted, with Corey's OK:** the row above with the November readings of the enclave's power word on
+  aurora-silicon/linux#5923, and the drain figures on omacom/linux-aurora#290. Read first, at Corey's
+  word: a 10-core J314s that resets with the driver bound (pomeranceu, #3534, 12-14), so the post gives the
+  no-driver reading as one way into the reset, not the only one, and points at `require_enclave` (#6147,
+  T6001 only) as the refusal T6000 could use.
+
 ### Four days of everyday use on `s2rhd`, then Omarchy's edge kernel: deep sleep by default on packaged software (2026-12-14)
 
 - **Boot 20 on `s2rhd`** (the seventh form, 7f7c6a22: marks, no ATC3_USB write) ran from 12-10 12:54 to

@@ -357,7 +357,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   then `systemctl suspend`, so the hook runs. `rtc1` is the kernel's alarm RTC
   since linux-aurora 7.3.0.aurora4 (at most 3600 s ahead; `sleep-drain-nights`
   names the alarm RTC); an older kernel needs `rtc-alarm-test/load` on that
-  boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`.
+  boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`. A deep sleep is
+  compared by `avg_mw` instead, over hours: the coulomb counter stands still
+  while the Mac is in it.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
 - The goal is an upstream fix (omacom/linux-aurora), framed as the right

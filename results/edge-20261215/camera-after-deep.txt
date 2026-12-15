@@ -1,0 +1,21 @@
+# linux-aurora 7.3.0.aurora14-1, boot of 2026-12-14 13:48, after four deep sleeps (five commits): the camera's first use in
+# that boot since the sleeps, 2026-12-15 12:08: v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=/dev/null
+#   VIDIOC_STREAMON returned -1 (No such device)
+# Kernel lines (the fault of aurora-silicon/linux#6362: code 0x800, no DAPF match). At boot the ISP probed without error:
+2026-12-14T13:48:52+01:00 kernel: apple-isp 384000000.isp: ch 0: sensor 0x558, 6 configs, platform 0x3, setfile apple/isp_1921_01XX.dat
+2026-12-14T13:48:52+01:00 kernel: apple-isp 384000000.isp: ch 0: per-module LSC 15x15 (8-bit)
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c000
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:52+01:00 kernel: apple-dart 3860e8000.iommu: translation fault: status:0x80000800 stream:0 code:0x800 (unknown) at 0x10000c4c200
+2026-12-15T12:08:53+01:00 kernel: apple-isp 384000000.isp: [isp_firmware_boot_stage1] never received first magic number from firmware
+2026-12-15T12:08:53+01:00 kernel: apple-isp 384000000.isp: [isp_firmware_boot] failed firmware boot stage 1: -19
+2026-12-15T12:08:53+01:00 kernel: apple-isp 384000000.isp: failed to boot firmware: -19
+2026-12-15T12:08:53+01:00 kernel: apple-isp 384000000.isp: failed to boot firmware: -19
+2026-12-15T12:08:53+01:00 kernel: apple-isp 384000000.isp: failed to start camera: -19

@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-14. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-15. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,58 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-15, 12:30: the second day on aurora14. Read this block first, then the one of 12-14 below, which
+still describes the setup.**
+
+- **The boot of 12-14 13:48 so far:** four lid closes on battery, four wakes, five commits, `suspend_stats`
+  4 and 0. The night: **18.3 h, 74% to 72%, 1049 mWh, 57 mW** (`valid=yes`). The fourth sleep had a charger
+  plugged in while asleep: a dark wake ("woken for a port with the lid closed"), back into deep sleep, then
+  the lid (`results/edge-20261215/dark-wake-on-charger.txt`). The coulomb counter stands still across a
+  deep sleep (the night's `avg_mw_cc` is 0): compare deep sleeps by `avg_mw`, over hours.
+- **The camera doesn't work after a deep sleep, until a restart.** First use in this boot, after the four
+  sleeps: `VIDIOC_STREAMON` fails with "No such device", the ISP's DART logs translation faults with code
+  0x800 (`results/edge-20261215/camera-after-deep.txt`). That is aurora-silicon/linux#6362's fault (opened
+  12-15, RyanTheTide: `isp_dart0` on T600x lacks its `dapf` window, so the address filter isn't put back
+  after a deep sleep), shown there on a J316s with firmware 27.2; it asks for a second T600x board. **Corey
+  uses this Mac for Teams: restart before a meeting that needs the camera**, until a kernel with the fix
+  is in. Whether the camera works after a cold boot of aurora14 wasn't tried here (the ISP probes clean).
+- **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
+  power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
+  omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's
+  `drafts-20261215/`. #290 gets closed when aurora14 or later reaches the stable channel.
+- **Upstream, read 12-15** (`main` at f8c41a02):
+  - A 10-core J314s (system firmware 27.0, Fedora, `main` at f690d87, aura b21) **still resets in its first
+    deep sleep with `apple_sep` bound** read-only: pomeranceu on #3534, 12-14. So a bound driver isn't the
+    whole condition. Ours is the 8-core on 26.6.2 with the driver writable; lukasesch's 8-core on 27.0 wakes
+    with it read-only. Which difference matters is open.
+  - #5923 is labelled `needs-hw-row` and kept open for a packaged-edge check of #6095 on a J316s and for a
+    panel-present J314s or J316s row (firmware 13.5 and 27.2). Ours is that row on aurora14, which predates
+    #6095 (merged 12-15: firmware 27.2's display coprocessors through a deep sleep). Repeat it when edge
+    carries #6095.
+  - #6147 (merged) brought T6001 (M1 Max) deep sleep, opt-in, and `require_enclave`: `-ENODEV` before the
+    commit where no enclave driver registered. T6000 doesn't set it; our post says that setting it would
+    turn the no-driver resets into refused sleeps.
+  - #6332 (draft) is for the `event-log source 19` lines; here they followed only the first wake (19 lines
+    over four minutes), not the other three. omarchy-mac-pkgs#312 is still open. The channels are
+    unchanged (edge aurora14, `rc` and stable aurora11).
+- **`omarchy-mac` stays off this Mac for now** (Corey asked on 12-14). It is Omarchy's Mac platform package
+  (about 100 files: Touch ID services, Wi-Fi and notch settings, the speaker selector), it would have to
+  come from edge (0.2.14; aurora14 conflicts with anything below 0.2.13-5), and on M1 it doesn't load the
+  enclave driver, which deep sleep needs here and `aurora-touchid`'s unit loads today. Look again when #312
+  is merged and has reached this Mac's channel: install it with the opt-in that keeps the driver loaded
+  (`/etc/omarchy-mac/m1-pro-deep-sleep`), and check that `apple_sep` is bound before the first lid close.
+- **Next, each needing Corey (restarts, or an OK to post):**
+  1. The row our #5923 post offers: a boot of aurora14 with `apple_sep` kept out, both words read (the
+     SEP's power word 0x28e580c00 and `sep-pg` 0x28e0cc200, with `pmgr-peek`), then one deep sleep, which
+     is expected to reset the Mac. In a safe boot (`sleep-drain-safe boot --no-sep`: the disk read-only)
+     if its initramfs works on aurora14, which is to be checked first; otherwise announced as an unclean
+     shutdown. Two restarts.
+  2. A row for #6362: the failure above is its baseline on a J314s with firmware 13.5. The fix is one
+     device-tree property, and the device tree comes from the loader's bundle: `ref-loader build` with a
+     `t6000-j314s.dtb` built from #6362's head, one cold-boot capture, deep sleeps, a capture after each.
+  3. #5759's row, if Corey has a USB-C hub and display at hand.
+  4. The fingerprint refusals, not looked into; `s2rhd` on `/boot`, to remove once nothing needs it.
 
 **2026-12-14, 14:00: the everyday kernel is Omarchy's own again, the edge channel's, with deep sleep by default.
 This block replaces the 12-10 arrangement below (no `arm` before a restart, no bundle of ours, `s2rhd` retired).**
