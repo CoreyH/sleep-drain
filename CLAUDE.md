@@ -364,7 +364,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   came while the Mac slept shows as a dark wake ("woken for a port with the
   lid closed"; a second commit follows unless another wake event calls the
   re-entry off, so count the line, not the commits), one that came with the
-  lid as `USB-C_plug` beside `lid` in the one wake record, with no such line. One night's `avg_mw` scatters (54 to
+  lid as `USB-C_plug` beside `lid` in the one wake record, with no such line
+  (the line needs a record with the port alone and a closed lid; a record with
+  both says only that both came within one wake, not which was first: the
+  "lid open ... at +N ms in sleep" line beside it says when the lid was). One night's `avg_mw` scatters (54 to
   154 mW so far): the gauge steps by 1 mAh and settles after a wake.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
