@@ -82,8 +82,11 @@ still describes the setup.**
   one deep sleep (8 minutes, the lid) failed the capture the same way; the next boot, with no sleep, ran
   the camera through a Teams meeting and gave ten frames afterwards. So: works after a cold boot, gone
   after the first deep sleep, back with a restart. A lid close on a meeting day costs a restart;
-  `MemorySleepMode=s2idle` in a `sleep.conf.d` drop-in would avoid that at s2idle's drain (offered to
-  Corey, not set).
+  `MemorySleepMode=s2idle` in a `sleep.conf.d` drop-in would avoid that (offered to Corey, not set), at
+  two costs: s2idle's drain, and `off-after`, which stands down only for deep sleep and is switched on
+  here (25 minutes): with s2idle a lid closed on battery for that long ends in a power-off, session lost.
+  `sleep-drain-nights` shows it; `pkexec /usr/local/bin/sleep-drain-nights off` for a day on which the
+  session has to last.
 - **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
   power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
   omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's
