@@ -78,8 +78,12 @@ still describes the setup.**
   it asks for a second T600x board. **Corey uses this Mac for Teams.** Until a kernel with the fix is in:
   restart before a meeting that needs the camera, don't close the lid in between, and check it first
   (`v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=/dev/null`: a row of `<` is ten
-  frames). That a cold boot of aurora14 has a working camera **on this Mac** is still to be seen: that
-  check after the next restart is the first one.
+  frames). **Seen on this Mac the same afternoon** (`results/edge-20261215/camera-cold-boot.txt`): a boot that had
+  one deep sleep (8 minutes, the lid) failed the capture the same way; the next boot, with no sleep, ran
+  the camera through a Teams meeting and gave ten frames afterwards. So: works after a cold boot, gone
+  after the first deep sleep, back with a restart. A lid close on a meeting day costs a restart;
+  `MemorySleepMode=s2idle` in a `sleep.conf.d` drop-in would avoid that at s2idle's drain (offered to
+  Corey, not set).
 - **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
   power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
   omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's

@@ -5477,9 +5477,15 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   with firmware 27.2: code 0x800 is "no DAPF match", `isp_dart0` in `t600x-die0.dtsi` doesn't name its
   `dapf` window, so `apple-dart` never saves the loader's address filter and can't put it back after a deep
   sleep clears it. This Mac's live tree has that node (`iommu@3860e8000`) with one `reg` window and no
-  `reg-names`. Not shown here: that the camera works after a cold boot of aurora14 (not tried before the
-  first sleep, so "a restart brings it back" is #6362's finding on its board, not ours), and that the fix
-  works on this board.
+  `reg-names`. Not shown by that boot: that the camera works after a cold boot of aurora14 (not tried
+  before its first sleep), and that the fix works on this board.
+- **The same afternoon, the other half** (`results/edge-20261215/camera-cold-boot.txt`). Boot of 13:02: one
+  deep sleep (the lid, 13:22:36 to 13:30:32), then the camera's first use at 13:31: the same failure, ten
+  faults with code 0x800 and "failed to start camera: -19". Boot of 13:49: no sleep; the camera ran in a
+  Teams meeting (Corey's report), and the capture at 14:31 gave ten frames with no ISP or DART line beyond
+  the probe's two. So on this J314s with firmware 13.5 and aurora14 as packaged: the camera works after a
+  cold boot, one deep sleep is enough to lose it, and a restart brings it back. That is #6362's baseline
+  on a second T600x board; its fix isn't tested here (it needs a newer `apple-dart` than aurora14's).
 - **Posted, with Corey's OK:** the row above with the November readings of the enclave's power word on
   aurora-silicon/linux#5923, and the drain figures on omacom/linux-aurora#290. Read first, at Corey's
   word: a 10-core J314s that resets with the driver bound (pomeranceu, #3534, 12-14), so the post gives the
