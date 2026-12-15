@@ -116,8 +116,11 @@ still describes the setup.**
   is merged and has reached this Mac's channel: install it with the opt-in that keeps the driver loaded
   (`/etc/omarchy-mac/m1-pro-deep-sleep`), and check that `apple_sep` is bound before the first lid close.
 - **Next, each needing Corey (restarts, or an OK to post):**
-  1. **Done on 12-15, 15:30: the Mac reset, as the others do; the words read `0x1f0000ff` (actual f) and
-     `0x4` before it** (RESEARCH.md, 12-15; `results/nosep-20261215/`). What follows is how the run was
+  1. **Done on 12-15, 15:30: the deep-sleep request ended in a reset, as the others report; the words read
+     `0x1f0000ff` (actual f) and `0x4` before it** (RESEARCH.md, 12-15; `results/nosep-20261215/`). Not
+     isolated: the run differs from aurora14's wakes in the safe boot, the direct write and the alarm as
+     well as in the driver. The matching control, if upstream asks for it: the same safe boot and command
+     with the driver loaded. What follows is how the run was
      made, for a repeat. To post: the result as a follow-up on #5923, with Corey's OK (draft in the scratch
      directory's `drafts-20261215/linux-5923-followup.md`). The older tar of 11-27 is still on the boot
      partition: `collect` kept it, since one of its files differs from the copy already in the log.

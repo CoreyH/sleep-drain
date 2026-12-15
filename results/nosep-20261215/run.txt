@@ -3,8 +3,9 @@
 # the write of mem didn't return. Corey, at the Mac: it reset, and the regular boot started by itself.
 #
 # Times: the run's directory is stamped 15:30:24, the last of the three reads 15:30:26, the save's tar 15:30:26;
-# the alarm (30 s), the mark and the write of mem follow the save at once. The next boot's kernel started at
-# 15:31:15 (uptime -s there), about 48 s after the write. That boot is a regular one (next_entry empty),
+# the alarm (30 s), the mark and the write of mem follow the save. The write's own time isn't recorded. The next
+# boot's kernel started at 15:31:15 (uptime -s there), 49 s after the save's stamp, so somewhat less after the write.
+# How far the entry got and in which phase the reset came isn't recorded either. That boot is a regular one (next_entry empty),
 # apple_sep loaded, suspend_stats 0.
 #
 # The safe boot's own lines about the driver, from the journal saved with it (kernel lines only). The two
