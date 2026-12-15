@@ -5452,17 +5452,22 @@ open, nothing attached, deep selected as that kernel's default.
   the next boot. There is no second save, so nothing of the entry's own log: how far the entry got, in
   which phase the reset came, and what the two words read by then aren't recorded. The powered domain is a
   reading from before the request.
-- **What that adds, and what it doesn't isolate.** This is the 8-core J314s on system firmware 26.6.2 that
-  has woken from every deep sleep with the driver bound (five lid closes on aurora14 so far, five wakes;
-  57 sleeps on the test build after 12-08). So a reset after a deep-sleep request without the driver isn't
+- **What that adds, and what it doesn't isolate.** This is the 8-core J314s on system firmware 26.6.2 whose
+  deep sleeps with the driver bound have woken in the series counted here (five lid closes on aurora14 so
+  far, five wakes; 57 sleeps on the test build after 12-08; not all of its history: 12-08's hangs and a
+  reset on 11-30 were with the driver bound too). So a reset after a deep-sleep request without the driver isn't
   particular to system firmware 27.0 or 27.2. **The two sides differ in more than the driver:** this run
   was a safe boot (read-only root, RAM overlays), a direct write of `mem`, the lid open, the PMU's alarm
   armed; aurora14's five wakes were regular boots and lid closes through logind. Each of those other
   conditions has woken here with the driver bound, on other builds (direct writes with the alarm and an
   open lid: `sleep-test go` on `s2rhd`, dozens; a safe boot with them: `s2rpr` on 11-30), but not on
   aurora14 as packaged, so this is one reset under these conditions beside wakes under others, not a
-  comparison with only the driver changed. That would be the same safe boot and command with the driver
-  loaded (`boot --sep-ro`, or a plain safe boot). It also doesn't say what the driver does that matters
+  comparison with only the driver changed. That would be a plain safe boot (`sleep-drain-safe boot`: the
+  driver loads, with its store writable as in every regular boot here, since aurora14's `apple_sep` doesn't
+  know the two words `boot --sep-ro` asks with) and the same request: a direct write of `mem` with the
+  alarm 30 s ahead and the lid open. `no-sep-row` refuses a boot with the driver, so by another procedure
+  (`ref-sleep --upstream go --xart-writable-ok` wants the masked boot; a `--with-driver` form of
+  `no-sep-row` would be the short way). It also doesn't say what the driver does that matters
   (its sleep request, or only that the domain is off), and it says nothing about the 10-core J314s that
   resets with the driver bound.
 - **A lead, not shown:** both boots log `apple-pmgr-pwrstate ...power-controller@c00: sync_state() pending
