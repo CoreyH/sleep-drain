@@ -63,17 +63,23 @@ this section where they differ.
 still describes the setup.**
 
 - **The boot of 12-14 13:48 so far:** four lid closes on battery, four wakes, five commits, `suspend_stats`
-  4 and 0. The night: **18.3 h, 74% to 72%, 1049 mWh, 57 mW** (`valid=yes`). The fourth sleep had a charger
-  plugged in while asleep: a dark wake ("woken for a port with the lid closed"), back into deep sleep, then
-  the lid (`results/edge-20261215/dark-wake-on-charger.txt`). The coulomb counter stands still across a
-  deep sleep (the night's `avg_mw_cc` is 0): compare deep sleeps by `avg_mw`, over hours.
-- **The camera doesn't work after a deep sleep, until a restart.** First use in this boot, after the four
+  4 and 0. The night: **18.3 h, 74% to 72%, 1049 mWh, 57 mW** (`valid=yes`; a charger came with the lid at
+  the wake, not before: `results/edge-20261215/night-wake.txt`). One night scatters (54 to 154 mW on the
+  test builds), so that is "like those builds", not "lower"; the multi-day rows (119 and 90 mW) are the
+  firmer ones. The fourth sleep had a charger plugged in while asleep: a dark wake ("woken for a port with
+  the lid closed"), back into deep sleep, then the lid (`results/edge-20261215/dark-wake-on-charger.txt`).
+  The coulomb counter hardly moves in a deep sleep (as on 12-01): compare deep sleeps by `avg_mw`, over
+  hours, and read the wake's kernel lines for a charger (RESEARCH.md, 12-15).
+- **The camera doesn't work after a deep sleep.** First use in this boot, after the four
   sleeps: `VIDIOC_STREAMON` fails with "No such device", the ISP's DART logs translation faults with code
   0x800 (`results/edge-20261215/camera-after-deep.txt`). That is aurora-silicon/linux#6362's fault (opened
   12-15, RyanTheTide: `isp_dart0` on T600x lacks its `dapf` window, so the address filter isn't put back
-  after a deep sleep), shown there on a J316s with firmware 27.2; it asks for a second T600x board. **Corey
-  uses this Mac for Teams: restart before a meeting that needs the camera**, until a kernel with the fix
-  is in. Whether the camera works after a cold boot of aurora14 wasn't tried here (the ISP probes clean).
+  after a deep sleep), shown there on a J316s with firmware 27.2, where a cold boot has a working camera;
+  it asks for a second T600x board. **Corey uses this Mac for Teams.** Until a kernel with the fix is in:
+  restart before a meeting that needs the camera, don't close the lid in between, and check it first
+  (`v4l2-ctl -d /dev/video0 --stream-mmap --stream-count=10 --stream-to=/dev/null`: a row of `<` is ten
+  frames). That a cold boot of aurora14 has a working camera **on this Mac** is still to be seen: that
+  check after the next restart is the first one.
 - **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
   power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
   omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's
@@ -105,9 +111,12 @@ still describes the setup.**
      is expected to reset the Mac. In a safe boot (`sleep-drain-safe boot --no-sep`: the disk read-only)
      if its initramfs works on aurora14, which is to be checked first; otherwise announced as an unclean
      shutdown. Two restarts.
-  2. A row for #6362: the failure above is its baseline on a J314s with firmware 13.5. The fix is one
-     device-tree property, and the device tree comes from the loader's bundle: `ref-loader build` with a
-     `t6000-j314s.dtb` built from #6362's head, one cold-boot capture, deep sleeps, a capture after each.
+  2. A row for #6362, as a matched pair: the same kernel, the same aura and the same device-tree source in
+     both, differing only in #6362's hunk (the `dapf` window and `reg-names` on `iommu@3860e8000`). Not a
+     tree built from #6362's head: that also carries #6095's display changes. So: the packaged
+     `t6000-j314s.dtb` decompiled, that one node changed, compiled again, into a bundle with
+     `ref-loader build`; the packaged bundle is the baseline. On each: a capture after the cold boot, a
+     deep sleep, a capture after it. Four restarts' worth, with Corey.
   3. #5759's row, if Corey has a USB-C hub and display at hand.
   4. The fingerprint refusals, not looked into; `s2rhd` on `/boot`, to remove once nothing needs it.
 

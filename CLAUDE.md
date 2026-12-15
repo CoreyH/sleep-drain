@@ -358,8 +358,13 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   since linux-aurora 7.3.0.aurora4 (at most 3600 s ahead; `sleep-drain-nights`
   names the alarm RTC); an older kernel needs `rtc-alarm-test/load` on that
   boot, and the alarm is then on `rtc0`. Compare by `avg_mw_cc`. A deep sleep is
-  compared by `avg_mw` instead, over hours: the coulomb counter stands still
-  while the Mac is in it.
+  compared by `avg_mw` instead, over hours: the coulomb counter hardly moves
+  while the Mac is in it (RESEARCH.md, 12-01), so `valid=yes` there says less
+  than it does for s2idle. Check the wake's kernel lines too: a charger that
+  came while the Mac slept shows as a dark wake and a second commit ("woken
+  for a port with the lid closed"), one that came with the lid as `USB-C_plug`
+  beside `lid` in the one wake record. One night's `avg_mw` scatters (54 to
+  154 mW so far): the gauge steps by 1 mAh and settles after a wake.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
 - The goal is an upstream fix (omacom/linux-aurora), framed as the right

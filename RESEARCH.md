@@ -5434,7 +5434,7 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   | Entry | Slept | Battery at entry | Ended by | Row |
   |---|---|---|---|---|
   | 12-14 13:53 | 68 s | 83% | lid | `no-short` |
-  | 12-14 14:33 | 18.3 h | 74% | lid, charger plugged in at the wake | 72%, 1049 mWh, **57 mW**, `valid=yes` |
+  | 12-14 14:33 | 18.3 h | 74% | lid, a charger plugged in with it | 72%, 1049 mWh, **57 mW**, `valid=yes` |
   | 12-15 10:30 | 184 s | 60% | lid | `no-short` |
   | 12-15 11:35 | 29 min | 44% | a dark wake for the charger, then the lid | `no-charged` |
 
@@ -5442,10 +5442,23 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   commits. Three "Unable to change power state from D3hot to D0" lines at every wake, six in the fourth.
   `event-log source 19` followed the first wake only: 19 lines from 13:54 to 13:58 (the entry of 12-14
   below says "some seconds"; it was four minutes), none after the other three.
-- **The coulomb counter stands still across a deep sleep.** The night moved `cc` by 197 counts in 18.3 h
-  (`avg_mw_cc=0`), the two short sleeps by 264 and 688 (47 and 43 mW over their length): what it counts is
-  the way in and out. A deep sleep's figure is the gauge's energy (`avg_mw`), which needs hours: the gauge
-  steps by 1 mAh, about 11 mWh.
+- **The night's row is battery-only as far as the records go, and one night isn't a comparison.** The
+  `post` line has `ac=1`, and the hook's check for charging is the coulomb counter, which hardly moves in a
+  deep sleep (12-01's finding; here 197 counts in 18.3 h, `avg_mw_cc=0`, and 264 and 688 in the two short
+  sleeps: the way in and out). So `valid=yes` alone doesn't show when the charger came. The kernel's lines
+  do (`results/edge-20261215/night-wake.txt`): one commit (resumes 1 -> 2) and no dark wake, where the
+  fourth sleep shows that a charger plugged in under a closed lid wakes the SoC by itself; one wake record
+  with `lid` and `USB-C_plug` together; the lid opened 65978.55 s into a sleep of 65980 s. So the charger
+  came with the lid, within one wake, and the hook's `post` reading followed in the same second. The gauge
+  fell (3683 to 3591 mAh, 41.99 to 40.94 Wh); charging only makes a drain look smaller, at about 12 mWh a
+  second at the fourth sleep's rate. What the figure is worth: the gauge steps by 1 mAh (about 11 mWh) and
+  settles after a wake (12-01: 124 mW by the hook's sample, 96 mW a minute later), and single deep-sleep
+  nights on the test builds read 124, 54, 154 and 85 mW. **57 mW is inside that scatter: it says aurora14
+  drains like those builds, not less.** The multi-day rows (119 mW over 42.1 h, 90 mW over 66.1 h) are the
+  firmer ones.
+- **The counter isn't simply frozen.** In the fourth sleep, which charged, `cc` moved by 1872955 mA·s
+  (520 mAh) where the gauge's charge rose by 1867 mAh: it saw the charging and counted under a third of it.
+  Not looked into; `avg_mw_cc` stays unused for deep sleeps.
 - **The dark wake** (`results/edge-20261215/dark-wake-on-charger.txt`): a USB-C charger plugged in with the
   lid closed woke the SoC (wake record `USB-C_plug`), the driver called it ("woken for a port with the lid
   closed: dark wake"), the display stayed off, Wi-Fi and Bluetooth put their firmware boot off, and the PM
@@ -5458,8 +5471,10 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   camera: -19". aurora-silicon/linux#6362 (RyanTheTide, opened that morning) describes the same on a J316s
   with firmware 27.2: code 0x800 is "no DAPF match", `isp_dart0` in `t600x-die0.dtsi` doesn't name its
   `dapf` window, so `apple-dart` never saves the loader's address filter and can't put it back after a deep
-  sleep clears it. Not shown here: that the camera works after a cold boot of aurora14 (not tried before
-  the first sleep), and that the fix works on this board.
+  sleep clears it. This Mac's live tree has that node (`iommu@3860e8000`) with one `reg` window and no
+  `reg-names`. Not shown here: that the camera works after a cold boot of aurora14 (not tried before the
+  first sleep, so "a restart brings it back" is #6362's finding on its board, not ours), and that the fix
+  works on this board.
 - **Posted, with Corey's OK:** the row above with the November readings of the enclave's power word on
   aurora-silicon/linux#5923, and the drain figures on omacom/linux-aurora#290. Read first, at Corey's
   word: a 10-core J314s that resets with the driver bound (pomeranceu, #3534, 12-14), so the post gives the
