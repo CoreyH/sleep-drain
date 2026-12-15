@@ -1,0 +1,19 @@
+[    0.000000] OF: reserved mem: 0x0000010005ac8000..0x000001000603ffff (5600 KiB) map non-reusable sep-firmware
+[    0.000000] Kernel command line: BOOT_IMAGE=/vmlinuz-linux-aurora root=UUID=… rw rootflags=subvol=@ cryptdevice=UUID=…:root:allow-discards loglevel=3 quiet splash appledrm.show_notch=1 module_blacklist=apple_sep sleepdrain.safe
+[    0.056735] apple-sleep 28e080000.sleep-controller: deep sleep is the default: boot object resumes 0
+[    0.066771] platform 396400000.sep: Adding to iommu group 6
+[    0.175061] PM: genpd: Disabling unused power domains
+[    1.008974] pci 0000:00:00.0: PME# supported from D0 D3hot D3cold
+[    1.010469] pci 0000:00:01.0: PME# supported from D0 D3hot D3cold
+[    1.015869] pci 0000:01:00.0: PME# supported from D0 D1 D2 D3hot D3cold
+[    1.016612] pci 0000:01:00.1: PME# supported from D0 D1 D2 D3hot D3cold
+[    1.019403] pci 0000:01:00.0: ASPM: default states L1
+[    1.020155] pci 0000:02:00.0: PME# supported from D1 D2 D3hot D3cold
+[    1.027425] pci 0000:02:00.0: ASPM: default states L1
+[   11.246573] apple-pmgr-pwrstate 28e080000.power-management:power-controller@120: sync_state() pending due to 396400000.sep
+[   11.246813] apple-pmgr-pwrstate 28e580000.power-management:power-controller@c00: sync_state() pending due to 396400000.sep
+[   19.281242] Module apple_sep is blacklisted
+[   19.307035] Module apple_sep is blacklisted
+[   19.313646] Module apple_sep is blacklisted
+[   19.320792] Module apple_sep is blacklisted
+[   19.337259] Module apple_sep is blacklisted

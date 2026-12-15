@@ -1,0 +1,10 @@
+time: 2026-12-15T15:30:24+01:00
+kernel: 7.3.0-14-1-ARCH
+asahi,os-fw-version: 13.5
+asahi,system-fw-version: 26.6.2
+module_blacklist: apple_sep
+safe boot: yes
+apple_sep loaded: no
+mem_sleep: s2idle [deep]
+battery: 37%, Discharging
+charger online: 0
