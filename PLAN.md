@@ -127,7 +127,11 @@ still describes the setup.**
        until that command has run:** that boot's sleep targets aren't masked (sleep-drain-safe has no such
        entry for the regular kernel, and one more entry there wasn't built for a single run), so a lid
        close before `go` has saved is the same sleep with nothing recorded: harmless to the disk, the run
-       made again. `go` itself runs under systemd-inhibit (lid switch, sleep, idle);
+       made again. `go` itself runs under systemd-inhibit (lid switch, sleep, idle).
+       The same goes for an idle suspend, as for `ref-sleep`'s boots: none is set up on this desktop today
+       (no hypridle runs, and every sleep in the log since 12-10 began with the lid), but one that is
+       switched on later is switched off for that session before the restart, and `go` is run soon after
+       the login;
      - after the reset the Mac starts the regular boot by itself (the selection was for one boot): the
        disk's password, then `pkexec /usr/local/bin/sleep-drain-safe collect`, and the run is under
        `/var/log/sleep-drain/safe-saved-<time>/run/no-sep-row/nosep-<time>/` (one copy per save: the run's
