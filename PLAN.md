@@ -86,7 +86,8 @@ still describes the setup.**
   two costs: s2idle's drain, and `off-after`, which stands down only for deep sleep and is switched on
   here (25 minutes): with s2idle a lid closed on battery for that long ends in a power-off, session lost.
   `sleep-drain-nights` shows it; `pkexec /usr/local/bin/sleep-drain-nights off` for a day on which the
-  session has to last.
+  session has to last, and `... on 25` again afterwards: `off` outlasts a restart, and without it an
+  s2idle sleep on battery runs on at about 1.9 W.
 - **Posted on 12-15, both with Corey's OK:** this Mac's row and the November reading of the enclave's
   power word on aurora-silicon/linux#5923 (issuecomment-7732784724), and the deep-sleep numbers on our own
   omacom/linux-aurora#290 (issuecomment-7732785313). The texts are in the scratch directory's
