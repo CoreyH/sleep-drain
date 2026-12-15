@@ -124,7 +124,7 @@ still describes the setup.**
      write of `mem` with the alarm and the lid open, by a procedure that accepts a bound driver, which
      `no-sep-row` as it stands doesn't. What follows is how the run was
      made, for a repeat. Posted the same afternoon with Corey's OK, as a follow-up on #5923
-     (issuecomment-7739453565): the readings, the reset, what the run doesn't isolate, the control offered
+     (https://github.com/aurora-silicon/linux/issues/5923#issuecomment-7739453565): the readings, the reset, what the run doesn't isolate, the control offered
      on request, and that `require_enclave` is T6001's only. Nobody had answered by then: look at the
      thread before the next step here. The older tar of 11-27 is still on the boot
      partition: `collect` kept it, since one of its files differs from the copy already in the log.
