@@ -216,6 +216,13 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
 - `rvbar-peek.c`: reads each core's RVBAR (cpu-impl-reg + 0x0) through
   /dev/mem, read-only, on the core itself. `rvbar-look` runs it in a safe boot
   and saves what it printed. Not installed by `install.sh`.
+- `no-sep-row` and `sep-words.c`: one row for aurora-silicon/linux#5923. `sep-words`
+  (`cc -O2 -Wall -o sep-words sep-words.c`) reads the enclave's power word (0x28e580c00) and the PMGR's
+  wait bit for its power gate (0x28e0cc200, which pmgr-peek's windows don't cover) through /dev/mem,
+  read-only. `no-sep-row check|go [SECONDS]` (root) needs a `sleep-drain-safe boot --no-sep` boot of the
+  regular kernel with deep as its default: it reads the words, saves, arms the PMU RTC and writes `mem`,
+  a deep sleep without the enclave's driver, which resets other M1 Pros. It writes no register. Not
+  installed by `install.sh`.
 - `sleep-peek`: both of the above as root (`pkexec`), awake and around one
   timed s2idle sleep that goes through the hook; writes
   `results/sleep-peek-<time>/`. Not installed by `install.sh`.

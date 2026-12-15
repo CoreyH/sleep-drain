@@ -9,6 +9,10 @@ used to sit in CLAUDE.md, entry for entry):
 - `tests/rtc_alarm_check_test.py` runs `rtc-alarm-test/check` the same way against a stub rtcwake.
 - `tests/e1_hook_check_test.py` runs `e1-hook/check` the same way against a fake kernel that plays both runs,
   and `tests/e1_hook_verdict_test.py` runs `e1-hook/verdict` on made-up captures, one fault per case.
+- `tests/no_sep_row_test.py` runs `no-sep-row` as root in a bubblewrap sandbox against a fake boot with stub
+  `dmesg`, `rtcwake`, reader and `sleep-drain-safe`: the order of `go` (the reads, the save, the alarm, the mark, `mem`,
+  the reads, the save, the alarm off), each precondition broken in turn (nothing written), a failed save, alarm or
+  mark ending it before `mem`, a refused sleep, the lock.
 - `tests/sleep_guard_test.py` runs `sleep-guard` against a fake battery and logind with stub `systemctl`,
   `systemd-inhibit`, `sleep` and `date`: stub `systemd-analyze` too. The power-off asked of logind itself (`PowerOffWithFlags`, flag 1, so logind
   enforces the inhibitors; never through systemctl, whose check refuses while a user is logged in), a
