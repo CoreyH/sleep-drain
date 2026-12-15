@@ -5446,8 +5446,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   `post` line has `ac=1`, and the hook's check for charging is the coulomb counter, which hardly moves in a
   deep sleep (12-01's finding; here 197 counts in 18.3 h, `avg_mw_cc=0`, and 264 and 688 in the two short
   sleeps: the way in and out). So `valid=yes` alone doesn't show when the charger came. The kernel's lines
-  do (`results/edge-20261215/night-wake.txt`): one commit (resumes 1 -> 2) and no dark wake, where the
-  fourth sleep shows that a charger plugged in under a closed lid wakes the SoC by itself; one wake record
+  do (`results/edge-20261215/night-wake.txt`): no "dark wake" line, where the fourth sleep shows that a charger plugged in under a closed lid wakes the
+  SoC by itself and the driver says so (that line is the sign: the PM core calls a dark wake's re-entry
+  off when another wake event is pending, so one commit, as here, wouldn't show it alone); one wake record
   with `lid` and `USB-C_plug` together; the lid opened 65978.55 s into a sleep of 65980 s. So the charger
   came with the lid, within one wake, and the hook's `post` reading followed in the same second. The gauge
   fell (3683 to 3591 mAh, 41.99 to 40.94 Wh); charging only makes a drain look smaller, at about 12 mWh a

@@ -361,9 +361,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   compared by `avg_mw` instead, over hours: the coulomb counter hardly moves
   while the Mac is in it (RESEARCH.md, 12-01), so `valid=yes` there says less
   than it does for s2idle. Check the wake's kernel lines too: a charger that
-  came while the Mac slept shows as a dark wake and a second commit ("woken
-  for a port with the lid closed"), one that came with the lid as `USB-C_plug`
-  beside `lid` in the one wake record. One night's `avg_mw` scatters (54 to
+  came while the Mac slept shows as a dark wake ("woken for a port with the
+  lid closed"; a second commit follows unless another wake event calls the
+  re-entry off, so count the line, not the commits), one that came with the
+  lid as `USB-C_plug` beside `lid` in the one wake record, with no such line. One night's `avg_mw` scatters (54 to
   154 mW so far): the gauge steps by 1 mAh and settles after a wake.
 - A one-minute lid close is enough to see which power domains switch off
   (`sleep-drain-diff`). Use it to decide whether a night is worth spending.
