@@ -216,6 +216,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
 - `rvbar-peek.c`: reads each core's RVBAR (cpu-impl-reg + 0x0) through
   /dev/mem, read-only, on the core itself. `rvbar-look` runs it in a safe boot
   and saves what it printed. Not installed by `install.sh`.
+- `sleep-peek`: both of the above as root (`pkexec`), awake and around one
+  timed s2idle sleep that goes through the hook; writes
+  `results/sleep-peek-<time>/`. Not installed by `install.sh`.
 - `no-sep-row` and `sep-words.c`: one row for aurora-silicon/linux#5923. `sep-words`
   (`cc -O2 -Wall -o sep-words sep-words.c`) reads the enclave's power word (0x28e580c00) and the PMGR's
   wait bit for its power gate (0x28e0cc200, which pmgr-peek's windows don't cover) through /dev/mem,
@@ -223,9 +226,6 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   regular kernel with deep as its default: it reads the words, saves, arms the PMU RTC and writes `mem`,
   a deep sleep without the enclave's driver, which resets other M1 Pros. It writes no register. Not
   installed by `install.sh`.
-- `sleep-peek`: both of the above as root (`pkexec`), awake and around one
-  timed s2idle sleep that goes through the hook; writes
-  `results/sleep-peek-<time>/`. Not installed by `install.sh`.
 - `e1-hook/`: the one-way sleep-entry experiments (E1 and E2; PLAN.md, A5). `e1_hook.c` is an
   out-of-tree module (`make -C e1-hook`) that runs at the end of a suspend's noirq pass and, with
   `replay=15`, replays macOS's sleep entry for good: the Mac resets or stays dark, and never wakes.
