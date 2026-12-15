@@ -5481,6 +5481,8 @@ open, nothing attached, deep selected as that kernel's default.
   enclave that nobody has OK'd. It isn't needed for a guard either: upstream has the refusal
   (`require_enclave`: no deep sleep where no enclave driver registered a sleep request), set on the T6001
   profile only. T6000's would have to set it too; as it stands nothing refuses this sleep on a J314s.
+- **Posted** on #5923 the same afternoon, with Corey's OK (issuecomment-7739453565): these readings, the
+  reset, the limits above, and the offer of the control.
 
 ### aurora14's second day: 57 mW over a night, a dark wake for the charger, and a camera that doesn't survive a deep sleep (2026-12-15)
 
