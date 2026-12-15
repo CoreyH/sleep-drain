@@ -223,9 +223,11 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   (`cc -O2 -Wall -o sep-words sep-words.c`) reads the enclave's power word (0x28e580c00) and the PMGR's
   wait bit for its power gate (0x28e0cc200, which pmgr-peek's windows don't cover) through /dev/mem,
   read-only. `no-sep-row check|go [SECONDS]` (root) needs a `sleep-drain-safe boot --no-sep` boot of the
-  regular kernel with deep as its default: it reads the words, saves, arms the PMU RTC and writes `mem`,
-  a deep sleep without the enclave's driver, which resets other M1 Pros. It writes no register. Not
-  installed by `install.sh`.
+  regular kernel with deep as its default: it reads the words into `/run/no-sep-row/`, saves, arms the PMU
+  RTC and writes `mem`, under systemd-inhibit: a deep sleep without the enclave's driver, which resets other
+  M1 Pros. If the write returns, WOKE needs the sleep driver's "back from sleep" line after the run's mark.
+  That boot's sleep targets aren't masked: the lid stays open until `go` has run. It writes no register.
+  Not installed by `install.sh`.
 - `e1-hook/`: the one-way sleep-entry experiments (E1 and E2; PLAN.md, A5). `e1_hook.c` is an
   out-of-tree module (`make -C e1-hook`) that runs at the end of a suspend's noirq pass and, with
   `replay=15`, replays macOS's sleep entry for good: the Mac resets or stays dark, and never wakes.

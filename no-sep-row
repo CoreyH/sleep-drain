@@ -25,22 +25,42 @@
 #   aurora,s2r-mailbox), the kernel log has the sleep driver's line "deep sleep
 #   is the default: boot object resumes N", and /sys/power/mem_sleep has deep
 #   selected: the sleep this makes is the one a lid close would make;
+# - no suspend test is selected (/sys/power/pm_test reads "[none]", where the
+#   kernel has that file): with one, the write of mem returns without a sleep;
 # - the PMU's RTC is there (the one RTC with "pmu" in its name) and enabled as
 #   a wake source;
 # - sep-words is there and both of its reads return.
 #
+# That boot's sleep targets aren't masked (sleep-drain-safe has no such entry
+# for the regular kernel): until "go" has saved, a lid close there is the same
+# deep sleep with nothing recorded, harmless to the disk, and the run would be
+# made again. So the lid stays open from the restart on, and "go" runs under
+# systemd-inhibit (handle-lid-switch, sleep, idle: blocked) from its first
+# line, so that nothing of logind's starts a sleep between its reads and its
+# own write.
+#
 # "go", in this order:
 #  1. reads the two words three times, a second apart, and writes them with
 #     the conditions (kernel, firmware, blacklist, battery, the sleep driver's
-#     lines) to /var/log/sleep-drain/nosep-<time>/;
-#  2. saves that directory and the boot's log (sleep-drain-safe save). No
+#     lines) to /run/no-sep-row/nosep-<time>/. All three reads have to have
+#     both words: no baseline, no attempt. (Not under /var/log/sleep-drain:
+#     "save" sweeps what is new there into each tar by itself, and "collect"
+#     keeps the first of two copies that differ and leaves the second tar on
+#     the boot partition);
+#  2. saves that directory and the boot's log (sleep-drain-safe save DIR). No
 #     save, no attempt: after a reset the save is all there is;
 #  3. arms the alarm: rtcwake -d rtcN -m no -s SECONDS;
 #  4. marks the kernel log and syncs;
 #  5. writes mem to /sys/power/state.
-# If that write returns (the Mac woke, or the kernel refused the sleep) it
-# writes the result, the two words again and the kernel log's lines since the
-# mark to the same directory, switches the alarm off and saves again.
+# If that write returns it writes the result, the two words again and the
+# kernel log's lines since the mark to the same directory, switches the alarm
+# off and saves again. The result is one of three, and its exit status says
+# which: WOKE (0: the write returned 0 and the sleep driver's "back from sleep,
+# boot object resumes N -> M" line follows the mark with M above N, as
+# direct/sleep-test takes it), REFUSED (3: the write failed), UNCONFIRMED (4:
+# the write returned 0 and no such line followed: not shown to be a deep
+# sleep's wake). After "collect" both saves' copies are under
+# /var/log/sleep-drain/safe-saved-<time>/run/no-sep-row/.
 #
 # It loads and unloads nothing, writes no register, and changes no setting but
 # the alarm. The NS_* variables point its paths elsewhere for
@@ -61,7 +81,9 @@ DEV=${NS_DEV:-/dev}
 KMSG=${NS_KMSG:-/dev/kmsg}
 SAVE=${NS_SAVE:-/usr/local/bin/sleep-drain-safe}
 WORDS=${NS_WORDS:-$HERE/sep-words}
-OUT_ROOT=${NS_OUT_ROOT:-/var/log/sleep-drain}
+OUT_ROOT=${NS_OUT_ROOT:-/run/no-sep-row}
+PM_TEST=${NS_PM_TEST:-/sys/power/pm_test}
+STATS=${NS_STATS:-/sys/power/suspend_stats}
 FW=${NS_FW:-/proc/device-tree/chosen}
 BAT=${NS_BAT:-/sys/class/power_supply/macsmc-battery}
 AC=${NS_AC:-/sys/class/power_supply/macsmc-ac}
@@ -165,6 +187,13 @@ preconditions() {
   else
     no "mem_sleep doesn't have deep selected (it reads \"$v\")"
   fi
+  if [[ ! -e $PM_TEST ]]; then
+    ok "no suspend test to be selected (no $PM_TEST)"
+  elif v=$(cat "$PM_TEST" 2> /dev/null) && [[ " $v " == *" [none] "* ]]; then
+    ok "no suspend test is selected ($v)"
+  else
+    no "a suspend test is selected, or $PM_TEST can't be read (it reads \"${v:-}\"): mem would return without a sleep"
+  fi
   if find_rtc; then
     ok "the PMU's RTC is $rtc, enabled as a wake source"
   else
@@ -234,10 +263,17 @@ finish() {
 }
 
 cmd_go() {
-  local secs=${1-30} t0 t1 rc stamp mark
+  local secs=${1-30} t0 t1 rc stamp mark line n m outcome
   (($# <= 1)) || usage
-  [[ $secs =~ ^[0-9]+$ ]] && ((secs >= 5 && secs <= 3540)) || die "SECONDS is 5 to 3540"
+  # No leading zero: the shell would read one as octal.
+  [[ $secs =~ ^[1-9][0-9]{0,3}$ ]] && ((secs >= 5 && secs <= 3540)) || die "SECONDS is 5 to 3540, in decimal; nothing written"
   [[ $EUID -eq 0 ]] || die "run as root (pkexec)"
+  # Under logind's inhibitor from here on: a lid close or an idle action mustn't start a sleep before this one.
+  if [[ -z ${NS_INHIBITED:-} ]]; then
+    NS_INHIBITED=1 exec systemd-inhibit --what=handle-lid-switch:sleep:idle --who=no-sep-row \
+      --why="one deep sleep without the enclave's driver, started by this run" --mode=block "$0" go "$secs" ||
+      die "couldn't run under systemd-inhibit; nothing written"
+  fi
   exec 9> "$LOCK"
   flock -n 9 || die "another go is running"
   preconditions
@@ -252,6 +288,9 @@ cmd_go() {
   dmesg | kernel_lines > "$out/kernel-before.txt"
   echo "the words before the sleep:"
   sed 's/^/  /' "$out/words-before.txt"
+  [[ $(grep -c '^0x28e580c00 = 0x[0-9a-f]\{8\} ' "$out/words-before.txt") -eq 3 &&
+     $(grep -c '^0x28e0cc200 = 0x[0-9a-f]\{8\} ' "$out/words-before.txt") -eq 3 ]] ||
+    die "not all three reads have both words: no baseline, no attempt ($out is in RAM only)"
 
   "$SAVE" save "$out" || die "the save failed: no attempt"
 
@@ -274,23 +313,32 @@ EOF
   echo mem > "$STATE" || rc=$?
   t1=$(date +%s)
 
+  # The kernel's own buffer, not the journal: journald may not have the wake's lines yet.
+  dmesg | awk -v m="$mark" 'f || index($0, m) { f = 1; print }' | kernel_lines > "$out/kernel-after.txt"
+  line=$(grep -o 'back from sleep, boot object resumes [0-9]* -> [0-9]*' "$out/kernel-after.txt" | tail -n 1) || line=
+  n=${line##*resumes } n=${n%% *} m=${line##* }
+  if ((rc != 0)); then
+    outcome="REFUSED: the write of mem failed ($rc) after $((t1 - t0)) s"
+    rc=3
+  elif [[ -n $line && $n =~ ^[0-9]+$ && $m =~ ^[0-9]+$ ]] && ((10#$m > 10#$n)); then
+    outcome="WOKE: the write of mem returned 0 after $((t1 - t0)) s, and the sleep driver says: $line"
+  else
+    outcome="UNCONFIRMED: the write of mem returned 0 after $((t1 - t0)) s, and no \"back from sleep\" line with a higher resume count follows the mark: not shown to be a deep sleep's wake"
+    rc=4
+  fi
   {
     echo "time: $(date -Iseconds)"
-    if ((rc == 0)); then
-      echo "the write of mem returned 0 after $((t1 - t0)) s: the Mac slept and woke, or a wake event ended the entry"
-    else
-      echo "the write of mem failed ($rc) after $((t1 - t0)) s: the kernel refused the sleep"
-    fi
-    echo "suspend_stats: success $(cat /sys/power/suspend_stats/success 2> /dev/null || echo "?"), fail $(cat /sys/power/suspend_stats/fail 2> /dev/null || echo "?")"
+    echo "$outcome"
+    echo "suspend_stats: success $(cat "$STATS/success" 2> /dev/null || echo "?"), fail $(cat "$STATS/fail" 2> /dev/null || echo "?")"
   } | tee "$out/result.txt"
   three_reads > "$out/words-after.txt"
-  dmesg | awk -v m="$mark" 'f || index($0, m) { f = 1; print }' | kernel_lines > "$out/kernel-after.txt"
   echo "the words after it:"
   sed 's/^/  /' "$out/words-after.txt"
   echo "the kernel log since the mark:"
   sed 's/^/  /' "$out/kernel-after.txt"
   "$SAVE" save "$out" || die "the Mac is back, but the second save failed: $out is in RAM only"
   echo "done: restart into the regular boot, then pkexec sleep-drain-safe collect"
+  return "$rc"
 }
 
 case ${1:-} in

@@ -123,13 +123,21 @@ still describes the setup.**
      - regular boot: `pkexec /usr/local/bin/sleep-drain-safe boot --no-sep` (it builds the safe initramfs
        for the running kernel, so aurora14's), then Corey restarts;
      - in the safe boot, Corey: `pkexec /home/corey/src/sleep-drain/no-sep-row go` (`check` first shows
-       what holds). It saves to the boot partition before the sleep;
+       what holds). It saves to the boot partition before the sleep. **The lid stays open from the restart
+       until that command has run:** that boot's sleep targets aren't masked (sleep-drain-safe has no such
+       entry for the regular kernel, and one more entry there wasn't built for a single run), so a lid
+       close before `go` has saved is the same sleep with nothing recorded: harmless to the disk, the run
+       made again. `go` itself runs under systemd-inhibit (lid switch, sleep, idle);
      - after the reset the Mac starts the regular boot by itself (the selection was for one boot): the
        disk's password, then `pkexec /usr/local/bin/sleep-drain-safe collect`, and the run is under
-       `/var/log/sleep-drain/safe-saved-<time>/`. An older tar of 11-27 is still waiting on the boot
+       `/var/log/sleep-drain/safe-saved-<time>/run/no-sep-row/nosep-<time>/` (one copy per save: the run's
+       directory is kept out of `/var/log/sleep-drain`, whose new entries each save sweeps up, and two
+       saves of a directory that grew would leave the second tar uncollected). An older tar of 11-27 is still waiting on the boot
        partition and comes in with the same `collect`.
-     - if it wakes instead, that is the finding: this 8-core unit on system firmware 26.6.2 doesn't
-       reset without the driver; the script says so and saves again.
+     - if the write of `mem` returns instead, the script says which of three it was and saves again:
+       WOKE only with the sleep driver's "back from sleep, boot object resumes N -> M" line after its
+       mark (then this 8-core unit on system firmware 26.6.2 doesn't reset without the driver), REFUSED
+       if the write failed, UNCONFIRMED if it returned 0 with no such line.
      The same words with the driver loaded, on aurora14 (12-15 14:54, regular boot, no sleep yet):
      0x1000030f (actual 0) and 0x4, as on 11-23 (`results/edge-20261215/sep-words-driver-loaded.txt`).
   2. A row for #6362, as a matched pair: the same kernel, the same aura and the same device-tree source in
