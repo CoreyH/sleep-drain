@@ -63,8 +63,8 @@ this section where they differ.
 still describes the setup.**
 
 - **The boot of 12-14 13:48 so far:** four lid closes on battery, four wakes, five commits, `suspend_stats`
-  4 and 0. The night: **18.3 h, 74% to 72%, 1049 mWh, 57 mW** (`valid=yes`; a charger came with the lid at
-  the wake, not before: `results/edge-20261215/night-wake.txt`). One night scatters (54 to 154 mW on the
+  4 and 0. The night: **18.3 h, 74% to 72%, 1049 mWh, 57 mW** (`valid=yes`; a charger came within the same wake as
+  the lid, which of the two first isn't recorded: `results/edge-20261215/night-wake.txt`). One night scatters (54 to 154 mW on the
   test builds), so that is "like those builds", not "lower"; the multi-day rows (119 and 90 mW) are the
   firmer ones. The fourth sleep had a charger plugged in while asleep: a dark wake ("woken for a port with
   the lid closed"), back into deep sleep, then the lid (`results/edge-20261215/dark-wake-on-charger.txt`).
@@ -112,11 +112,15 @@ still describes the setup.**
      if its initramfs works on aurora14, which is to be checked first; otherwise announced as an unclean
      shutdown. Two restarts.
   2. A row for #6362, as a matched pair: the same kernel, the same aura and the same device-tree source in
-     both, differing only in #6362's hunk (the `dapf` window and `reg-names` on `iommu@3860e8000`). Not a
-     tree built from #6362's head: that also carries #6095's display changes. So: the packaged
-     `t6000-j314s.dtb` decompiled, that one node changed, compiled again, into a bundle with
-     `ref-loader build`; the packaged bundle is the baseline. On each: a capture after the cold boot, a
-     deep sleep, a capture after it. Four restarts' worth, with Corey.
+     both, differing only in #6362's hunk (the `dapf` window and `reg-names` on `iommu@3860e8000`). **Not on
+     aurora14's kernel:** its `apple-dart` maps a named `dapf` window only for the T8020 kind of DART, and
+     the camera's is the T6000 kind (`apple-dart.c`, the probe; upstream's has both kinds), so the hunk
+     would change nothing there and a failure would say nothing about the fix. So a kernel from upstream
+     `main` at #6362's parent or later for both arms (a CI build through `test-kernel`, or the first edge
+     package that has the driver side), two device trees from that one source, with and without the hunk,
+     each in a bundle (`ref-loader build`). On each: a capture after the cold boot, a deep sleep, a capture
+     after it. Or, with no test of ours: when an edge kernel carries #6362, the capture after a deep sleep
+     on it. Until then the camera stays as it is on this Mac.
   3. #5759's row, if Corey has a USB-C hub and display at hand.
   4. The fingerprint refusals, not looked into; `s2rhd` on `/boot`, to remove once nothing needs it.
 

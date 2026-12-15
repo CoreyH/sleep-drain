@@ -5449,7 +5449,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   do (`results/edge-20261215/night-wake.txt`): no "dark wake" line, where the fourth sleep shows that a charger plugged in under a closed lid wakes the
   SoC by itself and the driver says so (that line is the sign: the PM core calls a dark wake's re-entry
   off when another wake event is pending, so one commit, as here, wouldn't show it alone); one wake record
-  with `lid` and `USB-C_plug` together; the lid opened 65978.55 s into a sleep of 65980 s. So the charger
+  with `lid` and `USB-C_plug` together; the driver handled the lid's event 65978.55 s after the suspend's start, in a sleep of 65980 s
+  by the hook (that offset is taken when the event is handled, at the wake, so it places the wake, not the
+  lid's own moment). So the charger
   came with the lid, within one wake (which of the two was first the record doesn't say: a plug a moment
   before the lid would read the same, with no dark-wake line, since that line needs a record with the port
   alone), and the hook's `post` reading followed in the same second. The gauge
