@@ -5460,13 +5460,13 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
   request that failed with EBUSY failed too (`results/pr3534-20261130/s2rcf-20261202/lid-charger/`).
   The same retry follows any failed deep request, not only #6454's. If the retry is entered, two things
   follow:
-  - For #6454 that is a soft landing: a T6000 without `apple_sep` bound gets s2idle in place of a reset,
-    on a systemd system with the default list. The row as posted at first said the Mac would stay awake:
+  - For #6454 that would be a soft landing: a T6000 without `apple_sep` bound gets an s2idle attempt in
+    place of a reset, on a systemd system with the default list, and stays awake if that fails as well. The row as posted at first said the Mac would stay awake:
     wrong by this reading, and corrected in the comment at 13:41 (Corey: "yes, go ahead and edit it"),
     with the edit marked and "not tried here" kept.
-  - **Our guards would be off for that sleep.** `sleep-guard` and `sleep-drain-off-after` stand down
-    when `mem_sleep` reads `[deep]`, which it does in that boot, and the sleep that follows is s2idle,
-    the one they exist for. Only a Mac whose `apple_sep` doesn't bind gets there (a blacklist, or a
+  - **Our guards would be off for that sleep, if it is entered.** `sleep-guard` and
+    `sleep-drain-off-after` stand down when `mem_sleep` reads `[deep]`, which it does in that boot, and
+    the sleep that follows would be s2idle, the one they exist for. Only a Mac whose `apple_sep` doesn't bind gets there (a blacklist, or a
     module that doesn't load after an update), once a packaged kernel has #6454. PLAN.md has it.
 - **The driver-bound sleep is one more wake on `main`**, by our records the first of this Mac on a `main`
   newer than feebf517 (`s2rmn`, 12-08): `193 of 252 AP pins changed by the sleep, all put back`, all seven cores back, wake by
