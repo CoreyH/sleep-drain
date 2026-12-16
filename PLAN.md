@@ -70,9 +70,11 @@ first, then the one of 11:45 below.**
   was (`s2rhd` is gone from it: `install-direct.sh s2rhd --remove s2r6454` puts it back, with its bundle).
   A restart is the regular kernel on the stock bundle; until then the session runs `7.3.0-s2r6454`.
 - **Next:**
-  1. **Post the row on aurora-silicon/linux#6454**: drafted in
-     `~/.local/share/sleep-drain/drafts-20261216/linux-6454-row.md`. Needs Corey's OK. Check the head first:
-     a push after be6a2431 makes the row one for an older commit.
+  1. **The row is posted on aurora-silicon/linux#6454** (12-16, 13:24; Corey: "yes, go ahead and post it";
+     the head was still be6a2431): https://github.com/aurora-silicon/linux/pull/6454#issuecomment-7770526473
+     (the text: `~/.local/share/sleep-drain/drafts-20261216/linux-6454-row.md`). Watch the pull request: the
+     readiness bot should count the row; a code owner's review is the other thing it waits for. A push
+     after be6a2431 would want the row again at the new head.
   2. The camera after a deep sleep, once an edge kernel carries #6362 (it isn't in be6a2431).
   3. The matching control for the 12-15 run, only if a thread asks. #6454's row answers most of what it
      would: the same words, the same request, declined.

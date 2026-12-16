@@ -5469,6 +5469,10 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
 - 13:20: `sleep-test restore`: the stock loader back (c8e2c27b…, read from the device), nothing selected.
   `s2r6454` stays on `/boot` in `s2rhd`'s place.
 
+**Posted** on the pull request at 13:24, with Corey's OK, as its hardware row: both results in one table, the
+two words, the kernel's lines of the refusal, that it is one request each, and the closed-lid consequence:
+https://github.com/aurora-silicon/linux/pull/6454#issuecomment-7770526473
+
 **Files:** `results/pr6454-20261216/{nosep,go}-run.txt` (the helper's output), `-cmdline.txt`,
 `-kernel.txt` (kernel lines of the request, from the journal: a line logged while the console was
 suspended has the time the journal got it, up to 0.35 s after the kernel's own in the helper's output).
