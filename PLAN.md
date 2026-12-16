@@ -105,7 +105,9 @@ Read this block first, then the one of 12-15 below.**
        upstream wants 12-15's procedure repeated, the safe way is still there to build.
        **Three restarts only if every request returns.** A reset in either trial starts the regular kernel
        by itself (the one-shot selection is used up) through the test bundle: then `sleep-test restore` from
-       that boot, or `arm` again for what is left, and one restart more to be on the stock bundle. The row
+       that boot, or the trial that is left armed by name (`sleep-test arm s2r6454 --no-sep` for the no-driver
+       boot, `sleep-test arm s2r6454` for the driver-bound one: without a name `arm` takes `s2rpr` in a regular
+       boot), and one restart more to be on the stock bundle. The row
        names both inputs: the kernel's release and commit, and the bundle (its sha256, the second stage and
        whose device trees).
      Look at the pull request again before the run: a row from somebody else, or a merge, makes it unnecessary.
