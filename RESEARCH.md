@@ -5452,11 +5452,18 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
   firmware never stopped", the SART "7 entries written back after a sleep that didn't happen", the display
   and the NVMe come up again. 0.8 s from `PM: suspend entry` to `PM: suspend exit`. Nothing was left wrong
   that showed: the panel came back, the disk went on, and the helper armed the next boot a minute later.
-- **In that boot a closed lid does nothing.** Deep is the default there, every request is declined, and
-  both of our guards stand down for deep (`sleep-guard`, `sleep-drain-off-after`): the Mac would stay awake
-  and draw down the battery, here until UPower's critical action at 2%, which our drop-in makes a power-off
-  (by default it is a suspend on this Mac, which would be declined too). Not tried; it follows from the code. For anyone on a T6000 without `apple_sep` bound that is
-  what #6454 means in place of a reset, and it belongs in the row.
+- **What a closed lid does in that boot wasn't tried, and it isn't "nothing".** What was shown is that one
+  direct write of `mem` is declined. A lid close goes through systemd, whose `SuspendState` here is the
+  default (`mem standby freeze`; no sleep.conf of ours changes it), "tried in turn, until one is written
+  without error", and the kernel offers `freeze mem`: so after the declined `mem` it would write `freeze`,
+  and the Mac would sleep in s2idle. By the documentation, not by a run. Two things follow:
+  - For #6454 that is a soft landing: a T6000 without `apple_sep` bound gets s2idle in place of a reset,
+    on a systemd system with the default list. The row as posted says the Mac would stay awake: wrong by
+    this reading, to be corrected there (Corey's OK).
+  - **Our guards would be off for that sleep.** `sleep-guard` and `sleep-drain-off-after` stand down
+    when `mem_sleep` reads `[deep]`, which it does in that boot, and the sleep that follows is s2idle,
+    the one they exist for. Only a Mac whose `apple_sep` doesn't bind gets there (a blacklist, or a
+    module that doesn't load after an update), once a packaged kernel has #6454. PLAN.md has it.
 - **The driver-bound sleep is one more wake on `main`**, by our records the first of this Mac on a `main`
   newer than feebf517 (`s2rmn`, 12-08): `193 of 252 AP pins changed by the sleep, all put back`, all seven cores back, wake by
   the PMU RTC's alarm. One `EDAC ... UE ... 'event-log source 19'` line at the wake, which #6332 is about.
