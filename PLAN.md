@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-15. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-16. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,61 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-16, 11:45: upstream answered the no-driver row with a pull request that needs a row from this Mac.
+Read this block first, then the one of 12-15 below.**
+
+- **A comment of ours that this notebook didn't write.** Corey spoke to the Claude session of their dotfiles
+  repository by mistake on 12-16's morning and OK'd a comment there ("yes, post it"):
+  https://github.com/aurora-silicon/linux/issues/5923#issuecomment-7766927628. It is a table of the rows
+  with `apple_sep` bound (the lab's headless 10-core J316s wakes 3/3; pomeranceu's 10-core J314s with the
+  panel resets on their own build; lukasesch's and this 8-core J314s wake on aurora14) and asks ssppkenny,
+  whose J316s is a 10-core with the panel on OS firmware 13.5, for one deep sleep with the driver loaded on
+  the packaged kernel. Checked against the thread on 12-16: its rows are what the reports say, it carries no
+  attribution and no name of this Mac. No new test of ours is in it. Nothing else of that session touches
+  this project (its pull request is to the dotfiles repository, about pacman holds, and stays there).
+- **Upstream since our post of 12-15** (RESEARCH.md, 12-16):
+  - **aurora-silicon/linux#6454** (RyanTheTide, open, head be6a2431c680): `.require_enclave = true` on the
+    T6000 profile, citing our run and lukasesch's. Its readiness check wants a hardware row at that head.
+  - **#6362 merged** (12-15): the camera's DART window. No package has it yet (edge is still aurora14).
+  - **#6332** ready for review, with the lab's A/B: 14 EDAC source-19 lines in three sleeps without it, none with.
+  - **pomeranceu's 10-core J314s still resets** with the driver bound, on `main` be70997f with #6095: the
+    commit reaches its last step, the wake handler never writes. Open, and not ours to reproduce: this is
+    the 8-core.
+- **Last night on aurora14:** 18.2 h, 98% to 98%, **94 mW** (`valid=yes`), woken by the lid alone. Six lid
+  closes on the packaged kernel so far, six wakes.
+- **Next, in this order:**
+  1. **#6454's row; Corey, 12-16: "yes, build it and let's run the #6454 test".** Two boots of a kernel
+     built at be6a2431: once without the driver, where a deep-sleep request should fail with ENODEV and the
+     driver's "refused: apple_sep is not bound" line, and no reset; once with it, one wake. What it needs:
+     - **The kernel, built here.** The pull request's CI compiles and publishes no package, so it is a local
+       build as `s2rmn` was (`~/.local/share/sleep-drain/pr6454-20261216/`, 7.3.0-s2r6454, on a bundle of its
+       own device trees).
+     - **An entry without the driver for a test kernel.** `test-kernel` has none (`sleep-drain-safe boot
+       --no-sep` is the regular kernel's). Two ways to it, three restarts either way:
+       - *a safe no-driver entry*, and `no-sep-row go` in it as on 12-15 (it takes any kernel in such a boot
+         and records its release): the driver-bound boot first, which selects it, and `ref-loader restore`
+         from the safe boot afterwards, which works there. The disk is read-only if the guard fails and the
+         Mac resets, and the run is 12-15's procedure with the kernel changed and the loader's bundle with it
+         (12-15 ran on the packaged bundle; this kernel runs on one with its own device trees). Corey types
+         two commands in it.
+       - *a plain no-driver entry*, and the request through `direct/sleep-test`: Claude runs both boots,
+         Corey restarts and types the disk's password and nothing else. If the guard fails, the reset is an
+         unclean shutdown of a writable disk.
+       **Chosen: the plain one**, for what `direct/` was made for (Corey, 11-30: "can we get it so you can
+       run the tests directly?"), with the unclean shutdown as the cost, said to Corey before the run, as for
+       every direct trial. The entry is `test-kernel install --nosep`'s, the request `sleep-test nosep`. If
+       upstream wants 12-15's procedure repeated, the safe way is still there to build.
+       **Three restarts only if every request returns.** A reset in either trial starts the regular kernel
+       by itself (the one-shot selection is used up) through the test bundle: then `sleep-test restore` from
+       that boot, or the trial that is left armed by name (`sleep-test arm s2r6454 --no-sep` for the no-driver
+       boot, `sleep-test arm s2r6454` for the driver-bound one: without a name `arm` takes `s2rpr` in a regular
+       boot), and one restart more to be on the stock bundle. The row
+       names both inputs: the kernel's release and commit, and the bundle (its sha256, the second stage and
+       whose device trees).
+     Look at the pull request again before the run: a row from somebody else, or a merge, makes it unnecessary.
+  2. The camera after a deep sleep, once an edge kernel carries #6362.
+  3. The matching control for the no-driver run (below), only if the thread asks.
 
 **2026-12-15, 12:30: the second day on aurora14. Read this block first, then the one of 12-14 below, which
 still describes the setup.**
