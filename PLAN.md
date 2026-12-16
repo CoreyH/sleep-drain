@@ -89,7 +89,8 @@ first, then the one of 11:45 below.**
      would be the `-nosep` boot again with `pkexec rtcwake -d rtc1 -m no -s SECONDS` (`rtc1`: the alarm RTC
      there, and rtcwake's default is `rtc0`) and, once that has armed, `systemctl suspend`: two password prompts
      (the bundle back in the regular boot; rtcwake's in the `-nosep` boot, which the helper's rule doesn't
-     cover) and two restarts.
+     cover) and two restarts. That run checks systemd's fallback with the lid open, and is to be recorded
+     as that: a lid close also goes through logind's lid policy (ignored on external power here).
   6. **The guards and a declined deep sleep**: `sleep-guard` and `sleep-drain-off-after` take `[deep]` in
      `mem_sleep` for "the next sleep is deep". With #6454 in a packaged kernel and `apple_sep` not bound
      systemd's retry, if it gets in, makes that sleep s2idle, and neither guard acts. Fix when a packaged kernel has
