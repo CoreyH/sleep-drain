@@ -173,7 +173,9 @@ used to sit in CLAUDE.md, entry for entry):
   regular line with no module blacklist, one, two, and one that lists `apple_sep` already; refused before anything is
   written for a `--`, a quote, a GRUB variable, a list over 1024 bytes and a line over 2048; `boot --nosep` selecting
   it, refusing a kernel installed without it and an entry whose line in `grub.cfg` no longer keeps `apple_sep` out (six
-  ways); `list`, `check`, `unselect` and `remove` with it; the names ending in `-nosep`. `direct/sleep-test` and
+  ways); `list`, `check`, `unselect` and `remove` with it (a kernel with all three entries is still held to its safe image and
+  listed with its safe entry); a list of exactly 1024 bytes taken and one of 1025 refused; a regeneration that would write
+  the third entry without its blacklist or on the safe image, refused; the names ending in `-nosep`. `direct/sleep-test` and
   `direct/install-direct.sh` have no test here: their paths are fixed and root's.
 - `tests/ref_loader_test.py` runs `ref-loader` with its `REFL_*` paths in a scratch directory (a directory for
   the boot partition, made-up m1n1.bin, U-Boot and device trees with real headers, a made-up

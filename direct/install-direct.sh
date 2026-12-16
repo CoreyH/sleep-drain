@@ -107,6 +107,15 @@ main() {
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
+  # Before anything is changed or removed: the installed test-kernel has to know the option this kernel is installed
+  # with (install.sh puts the repo's test-kernel in place; an older one would end at its usage after the other
+  # kernel is off /boot), and a kernel with that entry has its bundle on record, not only its package.
+  if [[ -n $NOSEP ]]; then
+    grep -q -- '--nosep) nosep=1' "$T" ||
+      { echo "install-direct: $T doesn't know install --nosep: run install.sh first (pkexec bash $(readlink -f "$HERE/../install.sh")). Nothing done"; return 1; }
+    [[ -n $REC && -f $HERE/../results/$REC/bundle.sha256 ]] ||
+      { echo "install-direct: no bundle is recorded for $NAME (results/$REC/bundle.sha256): nothing done"; return 1; }
+  fi
   # The package is the one the repo records: a build older than the archived patch reads as nothing done here,
   # not as crumbs the reader can't take (found in review, 2026-12-03: the package on disk was the build before).
   if [[ -n $REC ]]; then

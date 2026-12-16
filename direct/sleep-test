@@ -11,9 +11,11 @@
 #                            -nosep entry: apple_sep on the kernel's module blacklist), on a kernel that is to
 #                            refuse it (NOSEP_NAMES below; any other would reset the Mac, so none other is taken).
 #                            The alarm is set as for go, in case the sleep is entered after all. Exit status 0
-#                            only for the refusal: the write failing with "No such device" and the driver's
-#                            "refused: apple_sep is not bound" line after it; 4 for a sleep that was entered and
-#                            woke; 3 for anything else
+#                            only for the kernel declining it: the write failing with "No such device" and the
+#                            driver's "refused: apple_sep is not bound" line after it (logged as DECLINED, not
+#                            as REFUSED, which in this log is the helper's own word for a request it didn't
+#                            make); 4 for a sleep that was entered and woke; 3 for a write that ended any other
+#                            way; 1 for a precondition that doesn't hold (nothing written), 2 for the usage
 #   sleep-test arm NAME --no-sep  select that kernel's -nosep entry instead (test-kernel install --nosep wrote
 #                            it), for a kernel of NOSEP_NAMES, under the same conditions
 #   sleep-test arm [NAME]    select an experimental kernel's plain entry for the next boot (once): NAME is one of
@@ -304,9 +306,15 @@ nosep)
   if [[ " $ms " != *" [deep] "* ]]; then echo deep > /sys/power/mem_sleep; fi
   [[ " $(cat /sys/power/mem_sleep) " == *" [deep] "* ]] || die "deep couldn't be selected"
   # The enclave's power word and the PMGR's wait bit before the request, read only, by the reader install-direct.sh
-  # built root-owned (sep-words.c). Without it the request still goes on, and that is said.
+  # built root-owned (sep-words.c). Everything it prints goes to the log, its "reading..." lines too (it prints one
+  # before each load, so a read that faults shows which), and its exit status. Without the words the request still
+  # goes on, and that is said: no reader, or one that failed.
   if [[ -f $WORDS && ! -L $WORDS && -x $WORDS && $(stat -c '%u %A' "$WORDS") == "0 -rwxr-xr-x" ]]; then
-    while IFS= read -r l; do say "nosep $secs: before: $l"; done < <("$WORDS" 2>&1 | grep ' = ')
+    wout=$("$WORDS" 2>&1)
+    wrc=$?
+    while IFS= read -r l; do [[ -z $l ]] || say "nosep $secs: before: ${l:0:160}"; done <<< "$wout"
+    ((wrc == 0)) && [[ $(grep -c ' = 0x' <<< "$wout") == 2 ]] ||
+      say "nosep $secs: the enclave's words were NOT both read ($WORDS ended with status $wrc)"
   else
     say "nosep $secs: the enclave's words are not read ($WORDS isn't there as root's own)"
   fi
@@ -326,13 +334,13 @@ nosep)
     grep -E 'apple-sleep|PM: suspend' | cut -c1-200)
   refusal=$(grep -m1 'refused: apple_sep is not bound' <<< "$lines")
   if ((rc != 0)) && [[ $err == *"No such device"* && -n $refusal ]]; then
-    say "nosep $secs: REFUSED after $((t1 - t0)) s, with nothing bound to apple_sep: the write failed (${err##*: }), and the driver said: ${refusal#*] }"
+    say "nosep $secs: DECLINED by the kernel after $((t1 - t0)) s, with nothing bound to apple_sep: the write failed (${err##*: }), and the driver said: ${refusal#*] }"
     out=0
   elif ((rc == 0)) && grep -q 'back from sleep' <<< "$lines"; then
-    say "nosep $secs: NOT refused: the sleep was entered and woke after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1)"
+    say "nosep $secs: NOT declined: the sleep was entered and woke after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1)"
     out=4
   else
-    say "nosep $secs: NOT the refusal: the write returned $rc (${err:-no message}) after $((t1 - t0)) s, $([[ -n $refusal ]] && echo "with" || echo "without") the driver's refusal line"
+    say "nosep $secs: NOT what #6454 has: the write returned $rc (${err:-no message}) after $((t1 - t0)) s, $([[ -n $refusal ]] && echo "with" || echo "without") the driver's refusal line"
     out=3
   fi
   echo "$lines" | tail -n 12

@@ -1,0 +1,23 @@
+The second stage 7.3.0-s2r6454 (aurora-silicon/linux#6454 at be6a2431, unmodified) runs on, built 2026-12-16 by
+`ref-loader build /usr/lib/asahi-boot/m1n1.bin dtbs-t600x.list boot.bin.aura-b20-6454` (finish.sh):
+
+6eeb885eb8b330ed16d6944bde82d591c0fb4a8f5d978e572073d40d16e8d9ca  boot.bin.aura-b20-6454 (5489776 bytes)
+
+In its order:
+e068096f8cb0a4c10158950c0461898473d8eb8d38eb2c1896def403016f9798  /usr/lib/asahi-boot/m1n1.bin (4145152 bytes), the second stage
+    of the installed package aura 1.0.0b20.r140.g4c41805a-1 (Omarchy's edge channel): the file the stock bundle
+    starts with. Not the b20 release's aura.bin, which the bundles of 12-07 and 12-08 have.
+9837cbff3257afca26f50960083cd68bee00dd56813463a2ec15157c8a1f709d  t6000-j314s.dtb
+7a74343aec2ad8bb8d4163fd4441d3f6da0d05eef527e37095d5b1c804f5f7fc  t6000-j316s.dtb
+84116566d674b7cb1c69e2ffd698f5eae1484ada32f3c5b0fa70ccd3b6935f23  t6001-j314c.dtb
+b7aa344b0860afbe0b911c692d48b72a1f05846e1a72a2938bdf5481961f6583  t6001-j316c.dtb
+e5c947e0505afa04249cdfa870fac2a5389f842a80d71abe1790bdb96f62fcce  t6001-j375c.dtb
+1e5c44649648a459b51cad06f9fdfafa3d5903ba2b571dbbcfab19ca4b39a781  t6002-j375d.dtb
+    the kernel build's own (the package of package.sha256), all six different from feebf517's of 12-08. The
+    J316s tree's hash begins as the one the lab names for its run on main d90cb868 (7a74343aec2a, in
+    aurora-silicon/linux#5923): the same tree, by that much.
+then /usr/lib/asahi-boot/u-boot-nodtb.bin of uboot-aurora 2026.07.aurora12, gzip'd (400969 bytes), and no
+configuration lines, as the stock bundle ends.
+
+So: the stock loader of this Mac with this kernel's six device trees where the stock has linux-aurora
+7.3.0.aurora14's.

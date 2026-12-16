@@ -1434,6 +1434,19 @@ def nosep():
         p = run(t, "check", "s2r")
         check(p.returncode == 0 and f"the entry {NOSEP} is in grub.cfg" in p.stdout and "everything of s2r is in place" in p.stdout,
               "check looks for it in grub.cfg", p.stdout + p.stderr)
+        p = run(t, "list")
+        check("safe entry: in grub.cfg" in kernels(p.stdout) and "no safe entry" not in p.stdout,
+              "list still names its safe entry (entries=plain,safe,nosep is read as a kernel with one)", p.stdout)
+        # check still holds such a kernel to its safe image and entry, and boot --nosep to the plain image.
+        d = os.path.join(t, "boot/aurora-test/s2r")
+        os.rename(f"{d}/initramfs-safe.img", f"{d}/aside")
+        p = run(t, "check", "s2r")
+        check(p.returncode != 0 and "initramfs-safe.img isn't there" in p.stdout, "check of a kernel with all three entries misses a safe image that is gone", p.stdout + p.stderr)
+        os.rename(f"{d}/aside", f"{d}/initramfs-safe.img")
+        os.rename(f"{d}/initramfs.img", f"{d}/aside")
+        p = run(t, "boot", "s2r", "--nosep")
+        check(p.returncode != 0 and nxt(t) is None and "its image isn't in" in p.stderr, "boot --nosep with the plain image gone: refused, nothing selected", p.stdout + p.stderr)
+        os.rename(f"{d}/aside", f"{d}/initramfs.img")
         p = run(t, "boot", "s2r", "--nosep")
         check(p.returncode == 0 and nxt(t) == NOSEP and "module blacklist" in p.stdout and "keep the lid open" in p.stdout and "Not a safe boot" in p.stdout,
               "boot --nosep selects it, and says the disk is writable and the lid stays open", p.stdout + p.stderr + str(nxt(t)))
@@ -1504,6 +1517,31 @@ def nosep():
             p = install(t, "--nosep")
             check(p.returncode != 0 and why in p.stderr and "Nothing installed" in p.stderr and written(t) == before and nxt(t) is None,
                   f"install --nosep with {what}: refused before anything is written", p.stdout + p.stderr + str(sorted(set(written(t)) ^ set(before))))
+    # The list at the kernel's limit: 1024 bytes are taken, 1025 dropped whole. (A list that long is one the regular line
+    # has with apple_sep on it already: repeated, it would pass the line's own limit.)
+    for n, ok in ((1024, True), (1025, False)):
+        lst = "m" * (n - len(",apple_sep"))
+        with tempfile.TemporaryDirectory() as t:
+            setup(t, regular=f"root=UUID=aaaa rw module_blacklist={lst},apple_sep")
+            before = written(t)
+            p = install(t, "--nosep")
+            if ok:
+                check(p.returncode == 0 and (entry(cfg_of(t), NOSEP) or "").endswith(f" rw module_blacklist={lst},apple_sep"), f"install --nosep with a list that comes to {n} bytes: taken", p.stdout + p.stderr)
+            else:
+                check(p.returncode != 0 and "the kernel drops one over 1024" in p.stderr and written(t) == before, f"install --nosep with a list that comes to {n} bytes: refused, nothing written", p.stdout + p.stderr)
+    # A regeneration that would write the entry another way: the candidate isn't taken.
+    for what, sub in (("without its module blacklist", "s/ module_blacklist=apple_sep//"), ("on the safe image", "/nosep/,/^}/s/initramfs.img/initramfs-safe.img/")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t)
+            mk = os.path.join(t, "bin/grub-mkconfig")
+            body = open(mk).read()
+            new = body.replace('    "$s"\n', f'    "$s" | sed "{sub}"\n')
+            check(new != body, "(the test changed grub-mkconfig's stub)")
+            write(mk, new, 0o755)
+            before = cfg_of(t)
+            p = install(t, "--nosep")
+            check(p.returncode != 0 and "doesn't have the test kernel's entries as written" in p.stderr and cfg_of(t) == before,
+                  f"install --nosep with a regeneration that would write the third entry {what}: the candidate is refused, grub.cfg as it was", p.stdout + p.stderr)
     with tempfile.TemporaryDirectory() as t:
         setup(t)
         before = written(t)
