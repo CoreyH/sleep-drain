@@ -7,6 +7,17 @@
 #   sleep-test go SECONDS    one deep sleep with the PMU RTC's alarm SECONDS from now (15..3600); its exit status
 #                            is 0 only for a wake shown by the driver's "back from sleep" line: the write's own
 #                            status if that failed, 3 if the write returned 0 with no such line after it
+#   sleep-test nosep SECONDS one deep-sleep request in a boot that keeps the Secure Enclave's driver out (the
+#                            -nosep entry: apple_sep on the kernel's module blacklist), on a kernel that is to
+#                            refuse it (NOSEP_NAMES below; any other would reset the Mac, so none other is taken).
+#                            The alarm is set as for go, in case the sleep is entered after all. Exit status 0
+#                            only for the kernel declining it: the write failing with "No such device" and the
+#                            driver's "refused: apple_sep is not bound" line after it (logged as DECLINED, not
+#                            as REFUSED, which in this log is the helper's own word for a request it didn't
+#                            make); 4 for a sleep that was entered and woke; 3 for a write that ended any other
+#                            way; 1 for a precondition that doesn't hold (nothing written), 2 for the usage
+#   sleep-test arm NAME --no-sep  select that kernel's -nosep entry instead (test-kernel install --nosep wrote
+#                            it), for a kernel of NOSEP_NAMES, under the same conditions
 #   sleep-test arm [NAME]    select an experimental kernel's plain entry for the next boot (once): NAME is one of
 #                            the names below, by default the running kernel's, or s2rpr in any other boot. Only
 #                            with the bundle ref-loader installed as the live second stage, and never over a
@@ -42,13 +53,24 @@
 #           (1c3d01e8), the gpio fix for the enclave in it (982105862). What will ship. No notes in the PMU (the
 #           notes-on patch isn't in it), no trace, no records: `notes` shows what an earlier kernel left. On a
 #           bundle of its own (aura 1.0.0b20 and that build's device trees; results/mn-20261208/)
-# All but s2rmn with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any change here.
+#   s2r6454 aurora-silicon/linux#6454 at its head be6a2431 (2026-12-15), with no local change: main with
+#           ".require_enclave = true" on the T6000 profile, so that a deep sleep without apple_sep bound is refused
+#           (-ENODEV) where it reset the Mac before. For that pull request's hardware row: `nosep` in its -nosep
+#           boot, `go` in its plain one. No notes, trace or records, as s2rmn. On a bundle of its own (the
+#           installed aura's second stage, 1.0.0b20.r140, and that build's device trees; results/pr6454-20261216/)
+# All but s2rmn and s2r6454 with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any
+# change here.
 #
 # Not a safe boot: the disk is writable, and a sleep that resets the Mac is an unclean shutdown.
 set -u
 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
 export LC_ALL=C
-NAMES="s2rpr s2rcf s2rdw s2rhd s2rmn"
+NAMES="s2rpr s2rcf s2rdw s2rhd s2rmn s2r6454"
+# The ones that are to refuse a deep sleep without the Secure Enclave's driver: the only kernels `nosep` runs on and
+# `arm NAME --no-sep` selects.
+NOSEP_NAMES="s2r6454"
+KBLACKLIST=/sys/module/kernel/parameters/module_blacklist
+WORDS=/usr/local/lib/sleep-drain/sep-words
 LOG=/var/log/sleep-drain/direct-series.log
 SEP=/sys/bus/platform/drivers/apple_sep
 MBOX=/proc/device-tree/chosen/aurora,s2r-mailbox
@@ -97,9 +119,9 @@ next_entry() { # prints GRUB's next_entry (empty if unset); fails if the environ
   env=$(grub-editenv /boot/grub/grubenv list) || return 1
   sed -n 's/^next_entry=//p' <<< "$env" | head -n 1
 }
-ours() { # is $1 one of the experimental kernels' entries, plain or safe?
+ours() { # is $1 one of the experimental kernels' entries: plain, safe, or the one without the enclave's driver?
   local n
-  for n in $NAMES; do [[ $1 == "aurora-test-$n" || $1 == "aurora-test-$n-safe" ]] && return 0; done
+  for n in $NAMES; do [[ $1 == "aurora-test-$n" || $1 == "aurora-test-$n-safe" || $1 == "aurora-test-$n-nosep" ]] && return 0; done
   return 1
 }
 tk_lock() { # test-kernel's own lock: its install, remove, boot and unselect change the same selection
@@ -124,6 +146,7 @@ status)
   echo "sleep driver: $(driver_line || echo 'no line')"
   echo "mem_sleep: $(cat /sys/power/mem_sleep)"
   echo "modules: $([[ -f /lib/modules/$(uname -r)/modules.dep ]] && echo present || echo MISSING); apple_sep: $(sep_bound && echo bound || echo NOT BOUND)"
+  echo "module blacklist: $(bl=$(cat "$KBLACKLIST" 2> /dev/null) && echo "${bl:-empty}" || echo unread)"
   echo "wake RTC: $(pmu_rtc || echo none)"
   echo "trace: $(trace_state || echo 'this kernel has none')"
   echo "atc3: $(st=$(atc3_state) && echo "ATC3_USB lowered for a deep sleep: $st" || echo 'this kernel has no switch')"
@@ -153,12 +176,37 @@ notes)
   echo "0x8308: $(row "$f" 0x8308 5)  (magic, last step, detail, attempt, incomplete|0x80)"
   ;;
 arm)
-  (($# <= 2)) || { echo "sleep-test arm [NAME]" >&2; exit 2; }
+  (($# <= 2)) || [[ $# == 3 && $3 == --no-sep ]] || { echo "sleep-test arm [NAME] | arm NAME --no-sep" >&2; exit 2; }
   name=${2:-$(running_name || echo s2rpr)}
   [[ " $NAMES " == *" $name "* && $name != *" "* ]] || { echo "sleep-test arm [NAME]: NAME is one of: $NAMES" >&2; exit 2; }
   ENTRY=aurora-test-$name
+  if (($# == 3)); then
+    [[ " $NOSEP_NAMES " == *" $name "* ]] ||
+      { echo "sleep-test arm NAME --no-sep: NAME is one of: $NOSEP_NAMES (a kernel that refuses a deep sleep without the enclave's driver)" >&2; exit 2; }
+    ENTRY=aurora-test-$name-nosep
+  fi
   tk_lock
   grep -q -- "--id $ENTRY " /boot/grub/grub.cfg || die "no $ENTRY entry in grub.cfg"
+  if (($# == 3)); then
+    # That entry as grub.cfg has it: this kernel, and apple_sep in the list of its line's last module blacklist word.
+    line=$(awk -v id="--id $ENTRY " 'index($0, id) { inside = 1; next } inside && $1 == "linux" { print; exit } inside && /^}/ { exit }' /boot/grub/grub.cfg)
+    [[ $(awk '{ print $2 }' <<< "$line") == "/aurora-test/$name/vmlinuz" ]] || die "$ENTRY doesn't boot /aurora-test/$name/vmlinuz"
+    # Plain characters only, as test-kernel takes at the install (GRUB keeps what is inside quotes as it is, spaces too,
+    # so a quoted word would be longer at the kernel than it counts here).
+    line=${line#"${line%%[![:space:]]*}"}
+    [[ $line != *[!A-Za-z0-9\ _=.,:/@%+-]* ]] || die "$ENTRY's line has a character GRUB may read another way: left alone"
+    last=
+    read -ra words <<< "$line"
+    for a in "${words[@]}"; do
+      [[ $a != -- ]] || break
+      [[ $a != module_blacklist=* && $a != module-blacklist=* ]] || last=${a#*=}
+    done
+    [[ ,$last, == *,apple_sep,* ]] || die "$ENTRY's line doesn't keep apple_sep out (its last module blacklist: ${last:-none})"
+    # The kernel's own limits: it drops a list over 1024 bytes whole, and cuts a line at 2048, where the list is.
+    ((${#last} <= 1024)) || die "$ENTRY's module blacklist is ${#last} bytes: the kernel drops one over 1024"
+    full="BOOT_IMAGE=${words[*]:1}"
+    ((${#full} < 2048)) || die "$ENTRY's command line is ${#full} bytes: the kernel cuts it at 2048 and may lose the module blacklist"
+  fi
   was=$(next_entry) || die "GRUB's environment can't be read"
   [[ -z $was ]] || ours "$was" || die "another selection is pending for the next boot ($was): left as it is"
   # These kernels are booted through the bundle (their device trees and the mailbox are in it), never the stock loader.
@@ -178,7 +226,7 @@ arm)
   grub-reboot "$ENTRY" || die "grub-reboot failed"
   env=$(grub-editenv /boot/grub/grubenv list) || die "GRUB's environment can't be read back"
   [[ $(grep '^next_entry=' <<< "$env") == "next_entry=$ENTRY" ]] || die "next_entry isn't $ENTRY"
-  say "armed: the next boot is $ENTRY"
+  say "armed: the next boot is $ENTRY$( (($# == 3)) && echo ", without the Secure Enclave's driver: keep the lid open in it")"
   ;;
 restore)
   (($# == 1)) || { echo "sleep-test restore" >&2; exit 2; }
@@ -241,8 +289,73 @@ go)
   grep -E 'incomplete|refus|fail|error' <<< "$lines" | head -5
   exit "$rc"
   ;;
+nosep)
+  secs=${2:-}
+  [[ $secs =~ ^[1-9][0-9]{1,3}$ ]] && ((secs >= 15 && secs <= 3600)) || { echo "sleep-test nosep SECONDS (15..3600)" >&2; exit 2; }
+  (($# == 2)) || { echo "sleep-test nosep SECONDS" >&2; exit 2; }
+  exec 9> /run/sleep-test.lock; flock -n 9 || die "another sleep-test go or nosep is running"
+  n=$(running_name) || die "this boot's kernel is $(uname -r), not an experimental one ($NAMES)"
+  # Only a kernel that is to refuse the request: on any other it is a deep sleep without the driver, which resets.
+  [[ " $NOSEP_NAMES " == *" $n "* ]] ||
+    die "$n isn't a kernel that refuses a deep sleep without the enclave's driver ($NOSEP_NAMES): on it this request would reset the Mac"
+  [[ -f /lib/modules/$(uname -r)/modules.dep ]] || die "this kernel's modules aren't there"
+  # The boot of the -nosep entry and no other: apple_sep on the kernel's own list (what it took, not what the command
+  # line asked for), the module not loaded, nothing bound.
+  bl=$(cat "$KBLACKLIST" 2> /dev/null) || die "the kernel's module blacklist can't be read"
+  [[ ,$bl, == *,apple_sep,* ]] || die "apple_sep isn't on this boot's module blacklist (${bl:-empty}): not the boot of the -nosep entry"
+  [[ ! -e /sys/module/apple_sep ]] || die "apple_sep is loaded all the same"
+  ! sep_bound || die "a device is bound to apple_sep"
+  [[ -e $MBOX ]] || die "the loader's mailbox isn't in the device tree"
+  driver_line > /dev/null || die "the sleep driver's line isn't in the kernel log"
+  [[ ! -e /sys/power/pm_test || " $(cat /sys/power/pm_test) " == *" [none] "* ]] || die "pm_test isn't none: $(cat /sys/power/pm_test)"
+  ms=$(cat /sys/power/mem_sleep)
+  [[ " $ms " == *" deep "* || " $ms " == *" [deep] "* ]] || die "deep isn't offered ($ms)"
+  rtc=$(pmu_rtc) || die "no wake-enabled PMU RTC"
+  if [[ " $ms " != *" [deep] "* ]]; then echo deep > /sys/power/mem_sleep; fi
+  [[ " $(cat /sys/power/mem_sleep) " == *" [deep] "* ]] || die "deep couldn't be selected"
+  # The enclave's power word and the PMGR's wait bit before the request, read only, by the reader install-direct.sh
+  # built root-owned (sep-words.c). Everything it prints goes to the log, its "reading..." lines too (it prints one
+  # before each load, so a read that faults shows which), and its exit status. Without the words the request still
+  # goes on, and that is said: no reader, or one that failed.
+  if [[ -f $WORDS && ! -L $WORDS && -x $WORDS && $(stat -c '%u %A' "$WORDS") == "0 -rwxr-xr-x" ]]; then
+    wout=$("$WORDS" 2>&1)
+    wrc=$?
+    while IFS= read -r l; do [[ -z $l ]] || say "nosep $secs: before: ${l:0:160}"; done <<< "$wout"
+    ((wrc == 0)) && [[ $(grep -c ' = 0x' <<< "$wout") == 2 ]] ||
+      say "nosep $secs: the enclave's words were NOT both read ($WORDS ended with status $wrc)"
+  else
+    say "nosep $secs: the enclave's words are not read ($WORDS isn't there as root's own)"
+  fi
+  trap '' PIPE INT HUP TERM
+  trap 'rtcwake -d "$rtc" -m disable > /dev/null 2>&1' EXIT
+  rtcwake -d "$rtc" -m no -s "$secs" > /dev/null 2>&1 || die "couldn't arm $rtc"
+  mark="sleep-test $$-$(date +%s)"
+  echo "$mark: writing mem without apple_sep, alarm $secs s on $rtc" > /dev/kmsg
+  say "nosep $secs: starting ($mark); module blacklist: $bl; mem_sleep: $(cat /sys/power/mem_sleep)"
+  sync
+  t0=$(date +%s)
+  err=$( { echo mem > /sys/power/state; } 2>&1)
+  rc=$?
+  t1=$(date +%s)
+  rtcwake -d "$rtc" -m disable > /dev/null 2>&1 || say "nosep $secs: the alarm on $rtc couldn't be taken off"
+  lines=$(dmesg 2> /dev/null | awk -v m="$mark" 'index($0, m) {f = 1} f' |
+    grep -E 'apple-sleep|PM: suspend' | cut -c1-200)
+  refusal=$(grep -m1 'refused: apple_sep is not bound' <<< "$lines")
+  if ((rc != 0)) && [[ $err == *"No such device"* && -n $refusal ]]; then
+    say "nosep $secs: DECLINED by the kernel after $((t1 - t0)) s, with nothing bound to apple_sep: the write failed (${err##*: }), and the driver said: ${refusal#*] }"
+    out=0
+  elif ((rc == 0)) && grep -q 'back from sleep' <<< "$lines"; then
+    say "nosep $secs: NOT declined: the sleep was entered and woke after $((t1 - t0)) s: $(grep -o 'boot object resumes [0-9]* -> [0-9]*' <<< "$lines" | tail -1)"
+    out=4
+  else
+    say "nosep $secs: NOT what #6454 has: the write returned $rc (${err:-no message}) after $((t1 - t0)) s, $([[ -n $refusal ]] && echo "with" || echo "without") the driver's refusal line"
+    out=3
+  fi
+  echo "$lines" | tail -n 12
+  exit "$out"
+  ;;
 *)
-  echo "usage: sleep-test go SECONDS | arm | trace LEVEL | atc3 0|1 | notes | status | restore" >&2
+  echo "usage: sleep-test go SECONDS | nosep SECONDS | arm [NAME] | arm NAME --no-sep | trace LEVEL | atc3 0|1 | notes | status | restore" >&2
   exit 2
   ;;
 esac

@@ -1,7 +1,9 @@
 #!/bin/bash
 # As root, one prompt (pkexec bash /full/path/to/install-direct.sh [NAME [--remove OTHER]]): the sleep-test helper and
-# its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw, s2rhd or s2rmn:
-# sleep-test's header says what each is) reinstalled with a plain (not safe) entry and selected for the next boot; the
+# its polkit rule installed from this directory; the experimental kernel NAME (s2rpr, the default, s2rcf, s2rdw, s2rhd, s2rmn
+# or s2r6454: sleep-test's header says what each is) reinstalled with a plain (not safe) entry and selected for the next boot
+# (s2r6454 also with the entry that keeps the Secure Enclave's driver out, test-kernel install --nosep, and with the
+# reader of the enclave's two words built root-owned from ../sep-words.c for sleep-test nosep); the
 # second stage swapped for that kernel's unmodified aura bundle, unless the live one already is that file (over another
 # bundle of ours the stock goes back first), and the bundle recorded for sleep-test arm. The kernel packages and
 # the bundle are local builds, outside the repo (below). --remove OTHER takes another experimental kernel off /boot
@@ -26,21 +28,26 @@ s2rcf) PKG=$L/cf-20261130/linux-s2rcf-7.3.0-s2rcf.pkg.tar.zst ;;
 s2rdw) PKG=$L/dw-20261203/linux-s2rdw-7.3.0-s2rdw.pkg.tar.zst ;;
 s2rhd) PKG=$L/hd-20261207/linux-s2rhd-7.3.0-s2rhd.pkg.tar.zst ;;
 s2rmn) PKG=$L/mn-20261208/linux-s2rmn-7.3.0-s2rmn.pkg.tar.zst ;;
-*) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw, s2rhd or s2rmn" >&2; exit 2 ;;
+s2r6454) PKG=$L/pr6454-20261216/linux-s2r6454-7.3.0-s2r6454.pkg.tar.zst ;;
+*) echo "install-direct: NAME is s2rpr, s2rcf, s2rdw, s2rhd, s2rmn or s2r6454" >&2; exit 2 ;;
 esac
 # The packages the repo records by hash: results/<directory>/package.sha256.
 case $NAME in
 s2rdw) REC=dw-20261203 ;;
 s2rhd) REC=hd-20261207 ;;
 s2rmn) REC=mn-20261208 ;;
+s2r6454) REC=pr6454-20261216 ;;
 *) REC= ;;
 esac
+# The kernels that get the entry without the Secure Enclave's driver as well (sleep-test's NOSEP_NAMES).
+NOSEP=
+[[ $NAME != s2r6454 ]] || NOSEP=--nosep
 OTHER=
 if (($# == 3)) && [[ $2 == --remove ]]; then
   OTHER=$3
   case $OTHER in
-  s2rpr | s2rcf | s2rdw | s2rhd | s2rmn) ;;
-  *) echo "install-direct: --remove takes s2rpr, s2rcf, s2rdw, s2rhd or s2rmn" >&2; exit 2 ;;
+  s2rpr | s2rcf | s2rdw | s2rhd | s2rmn | s2r6454) ;;
+  *) echo "install-direct: --remove takes s2rpr, s2rcf, s2rdw, s2rhd, s2rmn or s2r6454" >&2; exit 2 ;;
   esac
   [[ $OTHER != "$NAME" ]] || { echo "install-direct: --remove $OTHER is the kernel to install" >&2; exit 2; }
   [[ $(uname -r) != "7.3.0-$OTHER" ]] || { echo "install-direct: --remove $OTHER is the running kernel" >&2; exit 2; }
@@ -56,6 +63,9 @@ fi
 # The head of 12-03 ran on the older bundle's trees; this one's differ in more than tables (results/hd-20261207/).
 # For s2rmn (aurora-silicon/linux main at feebf517, unmodified) the same aura 1.0.0b20 with that build's own six
 # device trees (results/mn-20261208/bundle.txt): the enclave's node has its second power domain in them.
+# For s2r6454 (aurora-silicon/linux#6454 at be6a2431, unmodified) the installed aura's own second stage
+# (/usr/lib/asahi-boot/m1n1.bin of aura 1.0.0b20.r140, what the stock bundle starts with) and that build's own six
+# device trees (results/pr6454-20261216/bundle.txt): the stock loader with this kernel's trees for aurora14's.
 # ref-loader refuses a bundle that doesn't end with the installed U-Boot: after a U-Boot update, build it again.
 # The new file has the new U-Boot's bytes: put its sha256 in results/<directory>/bundle.sha256 (and bundle.txt), or the
 # check below refuses it.
@@ -63,6 +73,7 @@ fi
 case $NAME in
 s2rhd) BUNDLE=$L/hd-20261207/boot.bin.aura-b20 ;;
 s2rmn) BUNDLE=$L/mn-20261208/boot.bin.aura-b20-mn ;;
+s2r6454) BUNDLE=$L/pr6454-20261216/boot.bin.aura-b20-6454 ;;
 *) BUNDLE=$L/pr3534-20261130/boot.bin.aura-20261203 ;;
 esac
 T=/usr/local/bin/test-kernel
@@ -96,6 +107,15 @@ main() {
   for f in "$HERE/sleep-test" "$HERE/49-sleep-drain-sleep-test.rules" "$PKG" "$BUNDLE" "$T" "$RL"; do
     [[ -f $f ]] || { echo "install-direct: $f isn't there: nothing done"; return 1; }
   done
+  # Before anything is changed or removed: the installed test-kernel has to know the option this kernel is installed
+  # with (install.sh puts the repo's test-kernel in place; an older one would end at its usage after the other
+  # kernel is off /boot), and a kernel with that entry has its bundle on record, not only its package.
+  if [[ -n $NOSEP ]]; then
+    grep -q -- '--nosep) nosep=1' "$T" ||
+      { echo "install-direct: $T doesn't know install --nosep: run install.sh first (pkexec bash $(readlink -f "$HERE/../install.sh")). Nothing done"; return 1; }
+    [[ -n $REC && -f $HERE/../results/$REC/bundle.sha256 ]] ||
+      { echo "install-direct: no bundle is recorded for $NAME (results/$REC/bundle.sha256): nothing done"; return 1; }
+  fi
   # The package is the one the repo records: a build older than the archived patch reads as nothing done here,
   # not as crumbs the reader can't take (found in review, 2026-12-03: the package on disk was the build before).
   if [[ -n $REC ]]; then
@@ -118,6 +138,16 @@ main() {
   step install -o root -g root -m 644 "$HERE/49-sleep-drain-sleep-test.rules" \
     /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules || return
   ls -la /usr/local/lib/sleep-drain/sleep-test /etc/polkit-1/rules.d/49-sleep-drain-sleep-test.rules
+  # The reader of the enclave's power word and the PMGR's wait bit (two read-only loads through /dev/mem), for
+  # sleep-test nosep: built here, as root, into the helper's directory, so that the helper never runs a file its
+  # caller could have written.
+  if [[ -n $NOSEP ]]; then
+    [[ -f $HERE/../sep-words.c ]] || { echo "install-direct: $HERE/../sep-words.c isn't there: nothing more done"; return 1; }
+    step cc -O2 -Wall -o /usr/local/lib/sleep-drain/sep-words.new "$HERE/../sep-words.c" || return
+    step chown root:root /usr/local/lib/sleep-drain/sep-words.new || return
+    step chmod 755 /usr/local/lib/sleep-drain/sep-words.new || return
+    step mv -f /usr/local/lib/sleep-drain/sep-words.new /usr/local/lib/sleep-drain/sep-words || return
+  fi
   # The kernel: one of that name that is installed goes first (its entries are rewritten). The running kernel can't be
   # removed: in a boot of NAME itself the kernel is left as it is, and the rest (the helper, the loader, the selection)
   # is still done.
@@ -141,7 +171,8 @@ main() {
     if [[ -e /var/lib/sleep-drain/test-kernels/$NAME ]]; then
       step "$T" remove "$NAME" || return
     fi
-    step "$T" install "$PKG" "$NAME" || return
+    # $NOSEP unquoted: nothing, or the one option.
+    step "$T" install $NOSEP "$PKG" "$NAME" || return
   fi
   # The kernel on /boot is the package's, whichever way it got there: a name outlives a build (s2rhd was the head of
   # 12-03 and is the head of 12-07, both 7.3.0-s2rhd), and in a boot of NAME itself nothing above replaced it. Before
@@ -215,6 +246,13 @@ main() {
   # clean-up as the manager would run it included (test-kernel check; exit 0 only if so). In a boot of NAME itself no
   # install above has looked at that.
   step "$T" check "$NAME" || return
+  # The entry without the Secure Enclave's driver, where one was asked for: test-kernel's record has it (check has then
+  # looked for it in grub.cfg). In a boot of NAME itself nothing above installed it.
+  if [[ -n $NOSEP ]]; then
+    grep -q -x -e 'entries=plain,nosep' -e 'entries=plain,safe,nosep' "/var/lib/sleep-drain/test-kernels/$NAME" ||
+      { echo "install-direct: $NAME is installed without the entry that keeps the Secure Enclave's driver out: restart into the regular kernel and run this again. Nothing selected"; return 1; }
+    echo "$NAME has the entry without the Secure Enclave's driver: sleep-test arm $NAME --no-sep selects it"
+  fi
   # The loader is this kernel's bundle (shown above, or just installed and read back by ref-loader): say so to arm.
   printf '%s\n' "$want" > "$pin.new" && chmod 644 "$pin.new" && mv -f -- "$pin.new" "$pin" ||
     { echo "install-direct: $pin couldn't be written: nothing selected"; return 1; }
