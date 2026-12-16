@@ -89,8 +89,11 @@ first, then the one of 11:45 below.**
      with `rtcwake -m no` and `systemctl suspend`: a password prompt (the bundle back) and two restarts.
   6. **The guards and a declined deep sleep**: `sleep-guard` and `sleep-drain-off-after` take `[deep]` in
      `mem_sleep` for "the next sleep is deep". With #6454 in a packaged kernel and `apple_sep` not bound
-     that sleep is s2idle and neither guard acts. Fix when a packaged kernel has #6454: stand down only
-     if the enclave's driver is bound as well (or if the kernel has no such guard). Not built yet.
+     systemd's retry would make that sleep s2idle, and neither guard acts. Fix when a packaged kernel has
+     #6454, scoped to that refusal: on a kernel with the guard, stand down only if the enclave's driver is
+     bound as well. (Any failed deep request is retried as `freeze` the same way, 12-02's EBUSY for one; a
+     check of `apple_sep` doesn't cover those, and the guards can't know of them before the sleep.) Not
+     built yet.
 
 **2026-12-16, 11:45: upstream answered the no-driver row with a pull request that needs a row from this Mac.
 Read the block of 12-15 below after it.**

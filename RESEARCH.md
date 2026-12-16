@@ -5455,8 +5455,11 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
 - **What a closed lid does in that boot wasn't tried, and it isn't "nothing".** What was shown is that one
   direct write of `mem` is declined. A lid close goes through systemd, whose `SuspendState` here is the
   default (`mem standby freeze`; no sleep.conf of ours changes it), "tried in turn, until one is written
-  without error", and the kernel offers `freeze mem`: so after the declined `mem` it would write `freeze`,
-  and the Mac would sleep in s2idle. By the documentation, not by a run. Two things follow:
+  without error", and the kernel offers `freeze mem`: so after the declined `mem` it would try `freeze`,
+  s2idle. By the documentation, not by a run, and a try isn't a sleep: on 12-02 the retry after a deep
+  request that failed with EBUSY failed too (`results/pr3534-20261130/s2rcf-20261202/lid-charger/`).
+  The same retry follows any failed deep request, not only #6454's. If the retry is entered, two things
+  follow:
   - For #6454 that is a soft landing: a T6000 without `apple_sep` bound gets s2idle in place of a reset,
     on a systemd system with the default list. The row as posted at first said the Mac would stay awake:
     wrong by this reading, and corrected in the comment at 13:41 (Corey: "yes, go ahead and edit it"),

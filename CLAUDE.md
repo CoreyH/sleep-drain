@@ -107,8 +107,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   takes no path: `nosep SECONDS` (one deep-sleep request in the `-nosep` boot of a kernel that is to refuse it,
   `s2r6454` alone: exit 0 only for the write failing with "No such device" and the driver's "refused: apple_sep is
   not bound" line, which the log calls DECLINED, since REFUSED there is the helper's word for a request it didn't
-  make; `arm NAME --no-sep` selects that boot; deep is the default in it and every request is declined, so a closed
-  lid neither sleeps nor powers off there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
+  make; `arm NAME --no-sep` selects that boot; deep is the default in it and every deep request is declined; a
+  closed lid's suspend goes through systemd, which then tries `freeze` (s2idle) by its default list, with both
+  guards stood down for the `[deep]` they read: not run, so keep the lid open there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
