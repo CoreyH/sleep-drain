@@ -5456,10 +5456,13 @@ Read on 12-16, 11:30 CET; nothing run here but the night's sleep.
 
   So neither ten cores nor the panel fails alone, and system firmware 27.0 wakes on an 8-core. The untested
   case is ten cores with the panel on the packaged kernel with the driver bound: ssppkenny's J316s (13.5 /
-  27.2), whom the comment asks for one sleep. That would tell the hardware from pomeranceu's build (Fedora's
-  config, three local changes, `aura` b21, Stage 1 v1.6.1).
+  27.2), whom the comment asks for one sleep. That run fills a gap in the packaged kernel's
+  rows; it doesn't by itself explain the J314s reset, since the model, the system firmware (27.2 against
+  27.0) and the kernel build all differ from pomeranceu's (Fedora's config, three local changes, `aura` b21,
+  Stage 1 v1.6.1). Whether the build is the cause needs the builds swapped on that J314s, all else held.
 - **The night of 12-15 on aurora14:** lid closed 16:41, opened 10:56, 18.2 h on battery, 58687 to 56966 mWh,
-  **94 mW**, the gauge at 98% both ends, `valid=yes`; one wake record, the lid alone (`SMC.OutboxNotEmpty`,
+  **94 mW**, the gauge at 98% both ends, `valid=yes` (flags as every night on this kernel: `radios=on
+  wake=on pcie=on pmp_release=-`, `safe=no`; off-after on, which stands down for a deep sleep); one wake record, the lid alone (`SMC.OutboxNotEmpty`,
   "woken for the lid, which is open"), no dark wake. With 12-14's 57 mW that is two single nights inside the
   54 to 154 mW the test builds scattered over. The sixth lid close on the packaged kernel and the sixth wake.
 

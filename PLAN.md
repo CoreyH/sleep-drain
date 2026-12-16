@@ -82,12 +82,18 @@ Read this block first, then the one of 12-15 below.**
 - **Last night on aurora14:** 18.2 h, 98% to 98%, **94 mW** (`valid=yes`), woken by the lid alone. Six lid
   closes on the packaged kernel so far, six wakes.
 - **Next, in this order:**
-  1. **#6454's row, if Corey wants it run** (two test boots, their restarts): a kernel built at be6a2431
-     (its CI package, through `test-kernel`), once without the driver, where `no-sep-row go` should end
-     REFUSED with the driver's "refused: apple_sep is not bound" line and no reset, and once with it, one
-     wake. To build first: `test-kernel` has no no-driver entry for a test kernel (`sleep-drain-safe boot
-     --no-sep` is the regular kernel's), and `no-sep-row`'s check for the regular kernel. Look at the pull
-     request again before building: a row from somebody else, or a merge, makes it unnecessary.
+  1. **#6454's row; Corey, 12-16: "yes, build it and let's run the #6454 test".** Two boots of a kernel
+     built at be6a2431: once without the driver, where a deep-sleep request should fail with ENODEV and the
+     driver's "refused: apple_sep is not bound" line, and no reset; once with it, one wake. What it needs:
+     - **The kernel, built here.** The pull request's CI compiles and publishes no package, so it is a local
+       build as `s2rmn` was (`~/.local/share/sleep-drain/pr6454-20261216/`, 7.3.0-s2r6454, on a bundle of its
+       own device trees).
+     - **An entry without the driver for a test kernel.** `test-kernel` has none (`sleep-drain-safe boot
+       --no-sep` is the regular kernel's). `no-sep-row` itself would take any kernel in such a safe boot and
+       records its release; but a safe boot can't select the next boot or put the loader back, which makes
+       four restarts of it. So both boots are plain ones, run through `direct/sleep-test`, three restarts in
+       all: the entry is `test-kernel install --nosep`'s, and the request `sleep-test nosep`.
+     Look at the pull request again before the run: a row from somebody else, or a merge, makes it unnecessary.
   2. The camera after a deep sleep, once an edge kernel carries #6362.
   3. The matching control for the no-driver run (below), only if the thread asks.
 
