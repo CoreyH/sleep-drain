@@ -1,0 +1,1 @@
+BOOT_IMAGE=/aurora-test/s2r6454/vmlinuz root=UUID=<uuid> rw rootflags=subvol=@ cryptdevice=UUID=<uuid>:root:allow-discards loglevel=3 quiet splash appledrm.show_notch=1
