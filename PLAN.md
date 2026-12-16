@@ -82,10 +82,11 @@ first, then the one of 11:45 below.**
   3. The matching control for the 12-15 run, only if a thread asks. #6454's row answers most of what it
      would: the same words, the same request, declined.
   4. The 10-bit note Omarchy showed in the test boots: only if it shows on a packaged kernel.
-  5. **Correct the row's lid note upstream** (Corey's OK): it says a closed lid leaves a no-driver Mac
+  5. **Done, 13:41: the row's lid note is corrected upstream** (Corey: "yes, go ahead and edit it"; the
+     edit is marked in the comment). It said a closed lid leaves a no-driver Mac
      awake; by systemd's default `SuspendState` (`mem standby freeze`) the declined `mem` is followed by
-     `freeze`, so it would sleep in s2idle. Not run. A run would be the `-nosep` boot again with
-     `rtcwake -m no` and `systemctl suspend`: a password prompt (the bundle back) and two restarts.
+     `freeze`, so it would sleep in s2idle. Not run. A run, only if the thread asks, would be the `-nosep` boot again
+     with `rtcwake -m no` and `systemctl suspend`: a password prompt (the bundle back) and two restarts.
   6. **The guards and a declined deep sleep**: `sleep-guard` and `sleep-drain-off-after` take `[deep]` in
      `mem_sleep` for "the next sleep is deep". With #6454 in a packaged kernel and `apple_sep` not bound
      that sleep is s2idle and neither guard acts. Fix when a packaged kernel has #6454: stand down only

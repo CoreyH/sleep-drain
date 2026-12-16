@@ -5458,8 +5458,9 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
   without error", and the kernel offers `freeze mem`: so after the declined `mem` it would write `freeze`,
   and the Mac would sleep in s2idle. By the documentation, not by a run. Two things follow:
   - For #6454 that is a soft landing: a T6000 without `apple_sep` bound gets s2idle in place of a reset,
-    on a systemd system with the default list. The row as posted says the Mac would stay awake: wrong by
-    this reading, to be corrected there (Corey's OK).
+    on a systemd system with the default list. The row as posted at first said the Mac would stay awake:
+    wrong by this reading, and corrected in the comment at 13:41 (Corey: "yes, go ahead and edit it"),
+    with the edit marked and "not tried here" kept.
   - **Our guards would be off for that sleep.** `sleep-guard` and `sleep-drain-off-after` stand down
     when `mem_sleep` reads `[deep]`, which it does in that boot, and the sleep that follows is s2idle,
     the one they exist for. Only a Mac whose `apple_sep` doesn't bind gets there (a blacklist, or a
