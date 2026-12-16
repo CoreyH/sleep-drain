@@ -1413,7 +1413,115 @@ def unselect():
         check("| unselect |" in p.stderr, "the usage names unselect", p.stderr)
 
 
+NOSEP = "aurora-test-s2r-nosep"
+
+
+def nosep():
+    """install --nosep: the plain install with one entry more, apple_sep on the kernel's module blacklist; boot --nosep."""
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        p = install(t, "--nosep")
+        cfg = cfg_of(t)
+        check(p.returncode == 0 and state(t) == f"{REL}\nentries=plain,safe,nosep\n" and entry(cfg, PLAIN) == PLAIN_LINE
+              and entry(cfg, SAFE) == SAFE_LINE and entry(cfg, NOSEP) == f"{PLAIN_LINE} module_blacklist=apple_sep"
+              and entry(cfg, NOSEP, "initrd") == "initrd /aurora-test/s2r/initramfs.img" and "boot s2r --nosep" in p.stdout
+              and images(t) == ["initramfs-safe.img", "initramfs.img", "mkinitcpio-safe.log", "vmlinuz"] and nxt(t) is None,
+              "install --nosep: the plain and safe entries as ever, a third on the plain image whose line ends with module_blacklist=apple_sep, entries=plain,safe,nosep, nothing selected",
+              p.stdout + p.stderr + cfg + str(state(t)) + str(images(t)))
+        p = run(t, "list")
+        check(p.returncode == 0 and "entry without the Secure Enclave's driver: in grub.cfg" in kernels(p.stdout) and "boots next" not in p.stdout,
+              "list names the entry without the Secure Enclave's driver", p.stdout + p.stderr)
+        p = run(t, "check", "s2r")
+        check(p.returncode == 0 and f"the entry {NOSEP} is in grub.cfg" in p.stdout and "everything of s2r is in place" in p.stdout,
+              "check looks for it in grub.cfg", p.stdout + p.stderr)
+        p = run(t, "boot", "s2r", "--nosep")
+        check(p.returncode == 0 and nxt(t) == NOSEP and "module blacklist" in p.stdout and "keep the lid open" in p.stdout and "Not a safe boot" in p.stdout,
+              "boot --nosep selects it, and says the disk is writable and the lid stays open", p.stdout + p.stderr + str(nxt(t)))
+        p, q = run(t, "list"), run(t, "check", "s2r")
+        check("boots next (the entry without the Secure Enclave's driver)" in p.stdout and "it boots next (the entry without the Secure Enclave's driver)" in q.stdout,
+              "list and check say that it boots next", p.stdout + q.stdout)
+        p = run(t, "boot", "s2r")
+        check(p.returncode == 0 and nxt(t) == PLAIN, "boot without an option still selects the plain entry", p.stdout + p.stderr)
+        p = run(t, "boot", "s2r", "--safe-sepro")
+        check(p.returncode == 0 and nxt(t) == SAFE, "boot --safe-sepro still selects the safe entry", p.stdout + p.stderr)
+        p = run(t, "boot", "s2r", "--nosep", "--safe-sepro")
+        check(p.returncode == 2 and nxt(t) == SAFE, "two of the options: the usage, the selection as it was", p.stdout + p.stderr)
+        run(t, "boot", "s2r", "--nosep")
+        p = run(t, "unselect")
+        check(p.returncode == 0 and nxt(t) is None and NOSEP in p.stdout, "unselect takes a selection of it back", p.stdout + p.stderr)
+        # The entry in grub.cfg no longer keeps apple_sep out: not selected.
+        cfgp = os.path.join(t, "boot/grub/grub.cfg")
+        good = cfg_of(t)
+        for what, bad, why in (("apple_sep gone from its list", good.replace(" module_blacklist=apple_sep", " module_blacklist=other"), "doesn't list apple_sep"),
+                               ("a later list without apple_sep", good.replace(" module_blacklist=apple_sep", " module_blacklist=apple_sep module-blacklist=other"), "doesn't list apple_sep"),
+                               ("a -- before its list", good.replace(" module_blacklist=apple_sep", " -- module_blacklist=apple_sep"), "it has a -- in it"),
+                               ("no list at all", good.replace(" module_blacklist=apple_sep", ""), "doesn't list apple_sep"),
+                               ("another kernel's path", good.replace(f"linux {K} {REG} module_blacklist=apple_sep", f"linux /vmlinuz-linux-aurora {REG} module_blacklist=apple_sep"), "doesn't boot"),
+                               ("the safe image", good.replace("initrd /aurora-test/s2r/initramfs.img\n}\nmenuentry 'Test kernel s2r (9.9.9-test), safe", "initrd /aurora-test/s2r/initramfs-safe.img\n}\nmenuentry 'Test kernel s2r (9.9.9-test), safe"), "doesn't load")):
+            check(bad != good, f"(the test changed grub.cfg: {what})")
+            write(cfgp, bad)
+            p = run(t, "boot", "s2r", "--nosep")
+            check(p.returncode != 0 and nxt(t) is None and why in p.stderr and "othing selected" in p.stderr,
+                  f"boot --nosep with {what} in grub.cfg's entry: refused, nothing selected", p.stdout + p.stderr + str(nxt(t)))
+        write(cfgp, good)
+        run(t, "boot", "s2r", "--nosep")
+        p = run(t, "remove", "s2r")
+        check(p.returncode == 0 and nxt(t) is None and NOSEP not in cfg_of(t) and state(t) is None and images(t) is None,
+              "remove takes the kernel, its three entries and a selection of the third away", p.stdout + p.stderr + cfg_of(t))
+    # Without --nosep there is no such entry, and boot --nosep says so.
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        install(t)
+        p = run(t, "boot", "s2r", "--nosep")
+        check(p.returncode != 0 and nxt(t) is None and "installed with --nosep" in p.stderr and NOSEP not in cfg_of(t),
+              "boot --nosep of a kernel installed without it: refused, nothing selected", p.stdout + p.stderr)
+    # The line it is made from.
+    LONG = ",".join(f"m{i:04d}" for i in range(170))
+    for what, regular, want, entries in (
+            ("a regular line with a module blacklist of its own", "root=UUID=aaaa rw module_blacklist=foo,bar quiet",
+             "root=UUID=aaaa rw module_blacklist=foo,bar quiet module_blacklist=foo,bar,apple_sep", "plain,safe,nosep"),
+            ("two lists, the kernel keeping the last", "root=UUID=aaaa rw module_blacklist=foo module-blacklist=bar",
+             "root=UUID=aaaa rw module_blacklist=foo module-blacklist=bar module_blacklist=bar,apple_sep", "plain,safe,nosep"),
+            ("a regular line that keeps apple_sep out already", "root=UUID=aaaa rw module_blacklist=x,apple_sep",
+             "root=UUID=aaaa rw module_blacklist=x,apple_sep", "plain,nosep")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t, regular=regular)
+            p = install(t, "--nosep")
+            cfg = cfg_of(t)
+            check(p.returncode == 0 and entry(cfg, NOSEP) == f"linux {K} {want}" and entry(cfg, PLAIN) == f"linux {K} {regular}" and state(t) == f"{REL}\nentries={entries}\n",
+                  f"install --nosep with {what}: the entry's line is the plain one{'' if want == regular else ' and one more list, the last one repeated with apple_sep'} (entries={entries})",
+                  p.stdout + p.stderr + cfg + str(state(t)))
+            p = run(t, "boot", "s2r", "--nosep")
+            check(p.returncode == 0 and nxt(t) == NOSEP, f"  and boot --nosep takes that line", p.stdout + p.stderr)
+    for what, regular, why in (("a -- in the regular line", "root=UUID=aaaa rw -- init=/bin/sh", "it has a -- in it"),
+                               ("a quote in the regular line", 'root=UUID=aaaa rw "quiet"', "a character GRUB may read another way"),
+                               ("a GRUB variable in the regular line", "root=UUID=aaaa rw $extra", "a character GRUB may read another way"),
+                               ("a module blacklist that would pass 1024 bytes", f"root=UUID=aaaa rw module_blacklist={LONG}", "the kernel drops one over 1024"),
+                               ("a line that would pass the kernel's 2048 bytes", "root=UUID=aaaa rw " + " ".join(f"word{i:04d}=1" for i in range(182)), "2048 bytes")):
+        with tempfile.TemporaryDirectory() as t:
+            setup(t, regular=regular)
+            before = written(t)
+            p = install(t, "--nosep")
+            check(p.returncode != 0 and why in p.stderr and "Nothing installed" in p.stderr and written(t) == before and nxt(t) is None,
+                  f"install --nosep with {what}: refused before anything is written", p.stdout + p.stderr + str(sorted(set(written(t)) ^ set(before))))
+    with tempfile.TemporaryDirectory() as t:
+        setup(t)
+        before = written(t)
+        pkg = os.path.join(t, "k.pkg.tar.zst")
+        p = run(t, "install", "--nosep", pkg, "s2r-nosep")
+        q = run(t, "install", "--nosep", "--safe-only", pkg, "s2r")
+        r = run(t, "install", "--safe-only", "--nosep", pkg, "s2r")
+        check(p.returncode != 0 and "can't end in -nosep" in p.stderr and q.returncode == 2 and r.returncode == 2 and written(t) == before,
+              "a name ending in -nosep, and --nosep with --safe-only in either order: refused, nothing written", p.stderr + q.stderr + r.stderr)
+        write(os.path.join(t, "state/s2r-nosep"), "7.7.7-test\nentries=plain\n")
+        before = written(t)
+        p = install(t)
+        check(p.returncode != 0 and "s2r-nosep is installed" in p.stderr and written(t) == before,
+              "a kernel whose name with -nosep is another kernel's: refused, nothing written", p.stdout + p.stderr)
+
+
 def main():
+    nosep()
     not_ours()
     module_trees()
     one_at_a_time()

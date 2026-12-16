@@ -169,6 +169,12 @@ used to sit in CLAUDE.md, entry for entry):
   an install is held between its verified drop-in and its record (the remove ends at once, the kernel and the
   drop-in stay, the install finishes guarded); the lock still held at the reload a failed install's taking-back
   makes; a lock that can't be opened.
+  `install --nosep` (the entry without the Secure Enclave's driver): the third entry's line, on the plain image, for a
+  regular line with no module blacklist, one, two, and one that lists `apple_sep` already; refused before anything is
+  written for a `--`, a quote, a GRUB variable, a list over 1024 bytes and a line over 2048; `boot --nosep` selecting
+  it, refusing a kernel installed without it and an entry whose line in `grub.cfg` no longer keeps `apple_sep` out (six
+  ways); `list`, `check`, `unselect` and `remove` with it; the names ending in `-nosep`. `direct/sleep-test` and
+  `direct/install-direct.sh` have no test here: their paths are fixed and root's.
 - `tests/ref_loader_test.py` runs `ref-loader` with its `REFL_*` paths in a scratch directory (a directory for
   the boot partition, made-up m1n1.bin, U-Boot and device trees with real headers, a made-up
   `/etc/default/update-m1n1`), the root commands as uid 0 in a bubblewrap user namespace; findmnt, df, mount,

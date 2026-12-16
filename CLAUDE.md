@@ -76,6 +76,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   systemd's sleep targets instead (`sleep-drain-safe masked-cmdline`,
   `boot <name> --safe-masked`): for a kernel whose sleep driver makes deep
   the default, so that only a direct write to `/sys/power/state` suspends.
+  `install --nosep` is a plain install with one entry more, `aurora-test-<name>-nosep`: the plain line with
+  `apple_sep` on the kernel's module blacklist, on the plain image (`boot <name> --nosep`). Not a safe boot, the
+  disk is writable: for a kernel that is to refuse a deep sleep without the enclave's driver (#6454). On any
+  other kernel a deep sleep in such a boot resets this Mac.
 - `ref-loader`: swaps m1n1's second stage (`/boot/m1n1/boot.bin`) for a bundle
   built from another `m1n1.bin` and device trees, and puts the stock one back
   (`build`, `verify-recipe`, `recovery-notes`, `install --recovery-checked`,
@@ -99,8 +103,10 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   let's just run the experimental kernel and hope for the best"). `sleep-test`
   is installed root-owned as `/usr/local/lib/sleep-drain/sleep-test`, and a
   polkit rule (`49-sleep-drain-sleep-test.rules`) lets this Mac's owner run that
-  one program through pkexec without a password. It does seven fixed things and
-  takes no path: `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
+  one program through pkexec without a password. It does eight fixed things and
+  takes no path: `nosep SECONDS` (one deep-sleep request in the `-nosep` boot of a kernel that is to refuse it,
+  `s2r6454` alone: exit 0 only for the write failing with "No such device" and the driver's "refused: apple_sep is
+  not bound" line; `arm NAME --no-sep` selects that boot), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
@@ -113,7 +119,9 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   `s2rhd`, the PR's head with the trace of that patch carried over: 784a855d since 12-07, on a bundle of
   its own, `results/hd-20261207/`; dea5e8b9 before, `results/hd-20261204/`;
   `s2rmn`, aurora-silicon/linux `main` of 12-08 at feebf517 with no local change, the merged #3534 with the gpio fix:
-  what will ship, with no notes, trace or records of ours, on a bundle of its own, `results/mn-20261208/`):
+  what will ship, with no notes, trace or records of ours, on a bundle of its own, `results/mn-20261208/`;
+  `s2r6454`, aurora-silicon/linux#6454 at its head be6a2431 with no local change, `main` of 12-15 with `require_enclave` on
+  the T6000 profile, for that pull request's hardware row, on a bundle of its own, `results/pr6454-20261216/`):
   a new one is a change to it. `direct/dark-crumbs` reads the crumbs `s2rdw` and `s2rhd`
   leave in the PMU's scratch (0x6009-0x600e) through a dark wake and the sleep
   after it, once a level asks for them (the full trace, level 3, ended a sleep
