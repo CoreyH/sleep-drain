@@ -399,7 +399,7 @@ def both_entries():
         for args in (["boot", "s2r", "--safe"], ["boot", "s2r", "--safe-sepro", "--safe-sepro"], ["boot", "s2r", "other"], ["install", "--safe-only", "x"],
                      ["install", "a", "b", "c"], ["install", "--bogus", "a", "b"], []):
             p = run(t, *args)
-            check(p.returncode == 2 and "usage: test-kernel install [--safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
+            check(p.returncode == 2 and "usage: test-kernel install [--nosep | --safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--nosep | --safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
                   f"{' '.join(args) or '(no command)'}: the usage, nothing selected", p.stdout + p.stderr)
         # What --safe-sepro refuses: an entry that isn't a safe sep-ro one any more, by the script's own reading of grub.cfg.
         good_cfg = cfg_of(t)
@@ -795,7 +795,7 @@ def masked():
         for args in (["boot", "s2r", "--safe-masked", "--safe-sepro"], ["boot", "s2r", "--safe-masked", "--safe-masked"], ["install", "--safe-only", "--safe-masked-only", "a", "b"],
                      ["install", "--safe-masked-only", "a"]):
             p = run(t, *args)
-            check(p.returncode == 2 and "[--safe-only | --safe-masked-only]" in p.stderr and "[--safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
+            check(p.returncode == 2 and "[--nosep | --safe-only | --safe-masked-only]" in p.stderr and "[--nosep | --safe-sepro | --safe-masked]" in p.stderr and nxt(t) is None,
                   f"    {' '.join(args)}: the usage, which names both kinds", p.stderr)
         stub(t, "grub-reboot", "exit 0\n")
         p = run(t, "boot", "s2r", "--safe-masked")
