@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-15. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-16. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,38 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-16, 11:45: upstream answered the no-driver row with a pull request that needs a row from this Mac.
+Read this block first, then the one of 12-15 below.**
+
+- **A comment of ours that this notebook didn't write.** Corey spoke to the Claude session of their dotfiles
+  repository by mistake on 12-16's morning and OK'd a comment there ("yes, post it"):
+  https://github.com/aurora-silicon/linux/issues/5923#issuecomment-7766927628. It is a table of the rows
+  with `apple_sep` bound (the lab's headless 10-core J316s wakes 3/3; pomeranceu's 10-core J314s with the
+  panel resets on their own build; lukasesch's and this 8-core J314s wake on aurora14) and asks ssppkenny,
+  whose J316s is a 10-core with the panel on OS firmware 13.5, for one deep sleep with the driver loaded on
+  the packaged kernel. Checked against the thread on 12-16: its rows are what the reports say, it carries no
+  attribution and no name of this Mac. No new test of ours is in it. Nothing else of that session touches
+  this project (its pull request is to the dotfiles repository, about pacman holds, and stays there).
+- **Upstream since our post of 12-15** (RESEARCH.md, 12-16):
+  - **aurora-silicon/linux#6454** (RyanTheTide, open, head be6a2431c680): `.require_enclave = true` on the
+    T6000 profile, citing our run and lukasesch's. Its readiness check wants a hardware row at that head.
+  - **#6362 merged** (12-15): the camera's DART window. No package has it yet (edge is still aurora14).
+  - **#6332** ready for review, with the lab's A/B: 14 EDAC source-19 lines in three sleeps without it, none with.
+  - **pomeranceu's 10-core J314s still resets** with the driver bound, on `main` be70997f with #6095: the
+    commit reaches its last step, the wake handler never writes. Open, and not ours to reproduce: this is
+    the 8-core.
+- **Last night on aurora14:** 18.2 h, 98% to 98%, **94 mW** (`valid=yes`), woken by the lid alone. Six lid
+  closes on the packaged kernel so far, six wakes.
+- **Next, in this order:**
+  1. **#6454's row, if Corey wants it run** (two test boots, their restarts): a kernel built at be6a2431
+     (its CI package, through `test-kernel`), once without the driver, where `no-sep-row go` should end
+     REFUSED with the driver's "refused: apple_sep is not bound" line and no reset, and once with it, one
+     wake. To build first: `test-kernel` has no no-driver entry for a test kernel (`sleep-drain-safe boot
+     --no-sep` is the regular kernel's), and `no-sep-row`'s check for the regular kernel. Look at the pull
+     request again before building: a row from somebody else, or a merge, makes it unnecessary.
+  2. The camera after a deep sleep, once an edge kernel carries #6362.
+  3. The matching control for the no-driver run (below), only if the thread asks.
 
 **2026-12-15, 12:30: the second day on aurora14. Read this block first, then the one of 12-14 below, which
 still describes the setup.**

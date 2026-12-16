@@ -5426,6 +5426,43 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Upstream takes the no-driver row: a guard for T6000 (#6454), and the 10-core J314s still open (2026-12-16)
+
+Read on 12-16, 11:30 CET; nothing run here but the night's sleep.
+
+- **aurora-silicon/linux#6454** (RyanTheTide, 12-15 16:08Z, open, head be6a2431c680): "soc: apple: sleep:
+  require apple_sep on T6000 deep sleep". One line in `sleep-t6000.h`, `.require_enclave = true` as T6001
+  has since #6147, and the KUnit inventory to match. Its text takes this Mac's readings (`0x1f0000ff`,
+  the reset "~49 s later" on 13.5/26.6.2) and lukasesch's 27.0 row as the motivation. Not merged: the
+  readiness bot wants a code owner's review and a hardware row at the head.
+- **The lab's J316s** (10 cores, headless, 27.2/27.2, `main` d90cb868 with #6095): 3 of 3 deep sleeps with
+  `apple_sep` bound. With #6332 on the same kernel: 3 of 3 and no EDAC source-19 line, against 14 without.
+- **pomeranceu's J314s** (10 cores, panel, 13.5/27.0, own build of `main` be70997f with #6095, `aura` b21,
+  `apple_sep` bound, `xart=disabled`): resets in the first deep sleep, as on their two earlier builds. PMU
+  notes after it: the commit reached its last step and the wake handler never wrote. They offer to run a
+  diagnostic build.
+- **#6362 merged** (12-15 18:15Z), the ISP DART's `dapf` window: the camera fix this Mac's baseline was
+  posted under. Edge's kernel is still aurora14, which has neither the hunk nor a driver that reads it.
+- **Our comment of 12-16, 10:11Z** (https://github.com/aurora-silicon/linux/issues/5923#issuecomment-7766927628),
+  posted with Corey's OK from another Claude session (their dotfiles repository's, by mistake) and checked
+  here afterwards against the thread. The four rows with the driver bound:
+
+  | Unit | Cores | OS / system fw | Display | Kernel | Deep sleep |
+  |---|---|---|---|---|---|
+  | J316s (lab) | 10 | 27.2 / 27.2 | headless | `main` d90cb868 | wakes 3/3 |
+  | J314s (pomeranceu) | 10 | 13.5 / 27.0 | panel | own build of `main` be70997f | resets |
+  | J314s (lukasesch) | 8 | 13.5 / 27.0 | panel | aurora14 | wakes |
+  | J314s (this Mac) | 8 | 13.5 / 26.6.2 | panel | aurora14 | wakes 5/5 |
+
+  So neither ten cores nor the panel fails alone, and system firmware 27.0 wakes on an 8-core. The untested
+  case is ten cores with the panel on the packaged kernel with the driver bound: ssppkenny's J316s (13.5 /
+  27.2), whom the comment asks for one sleep. That would tell the hardware from pomeranceu's build (Fedora's
+  config, three local changes, `aura` b21, Stage 1 v1.6.1).
+- **The night of 12-15 on aurora14:** lid closed 16:41, opened 10:56, 18.2 h on battery, 58687 to 56966 mWh,
+  **94 mW**, the gauge at 98% both ends, `valid=yes`; one wake record, the lid alone (`SMC.OutboxNotEmpty`,
+  "woken for the lid, which is open"), no dark wake. With 12-14's 57 mW that is two single nights inside the
+  54 to 154 mW the test builds scattered over. The sixth lid close on the packaged kernel and the sixth wake.
+
 ### A boot without the enclave's driver: the enclave's domain reads powered, and a deep-sleep request ends in a reset here too (2026-12-15)
 
 The row offered on aurora-silicon/linux#5923, run by Corey in the afternoon with `no-sep-row` (PR #195;
