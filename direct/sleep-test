@@ -198,6 +198,10 @@ arm)
       [[ $a != module_blacklist=* && $a != module-blacklist=* ]] || last=${a#*=}
     done
     [[ ,$last, == *,apple_sep,* ]] || die "$ENTRY's line doesn't keep apple_sep out (its last module blacklist: ${last:-none})"
+    # The kernel's own limits: it drops a list over 1024 bytes whole, and cuts a line at 2048, where the list is.
+    ((${#last} <= 1024)) || die "$ENTRY's module blacklist is ${#last} bytes: the kernel drops one over 1024"
+    full="BOOT_IMAGE=${words[*]:1}"
+    ((${#full} < 2048)) || die "$ENTRY's command line is ${#full} bytes: the kernel cuts it at 2048 and may lose the module blacklist"
   fi
   was=$(next_entry) || die "GRUB's environment can't be read"
   [[ -z $was ]] || ours "$was" || die "another selection is pending for the next boot ($was): left as it is"

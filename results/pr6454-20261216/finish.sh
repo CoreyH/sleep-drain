@@ -8,6 +8,8 @@ D=$L/pr6454-20261216
 cd "$D"
 A=/usr/lib/asahi-boot/m1n1.bin
 echo "second stage: $(sha256sum < "$A" | cut -d' ' -f1) $(stat -c %s "$A") $A, of $(pacman -Qo "$A" | sed 's/.* is owned by //')"
+# The six T600x device trees, in the order the stock bundle has them (bundle.txt).
+printf 'dtbs/%s.dtb\n' t6000-j314s t6000-j316s t6001-j314c t6001-j316c t6001-j375c t6002-j375d > dtbs-t600x.list
 rm -f boot.bin.aura-b20-6454
 "$HOME/src/sleep-drain/ref-loader" build "$A" dtbs-t600x.list boot.bin.aura-b20-6454
 echo "package $(sha256sum < linux-s2r6454-7.3.0-s2r6454.pkg.tar.zst | cut -d' ' -f1) $(stat -c %s linux-s2r6454-7.3.0-s2r6454.pkg.tar.zst)"

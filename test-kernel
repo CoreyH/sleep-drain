@@ -793,6 +793,10 @@ boot_kernel() {
     [[ $nline == "linux $nk "* ]] || die "$name's entry $nid doesn't boot $nk; nothing selected: $nline"
     nosep_ok "${nline#"linux $nk "}" ||
       die "$name's entry $nid has a command line that doesn't keep apple_sep out ($nosep_why); nothing selected: $nline"
+    # And the whole line fits, as at the install: the kernel cuts one at 2048 bytes, and the blacklist is at its end.
+    local nfull="BOOT_IMAGE=$nk ${nline#"linux $nk "}"
+    ((${#nfull} < 2048)) ||
+      die "$name's entry $nid has a command line of ${#nfull} bytes: the kernel cuts it at 2048 and may lose the module blacklist; nothing selected"
     [[ $(entry_line "$GRUB_CFG" "$nid" initrd || true) == "initrd /aurora-test/$name/initramfs.img" ]] ||
       die "$name's entry $nid doesn't load /aurora-test/$name/initramfs.img; nothing selected"
     [[ -f $IMAGES/$name/vmlinuz && -f $IMAGES/$name/initramfs.img ]] ||
@@ -869,16 +873,20 @@ unselect() {
 }
 
 remove_kernel() {
-  local name=${1:-} release script
+  local name=${1:-} release script entries
   check_name "$name"
   [[ -e $STATE/$name ]] || die "$name isn't installed"
   release=$(release_of "$name")
+  entries=$(entries_of "$name")
   script=$(script_of "$name")
   [[ $release != "$(uname -r)" ]] || die "$name is the running kernel; restart into the regular one first"
 
   rm -f -- "${script:?}"
   regen_grub "$script" || die "grub.cfg not regenerated; $name's files are still in place"
-  if grub-editenv - list | grep -x -e "next_entry=aurora-test-$name" -e "next_entry=aurora-test-$name-safe" -e "next_entry=aurora-test-$name-nosep" > /dev/null; then
+  # A selection of one of its entries goes with it. The id aurora-test-<name>-nosep is its own only if it was installed
+  # with that entry: a kernel named <name>-nosep, from before such names were refused, has that id for its plain entry.
+  if grub-editenv - list | grep -x -e "next_entry=aurora-test-$name" -e "next_entry=aurora-test-$name-safe" \
+    $(! has_nosep "$entries" || echo "-e next_entry=aurora-test-$name-nosep") > /dev/null; then
     grub-editenv - unset next_entry
   fi
   rm -rf -- "${IMAGES:?}/${name:?}"
@@ -934,7 +942,9 @@ check_kernel() {
   case $next in
     "aurora-test-$name") echo "        it boots next (the plain entry)" ;;
     "aurora-test-$name-safe") echo "        it boots next (the safe entry)" ;;
-    "aurora-test-$name-nosep") echo "        it boots next (the entry without the Secure Enclave's driver)" ;;
+    "aurora-test-$name-nosep")
+      if has_nosep "$entries"; then echo "        it boots next (the entry without the Secure Enclave's driver)"
+      else echo "        it isn't selected for the next restart"; fi ;;
     *) echo "        it isn't selected for the next restart" ;;
   esac
   if ((bad)); then
@@ -963,7 +973,7 @@ list_kernels() {
       what+=", boots next"
     elif [[ $next == "aurora-test-$name-safe" ]]; then
       what+=", boots next (the safe entry)"
-    elif [[ $next == "aurora-test-$name-nosep" ]]; then
+    elif [[ $next == "aurora-test-$name-nosep" ]] && has_nosep "$entries"; then
       what+=", boots next (the entry without the Secure Enclave's driver)"
     fi
     modules_there "$(release_of "$name")" || what+=", MODULES MISSING"

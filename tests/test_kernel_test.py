@@ -1469,6 +1469,7 @@ def nosep():
                                ("a later list without apple_sep", good.replace(" module_blacklist=apple_sep", " module_blacklist=apple_sep module-blacklist=other"), "doesn't list apple_sep"),
                                ("a -- before its list", good.replace(" module_blacklist=apple_sep", " -- module_blacklist=apple_sep"), "it has a -- in it"),
                                ("no list at all", good.replace(" module_blacklist=apple_sep", ""), "doesn't list apple_sep"),
+                               ("a line over the kernel's 2048 bytes", good.replace(" module_blacklist=apple_sep", " " + " ".join(f"w{i:04d}=1" for i in range(260)) + " module_blacklist=apple_sep"), "the kernel cuts it at 2048"),
                                ("another kernel's path", good.replace(f"linux {K} {REG} module_blacklist=apple_sep", f"linux /vmlinuz-linux-aurora {REG} module_blacklist=apple_sep"), "doesn't boot"),
                                ("the safe image", good.replace("initrd /aurora-test/s2r/initramfs.img\n}\nmenuentry 'Test kernel s2r (9.9.9-test), safe", "initrd /aurora-test/s2r/initramfs-safe.img\n}\nmenuentry 'Test kernel s2r (9.9.9-test), safe"), "doesn't load")):
             check(bad != good, f"(the test changed grub.cfg: {what})")
@@ -1488,6 +1489,15 @@ def nosep():
         p = run(t, "boot", "s2r", "--nosep")
         check(p.returncode != 0 and nxt(t) is None and "installed with --nosep" in p.stderr and NOSEP not in cfg_of(t),
               "boot --nosep of a kernel installed without it: refused, nothing selected", p.stdout + p.stderr)
+        # And the id is then not its own (a kernel named s2r-nosep, from before the name was refused, has it for its
+        # plain entry): check and list don't say it boots next, and remove leaves that selection.
+        write(os.path.join(t, "next"), NOSEP + "\n")
+        p = run(t, "check", "s2r")
+        q = run(t, "list")
+        check("it isn't selected for the next restart" in p.stdout and "boots next" not in kernels(q.stdout),
+              "a pending aurora-test-s2r-nosep isn't taken for a selection of a kernel without that entry (check, list)", p.stdout + q.stdout)
+        p = run(t, "remove", "s2r")
+        check(p.returncode == 0 and nxt(t) == NOSEP and state(t) is None, "  and remove leaves that selection where it is", p.stdout + p.stderr + str(nxt(t)))
     # The line it is made from.
     LONG = ",".join(f"m{i:04d}" for i in range(170))
     for what, regular, want, entries in (
