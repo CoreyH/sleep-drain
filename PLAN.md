@@ -89,10 +89,18 @@ Read this block first, then the one of 12-15 below.**
        build as `s2rmn` was (`~/.local/share/sleep-drain/pr6454-20261216/`, 7.3.0-s2r6454, on a bundle of its
        own device trees).
      - **An entry without the driver for a test kernel.** `test-kernel` has none (`sleep-drain-safe boot
-       --no-sep` is the regular kernel's). `no-sep-row` itself would take any kernel in such a safe boot and
-       records its release; but a safe boot can't select the next boot or put the loader back, which makes
-       four restarts of it. So both boots are plain ones, run through `direct/sleep-test`, three restarts in
-       all: the entry is `test-kernel install --nosep`'s, and the request `sleep-test nosep`.
+       --no-sep` is the regular kernel's). Two ways to it, three restarts either way:
+       - *a safe no-driver entry*, and `no-sep-row go` in it as on 12-15 (it takes any kernel in such a boot
+         and records its release): the driver-bound boot first, which selects it, and `ref-loader restore`
+         from the safe boot afterwards, which works there. The disk is read-only if the guard fails and the
+         Mac resets, and the run is 12-15's with only the kernel changed. Corey types two commands in it.
+       - *a plain no-driver entry*, and the request through `direct/sleep-test`: Claude runs both boots,
+         Corey restarts and types the disk's password and nothing else. If the guard fails, the reset is an
+         unclean shutdown of a writable disk.
+       **Chosen: the plain one**, for what `direct/` was made for (Corey, 11-30: "can we get it so you can
+       run the tests directly?"), with the unclean shutdown as the cost, said to Corey before the run, as for
+       every direct trial. The entry is `test-kernel install --nosep`'s, the request `sleep-test nosep`. If
+       upstream wants 12-15's run repeated exactly, the safe way is still there to build.
      Look at the pull request again before the run: a row from somebody else, or a merge, makes it unnecessary.
   2. The camera after a deep sleep, once an edge kernel carries #6362.
   3. The matching control for the no-driver run (below), only if the thread asks.
