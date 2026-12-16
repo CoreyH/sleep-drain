@@ -59,8 +59,48 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
+**2026-12-16, 13:25: #6454's row is run: declined without the driver, a wake with it. Read this block
+first, then the one of 11:45 below.**
+
+- **Both results are in** (RESEARCH.md, "The #6454 row", `results/pr6454-20261216/`): `7.3.0-s2r6454`,
+  be6a2431 unmodified. Without `apple_sep` the request failed with ENODEV after 1 s and the driver's
+  "refused" line, from the same two enclave words as on 12-15; with it bound, a 30 s deep sleep woke after
+  31 s on the alarm. One request each.
+- **The Mac:** stock loader restored (13:20), nothing selected. `s2r6454` is on `/boot` where `s2rhd`
+  was (`s2rhd` is gone from it).
+  A restart is the regular kernel on the stock bundle; until then the session runs `7.3.0-s2r6454`.
+  `s2rhd` back, if it is wanted: after that restart, from the regular kernel (the installer won't remove
+  a running kernel), `install-direct.sh s2rhd --remove s2r6454`, which also swaps the bundle and selects
+  `s2rhd` for the boot after.
+- **Next:**
+  1. **The row is posted on aurora-silicon/linux#6454** (12-16, 13:24; Corey: "yes, go ahead and post it";
+     the head was still be6a2431): https://github.com/aurora-silicon/linux/pull/6454#issuecomment-7770526473
+     (the text: `~/.local/share/sleep-drain/drafts-20261216/linux-6454-row.md`). Watch the pull request: the
+     readiness bot should count the row; a code owner's review is the other thing it waits for. A push
+     after be6a2431 would want the row again at the new head.
+  2. The camera after a deep sleep, once an edge kernel carries #6362 (it isn't in be6a2431).
+  3. The matching control for the 12-15 run, only if a thread asks. #6454's row answers most of what it
+     would: the same words, the same request, declined.
+  4. The 10-bit note Omarchy showed in the test boots: only if it shows on a packaged kernel.
+  5. **Done, 13:41: the row's lid note is corrected upstream** (Corey: "yes, go ahead and edit it"; the
+     edit is marked in the comment). It said a closed lid leaves a no-driver Mac
+     awake; by systemd's default `SuspendState` (`mem standby freeze`) the declined `mem` is followed by
+     `freeze`: an attempt at s2idle, which may fail too (12-02's did). Not run. A run, only if the thread asks,
+     would be the `-nosep` boot again with `pkexec rtcwake -d rtc1 -m no -s SECONDS` (`rtc1`: the alarm RTC
+     there, and rtcwake's default is `rtc0`) and, once that has armed, `systemctl suspend`: two password prompts
+     (the bundle back in the regular boot; rtcwake's in the `-nosep` boot, which the helper's rule doesn't
+     cover) and two restarts. That run checks systemd's fallback with the lid open, and is to be recorded
+     as that: a lid close also goes through logind's lid policy (ignored on external power here).
+  6. **The guards and a declined deep sleep**: `sleep-guard` and `sleep-drain-off-after` take `[deep]` in
+     `mem_sleep` for "the next sleep is deep". With #6454 in a packaged kernel and `apple_sep` not bound
+     systemd's retry, if it gets in, makes that sleep s2idle, and neither guard acts. Fix when a packaged kernel has
+     #6454, scoped to that refusal: on a kernel with the guard, stand down only if the enclave's driver is
+     bound as well. (Any failed deep request is retried as `freeze` the same way, 12-02's EBUSY for one; a
+     check of `apple_sep` doesn't cover those, and the guards can't know of them before the sleep.) Not
+     built yet.
+
 **2026-12-16, 11:45: upstream answered the no-driver row with a pull request that needs a row from this Mac.
-Read this block first, then the one of 12-15 below.**
+Read the block of 12-15 below after it.**
 
 - **A comment of ours that this notebook didn't write.** Corey spoke to the Claude session of their dotfiles
   repository by mistake on 12-16's morning and OK'd a comment there ("yes, post it"):
@@ -82,7 +122,7 @@ Read this block first, then the one of 12-15 below.**
 - **Last night on aurora14:** 18.2 h, 98% to 98%, **94 mW** (`valid=yes`), woken by the lid alone. Six lid
   closes on the packaged kernel so far, six wakes.
 - **Next, in this order:**
-  1. **#6454's row; Corey, 12-16: "yes, build it and let's run the #6454 test".** Two boots of a kernel
+  1. **Done, 13:14 and 13:19 (the block above).** #6454's row; Corey, 12-16: "yes, build it and let's run the #6454 test". Two boots of a kernel
      built at be6a2431: once without the driver, where a deep-sleep request should fail with ENODEV and the
      driver's "refused: apple_sep is not bound" line, and no reset; once with it, one wake. What it needs:
      - **The kernel, built here.** The pull request's CI compiles and publishes no package, so it is a local

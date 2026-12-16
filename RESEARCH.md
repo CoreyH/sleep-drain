@@ -5426,6 +5426,69 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### The #6454 row: without the enclave's driver the request is declined, with it the Mac sleeps and wakes (2026-12-16)
+
+aurora-silicon/linux#6454 at its head be6a2431, built here with no local change as `7.3.0-s2r6454`
+(`results/pr6454-20261216/`: the build, the config's difference from `s2rmn`'s, the bundle, the two runs).
+Two plain boots through `direct/sleep-test`, lid open, on battery at 100%, panel on, nothing attached; one
+request in each. The second stage is a bundle of the installed aura's (the file the stock bundle starts
+with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test status` reads the loader as
+`1.0.0b20-g28a8bc29` in these boots and in the regular one.
+
+| boot (started) | `apple_sep` | request | what happened |
+| --- | --- | --- | --- |
+| 13:11:58, `module_blacklist=apple_sep` | on the kernel's blacklist, not loaded, nothing bound | `sleep-test nosep 30`, 13:14:57 | the write of `mem` failed after 1 s with "No such device"; `refused: apple_sep is not bound, so SEP has no sleep request`; `PM: suspend exit`; the Mac went on running |
+| 13:16:04, the plain line | bound ("ready in 3534 ms: 12 endpoints ..., key store open") | `sleep-test go 30` | `WOKE after 31 s: boot object resumes 0 -> 1; wake source: NUB.SPMISw3IRQ` |
+
+- **The no-driver boot started from the state of 12-15.** Before the request: SEP power word `0x1f0000ff`
+  (target f, actual f, auto f), sep-pg `0x00000004` (wait bit set): the same two words as on 12-15, on
+  aurora14, where the request never returned and the Mac reset. So on this Mac the same request, from the
+  same readings, is declined before the commit by this kernel. What differs from 12-15 besides the guard:
+  the kernel (`main` of 12-15 against aurora14), its device trees, a plain boot against a safe one. One
+  request, not a series.
+- **The refusal comes late in the entry, not at its start.** The devices are suspended and the other seven
+  cores are off when the driver says it (`Disabling non-boot CPUs`, `0 coprocessors up and stopped`, then
+  the refusal), and the way back shows it: `apple_pmp` and the GPU log "sleep refused before the commit:
+  firmware never stopped", the SART "7 entries written back after a sleep that didn't happen", the display
+  and the NVMe come up again. 0.8 s from `PM: suspend entry` to `PM: suspend exit`. Nothing was left wrong
+  that showed: the panel came back, the disk went on, and the helper armed the next boot a minute later.
+- **What a closed lid does in that boot wasn't tried, and it isn't "nothing".** What was shown is that one
+  direct write of `mem` is declined. A lid close goes through systemd, whose `SuspendState` here is the
+  default (`mem standby freeze`; no sleep.conf of ours changes it), "tried in turn, until one is written
+  without error", and the kernel offers `freeze mem`: so after the declined `mem` it would try `freeze`,
+  s2idle. By the documentation, not by a run, and a try isn't a sleep: on 12-02 the retry after a deep
+  request that failed with EBUSY failed too (`results/pr3534-20261130/s2rcf-20261202/lid-charger/`).
+  The same retry follows any failed deep request, not only #6454's. If the retry is entered, two things
+  follow:
+  - For #6454 that would be a soft landing: a T6000 without `apple_sep` bound gets an s2idle attempt in
+    place of a reset, on a systemd system with the default list, and stays awake if that fails as well. The row as posted at first said the Mac would stay awake:
+    wrong by this reading, and corrected in the comment at 13:41 (Corey: "yes, go ahead and edit it"),
+    with the edit marked and "not tried here" kept.
+  - **Our guards would be off for that sleep, if it is entered.** `sleep-guard` and
+    `sleep-drain-off-after` stand down when `mem_sleep` reads `[deep]`, which it does in that boot, and
+    the sleep that follows would be s2idle, the one they exist for. Only a Mac whose `apple_sep` doesn't bind gets there (a blacklist, or a
+    module that doesn't load after an update), once a packaged kernel has #6454. PLAN.md has it.
+- **The driver-bound sleep is one more wake on `main`**, by our records the first of this Mac on a `main`
+  newer than feebf517 (`s2rmn`, 12-08): `193 of 252 AP pins changed by the sleep, all put back`, all seven cores back, wake by
+  the PMU RTC's alarm. One `EDAC ... UE ... 'event-log source 19'` line at the wake, which #6332 is about.
+  The enclave's store was writable in that boot (`writes ENABLED`), as in every plain boot.
+- **The camera fails after that sleep on this kernel too** (`apple-isp ...: never received first magic
+  number from firmware`, `VIDIOC_STREAMON` "No such device"). Expected: be6a2431 is from 17:32Z on 12-15
+  and #6362 merged at 18:15Z, so the fix isn't in it. It says nothing about #6362.
+- **Aside:** in the first test boot Omarchy told Corey that the panel isn't in 10-bit mode (the DCP's line
+  in that boot: `color mode depth:8`). Not looked into; the regular kernel's display driver is another
+  version.
+- 13:20: `sleep-test restore`: the stock loader back (c8e2c27b…, read from the device), nothing selected.
+  `s2r6454` stays on `/boot` in `s2rhd`'s place.
+
+**Posted** on the pull request at 13:24, with Corey's OK, as its hardware row: both results in one table, the
+two words, the kernel's lines of the refusal, that it is one request each, and the closed-lid consequence:
+https://github.com/aurora-silicon/linux/pull/6454#issuecomment-7770526473
+
+**Files:** `results/pr6454-20261216/{nosep,go}-run.txt` (the helper's output), `-cmdline.txt`,
+`-kernel.txt` (kernel lines of the request, from the journal: a line logged while the console was
+suspended has the time the journal got it, up to 0.35 s after the kernel's own in the helper's output).
+
 ### Upstream takes the no-driver row: a guard for T6000 (#6454), and the 10-core J314s still open (2026-12-16)
 
 Read on 12-16, 11:30 CET; nothing run here but the night's sleep.
