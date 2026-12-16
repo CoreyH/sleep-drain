@@ -2,8 +2,8 @@
 # Install an omacom/linux-aurora kernel package beside the regular linux-aurora,
 # such as the CI build of an upstream PR, and boot it exactly once.
 #
-#   test-kernel install [--safe-only | --safe-masked-only] <linux-aurora-*.pkg.tar.zst> <name>
-#   test-kernel boot <name> [--safe-sepro | --safe-masked]  boot it at the next restart only (grub-reboot)
+#   test-kernel install [--nosep | --safe-only | --safe-masked-only] <linux-aurora-*.pkg.tar.zst> <name>
+#   test-kernel boot <name> [--nosep | --safe-sepro | --safe-masked]  boot it at the next restart only (grub-reboot)
 #   test-kernel unselect                    take back a "boot": no test kernel at the next restart
 #   test-kernel check <name>                is everything of it still in place? (exit 0 only if so)
 #   test-kernel remove <name>
@@ -54,6 +54,14 @@
 # and both commands say so. A kernel has one kind of safe entry, and "boot"
 # with the other kind's option says which it has.
 #
+# "install --nosep" is a plain install with one entry more, id aurora-test-<name>-nosep: the plain entry's line with
+# apple_sep on the kernel's module blacklist (one more module_blacklist= at the end that repeats the last one's list,
+# as sleep-drain-safe's --no-sep entry has it) and the plain initramfs, so that the Secure Enclave's driver never
+# loads in that boot. Not a safe boot: the disk is writable. It is for a kernel that is to refuse a deep sleep without
+# that driver (aurora-silicon/linux#6454); on a kernel that doesn't, a deep sleep in such a boot resets an M1 Pro.
+# "boot <name> --nosep" selects it, after reading the entry's line in grub.cfg as it is now. If the line can't be
+# made (a character GRUB may read another way, a "--", a list or a line too long for the kernel) nothing is installed.
+#
 # What an install may write over or take back is only what that same run
 # created. It refuses, before anything is written, if the image directory or
 # the GRUB script of that name is there with no record of such a kernel, and it
@@ -96,7 +104,7 @@
 # restart is. Another tool's selection is left as it is.
 #
 # grub.cfg is replaced only when the regenerated one differs from the current
-# one by this kernel's section alone, both entries of it. Otherwise it is left
+# one by this kernel's section alone, every entry of it. Otherwise it is left
 # as it is and the difference shown. The new config is staged beside grub.cfg
 # and renamed into place once complete, so a failed write leaves the live one
 # intact.
@@ -135,7 +143,7 @@ MASK_WORDS="systemd.mask=sleep.target systemd.mask=suspend.target systemd.mask=h
 
 die() { echo "test-kernel: $*" >&2; exit 1; }
 usage() {
-  echo "usage: test-kernel install [--safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--safe-sepro | --safe-masked] | unselect | check <name> | remove <name> | list" >&2
+  echo "usage: test-kernel install [--nosep | --safe-only | --safe-masked-only] <pkg.tar.zst> <name> | boot <name> [--nosep | --safe-sepro | --safe-masked] | unselect | check <name> | remove <name> | list" >&2
   exit 2
 }
 
@@ -146,14 +154,17 @@ check_name() {
 script_of() { echo "$GRUB_D/43_aurora_test_$1"; }
 
 # The state file: the release on its first line, and on its second which entries the install wrote ("entries=plain",
-# "entries=plain,safe", "entries=safe" for --safe-only, "entries=safe-masked" for --safe-masked-only). A file from
-# before the safe entry has the release alone: a plain entry.
+# "entries=plain,safe", "entries=safe" for --safe-only, "entries=safe-masked" for --safe-masked-only; an install with
+# --nosep has ",nosep" after the first two). A file from before the safe entry has the release alone: a plain entry.
 release_of() { sed -n 1p "$STATE/$1"; }
 entries_of() {
   local e
   e=$(sed -n 's/^entries=//p' "$STATE/$1")
   echo "${e:-plain}"
 }
+
+# Whether a kernel's entries= has the entry without the Secure Enclave's driver.
+has_nosep() { [[ ,$1, == *,nosep,* ]]; }
 
 # Whether a release's module tree is there as depmod left it: the file every module load goes by.
 modules_there() { [[ -f $MODULES/$1/modules.dep ]]; }
@@ -404,8 +415,51 @@ kind_boot() { [[ $1 == masked ]] && echo --safe-masked || echo --safe-sepro; }
 kind_of() {
   case $1 in
     safe-masked) echo masked ;;
-    safe | plain,safe) echo sepro ;;
+    safe | plain,safe | plain,safe,nosep) echo sepro ;;
   esac
+}
+
+# The entry without the Secure Enclave's driver. The kernel keeps the last module_blacklist= it is given, not the sum
+# of them, takes module-blacklist= for the same parameter, drops a list over 1024 bytes whole, and cuts a command line
+# at 2048 bytes with its NUL (GRUB puts BOOT_IMAGE= and the kernel's path first); what follows a "--" goes to init.
+# nosep_ok ARGS: whether a command line keeps apple_sep out, by this script's reading of it: plain characters (GRUB
+# hands such a line on as written), no "--" word, and apple_sep in the list of its last module blacklist word, a list
+# the kernel takes. Sets nosep_why when it doesn't.
+nosep_ok() {
+  local LC_ALL=C a last=
+  local -a w
+  nosep_why=
+  [[ -n $1 && $1 != *[!A-Za-z0-9\ _=.,:/@%+-]* ]] ||
+    { nosep_why="it is empty or has a character GRUB may read another way"; return 1; }
+  read -ra w <<< "$1"
+  for a in "${w[@]}"; do
+    [[ $a != -- ]] || { nosep_why="it has a -- in it"; return 1; }
+    [[ $a != module_blacklist=* && $a != module-blacklist=* ]] || last=${a#*=}
+  done
+  [[ ,$last, == *,apple_sep,* ]] || { nosep_why="its last module blacklist doesn't list apple_sep"; return 1; }
+  ((${#last} <= 1024)) || { nosep_why="its module blacklist is ${#last} bytes, and the kernel drops one over 1024"; return 1; }
+}
+# nosep_of KERNEL-PATH LINE: sets nosep_args to LINE with apple_sep on the module blacklist: one more module_blacklist=
+# at the end that repeats the last one's list (a second one replaces the first, and would let that one's modules load
+# again), or LINE as it is if its last list has apple_sep already. Fails, with nosep_why, for a line nosep_ok() doesn't
+# take once that is done, or one the kernel would cut.
+nosep_of() {
+  local LC_ALL=C a last= full
+  local -a w
+  nosep_args= nosep_why=
+  read -ra w <<< "$2"
+  for a in "${w[@]}"; do
+    [[ $a != -- ]] || break
+    [[ $a != module_blacklist=* && $a != module-blacklist=* ]] || last=${a#*=}
+  done
+  if [[ ,$last, == *,apple_sep,* ]]; then
+    nosep_args=$2
+  else
+    nosep_args="$2 module_blacklist=${last:+$last,}apple_sep"
+  fi
+  nosep_ok "$nosep_args" || return 1
+  full="BOOT_IMAGE=$1 $nosep_args"
+  ((${#full} < 2048)) || { nosep_why="it would pass the kernel's 2048 bytes and lose its end, where the blacklist is"; return 1; }
 }
 
 # Regenerate grub.cfg, and take it only if it differs from the current one in
@@ -496,10 +550,12 @@ undo_install() {
 
 install_kernel() {
   # only: the option that asks for the safe entry alone, if one was given; kind: which kind of safe entry.
-  local safe_only=0 kind=sepro only=
+  # nosep: a plain install with the entry without the Secure Enclave's driver as well.
+  local safe_only=0 kind=sepro only= nosep=0
   case ${1:-} in
     --safe-only) safe_only=1 only=$1; shift ;;
     --safe-masked-only) safe_only=1 kind=masked only=$1; shift ;;
+    --nosep) nosep=1; shift ;;
   esac
   (($# == 2)) || usage
   local pkg=$1 name=$2 release stage script cmdline= boot_uuid
@@ -507,6 +563,9 @@ install_kernel() {
   # aurora-test-<name>-safe is the id of <name>'s safe entry: no kernel may have it as its plain one.
   [[ $name != *-safe ]] || die "a name can't end in -safe: aurora-test-<name>-safe is the id of a kernel's safe entry"
   [[ ! -e $STATE/$name-safe ]] || die "$name-safe is installed, and its entry has the id $name's safe entry would get: remove it first"
+  # The same for aurora-test-<name>-nosep, the id of <name>'s entry without the Secure Enclave's driver.
+  [[ $name != *-nosep ]] || die "a name can't end in -nosep: aurora-test-<name>-nosep is the id of a kernel's entry without the Secure Enclave's driver"
+  [[ ! -e $STATE/$name-nosep ]] || die "$name-nosep is installed, and its entry has the id $name's entry without the Secure Enclave's driver would get: remove it first"
   [[ -f $pkg ]] || die "no package at $pkg"
   [[ ! -e $STATE/$name ]] || die "$name is installed already"
   # No head here: under pipefail an early-closed pipe would end the script.
@@ -530,6 +589,10 @@ install_kernel() {
     cmdline=$(awk '$1 == "linux" && $2 == "/vmlinuz-linux-aurora" { $1 = $2 = ""; sub(/^ +/, ""); print; exit }' "$GRUB_CFG")
     [[ -n $cmdline ]] || die "no /vmlinuz-linux-aurora entry in $GRUB_CFG to copy the command line from"
   fi
+  # The entry without the Secure Enclave's driver: its line, from the plain one, before anything is written.
+  local nosep_args= nosep_why=
+  ((!nosep)) || nosep_of "/aurora-test/$name/vmlinuz" "$cmdline" ||
+    die "--nosep, and the plain entry's line can't be given a module blacklist with apple_sep on it ($nosep_why): $(printf '%q' "$cmdline"). Nothing installed"
   boot_uuid=$(grub-probe --target=fs_uuid "$BOOT")
 
   # The safe entry: only with the hook installed and a command line from sleep-drain-safe, which makes its own checks
@@ -623,7 +686,7 @@ install_kernel() {
       ((!safe_only)) || die "$only, and there can be no safe entry: $safe_why"
     fi
   fi
-  ((safe_only)) || write_state "$( ((safe)) && echo plain,safe || echo plain)"
+  ((safe_only)) || write_state "$( ((safe)) && echo plain,safe || echo plain)$( ((!nosep)) || echo ,nosep)"
 
   {
     echo '#!/bin/sh'
@@ -631,6 +694,9 @@ install_kernel() {
     echo "cat <<'MENU'"
     ((safe_only)) ||
       menu_entry "Test kernel $name ($release)" "aurora-test-$name" "$boot_uuid" "$kernel" "$cmdline" "/aurora-test/$name/initramfs.img"
+    ((!nosep)) ||
+      menu_entry "Test kernel $name ($release), Secure Enclave driver kept out (module blacklist; disk writable)" \
+        "aurora-test-$name-nosep" "$boot_uuid" "$kernel" "$nosep_args" "/aurora-test/$name/initramfs.img"
     local title="disk read-only, Secure Enclave driver asked for a read-only store"
     [[ $kind != masked ]] || title="disk read-only, systemd sleep targets masked"
     ((!safe)) ||
@@ -639,8 +705,13 @@ install_kernel() {
     echo MENU
   } > "$script"
   chmod 755 "$script"
-  # The candidate grub.cfg must have the safe entry exactly as written, and with --safe-only no plain entry.
+  # The candidate grub.cfg must have the safe entry exactly as written, and with --safe-only no plain entry; with
+  # --nosep the entry without the Secure Enclave's driver exactly as written, on the plain image.
   entries_ok() {
+    if ((nosep)); then
+      [[ $(entry_line "$1" "aurora-test-$name-nosep" linux) == "linux $kernel $nosep_args" &&
+        $(entry_line "$1" "aurora-test-$name-nosep" initrd) == "initrd /aurora-test/$name/initramfs.img" ]] || return 1
+    fi
     if ((safe)); then
       [[ $(entry_line "$1" "aurora-test-$name-safe" linux) == "linux $kernel $safe_args" &&
         $(entry_line "$1" "aurora-test-$name-safe" initrd) == "initrd /aurora-test/$name/initramfs-safe.img" ]] || return 1
@@ -664,6 +735,8 @@ install_kernel() {
       echo "test-kernel: no safe entry for $name, the plain entry only: $safe_why" >&2
       echo "installed $name ($release). Boot it once with: test-kernel boot $name, then restart"
     fi
+    ((!nosep)) ||
+      echo "and an entry with apple_sep on the kernel's module blacklist, so that the Secure Enclave's driver never loads in that boot (the disk writable: not a safe boot): test-kernel boot $name --nosep"
   elif ((safe_only)); then
     die "$only, and grub.cfg wasn't taken (see above)"
   else
@@ -686,7 +759,9 @@ select_once() {
 boot_kernel() {
   local name= want= a release entries kind
   for a in "$@"; do
-    if [[ $a == --safe-sepro && -z $want ]]; then
+    if [[ $a == --nosep && -z $want ]]; then
+      want=nosep
+    elif [[ $a == --safe-sepro && -z $want ]]; then
       want=sepro
     elif [[ $a == --safe-masked && -z $want ]]; then
       want=masked
@@ -708,6 +783,24 @@ boot_kernel() {
   local dropin_is dropin_says
   dropin_state
   [[ $dropin_is == none || $dropin_is == ok ]] || echo "test-kernel: WARNING: $dropin_says. Install a test kernel again to put it in place" >&2
+  if [[ $want == nosep ]]; then
+    # The entry without the Secure Enclave's driver, as grub.cfg has it now: this kernel, the plain image, and a line
+    # that keeps apple_sep out by this script's own reading.
+    local nid=aurora-test-$name-nosep nk=/aurora-test/$name/vmlinuz nline nosep_why
+    has_nosep "$entries" ||
+      die "$name has no entry without the Secure Enclave's driver (that is installed with --nosep). Nothing selected"
+    nline=$(entry_line "$GRUB_CFG" "$nid" linux) || die "$name has no entry $nid in $GRUB_CFG; nothing selected"
+    [[ $nline == "linux $nk "* ]] || die "$name's entry $nid doesn't boot $nk; nothing selected: $nline"
+    nosep_ok "${nline#"linux $nk "}" ||
+      die "$name's entry $nid has a command line that doesn't keep apple_sep out ($nosep_why); nothing selected: $nline"
+    [[ $(entry_line "$GRUB_CFG" "$nid" initrd || true) == "initrd /aurora-test/$name/initramfs.img" ]] ||
+      die "$name's entry $nid doesn't load /aurora-test/$name/initramfs.img; nothing selected"
+    [[ -f $IMAGES/$name/vmlinuz && -f $IMAGES/$name/initramfs.img ]] ||
+      die "$name's kernel or its image isn't in $IMAGES/$name; nothing selected"
+    select_once "$nid"
+    echo "the next restart boots $name ($release) once with apple_sep on the kernel's module blacklist: the Secure Enclave's driver never loads in that boot. Not a safe boot: the disk is writable, and no sleep target is masked. On a kernel that doesn't refuse it, a deep sleep in such a boot resets an M1 Pro: keep the lid open. Every restart after that, the regular kernel"
+    return
+  fi
   if [[ -z $want ]]; then
     [[ ,$entries, == *,plain,* ]] ||
       die "$name has only the safe entry (installed with $(kind_only "$kind")): test-kernel boot $name $(kind_boot "$kind"). Nothing selected"
@@ -785,7 +878,7 @@ remove_kernel() {
 
   rm -f -- "${script:?}"
   regen_grub "$script" || die "grub.cfg not regenerated; $name's files are still in place"
-  if grub-editenv - list | grep -x -e "next_entry=aurora-test-$name" -e "next_entry=aurora-test-$name-safe" > /dev/null; then
+  if grub-editenv - list | grep -x -e "next_entry=aurora-test-$name" -e "next_entry=aurora-test-$name-safe" -e "next_entry=aurora-test-$name-nosep" > /dev/null; then
     grub-editenv - unset next_entry
   fi
   rm -rf -- "${IMAGES:?}/${name:?}"
@@ -832,7 +925,7 @@ check_kernel() {
   for f in vmlinuz $([[ ,$entries, != *,plain,* ]] || echo initramfs.img) $([[ -z $kind ]] || echo initramfs-safe.img); do
     if [[ -f $IMAGES/$name/$f ]]; then good "$IMAGES/$name/$f is there"; else miss "$IMAGES/$name/$f isn't there"; fi
   done
-  for f in $([[ ,$entries, != *,plain,* ]] || echo "aurora-test-$name") $([[ -z $kind ]] || echo "aurora-test-$name-safe"); do
+  for f in $([[ ,$entries, != *,plain,* ]] || echo "aurora-test-$name") $([[ -z $kind ]] || echo "aurora-test-$name-safe") $(! has_nosep "$entries" || echo "aurora-test-$name-nosep"); do
     if grep -q -- "--id $f " "$GRUB_CFG" 2> /dev/null; then good "the entry $f is in grub.cfg"; else miss "the entry $f is NOT in grub.cfg"; fi
   done
   dropin_state
@@ -841,6 +934,7 @@ check_kernel() {
   case $next in
     "aurora-test-$name") echo "        it boots next (the plain entry)" ;;
     "aurora-test-$name-safe") echo "        it boots next (the safe entry)" ;;
+    "aurora-test-$name-nosep") echo "        it boots next (the entry without the Secure Enclave's driver)" ;;
     *) echo "        it isn't selected for the next restart" ;;
   esac
   if ((bad)); then
@@ -858,16 +952,19 @@ list_kernels() {
     [[ -e $f ]] || continue
     name=${f##*/}
     entries=$(entries_of "$name")
-    case $entries in
+    case ${entries%,nosep} in
       safe) what="safe entry only (--safe-only): $(in_cfg "aurora-test-$name-safe")" ;;
       safe-masked) what="safe entry only, systemd's sleep targets masked (--safe-masked-only): $(in_cfg "aurora-test-$name-safe")" ;;
       plain,safe) what="$(in_cfg "aurora-test-$name"); safe entry: $(in_cfg "aurora-test-$name-safe")" ;;
       *) what="$(in_cfg "aurora-test-$name"); no safe entry" ;;
     esac
+    ! has_nosep "$entries" || what+="; entry without the Secure Enclave's driver: $(in_cfg "aurora-test-$name-nosep")"
     if [[ $next == "aurora-test-$name" ]]; then
       what+=", boots next"
     elif [[ $next == "aurora-test-$name-safe" ]]; then
       what+=", boots next (the safe entry)"
+    elif [[ $next == "aurora-test-$name-nosep" ]]; then
+      what+=", boots next (the entry without the Secure Enclave's driver)"
     fi
     modules_there "$(release_of "$name")" || what+=", MODULES MISSING"
     printf '%s\t%s\t%s\n' "$name" "$(release_of "$name")" "$what"
