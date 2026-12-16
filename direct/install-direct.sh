@@ -63,8 +63,9 @@ fi
 # The head of 12-03 ran on the older bundle's trees; this one's differ in more than tables (results/hd-20261207/).
 # For s2rmn (aurora-silicon/linux main at feebf517, unmodified) the same aura 1.0.0b20 with that build's own six
 # device trees (results/mn-20261208/bundle.txt): the enclave's node has its second power domain in them.
-# For s2r6454 (aurora-silicon/linux#6454 at be6a2431, unmodified) the same aura 1.0.0b20 with that build's own six
-# device trees (results/pr6454-20261216/bundle.txt).
+# For s2r6454 (aurora-silicon/linux#6454 at be6a2431, unmodified) the installed aura's own second stage
+# (/usr/lib/asahi-boot/m1n1.bin of aura 1.0.0b20.r140, what the stock bundle starts with) and that build's own six
+# device trees (results/pr6454-20261216/bundle.txt): the stock loader with this kernel's trees for aurora14's.
 # ref-loader refuses a bundle that doesn't end with the installed U-Boot: after a U-Boot update, build it again.
 # The new file has the new U-Boot's bytes: put its sha256 in results/<directory>/bundle.sha256 (and bundle.txt), or the
 # check below refuses it.

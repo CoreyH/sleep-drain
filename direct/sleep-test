@@ -54,8 +54,8 @@
 #   s2r6454 aurora-silicon/linux#6454 at its head be6a2431 (2026-12-15), with no local change: main with
 #           ".require_enclave = true" on the T6000 profile, so that a deep sleep without apple_sep bound is refused
 #           (-ENODEV) where it reset the Mac before. For that pull request's hardware row: `nosep` in its -nosep
-#           boot, `go` in its plain one. No notes, trace or records, as s2rmn. On a bundle of its own (aura 1.0.0b20
-#           and that build's device trees; results/pr6454-20261216/)
+#           boot, `go` in its plain one. No notes, trace or records, as s2rmn. On a bundle of its own (the
+#           installed aura's second stage, 1.0.0b20.r140, and that build's device trees; results/pr6454-20261216/)
 # All but s2rmn and s2r6454 with the local notes-on patch. A new one is a new name in NAMES below, reviewed like any
 # change here.
 #
