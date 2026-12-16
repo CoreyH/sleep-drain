@@ -87,8 +87,9 @@ first, then the one of 11:45 below.**
      awake; by systemd's default `SuspendState` (`mem standby freeze`) the declined `mem` is followed by
      `freeze`: an attempt at s2idle, which may fail too (12-02's did). Not run. A run, only if the thread asks,
      would be the `-nosep` boot again with `pkexec rtcwake -d rtc1 -m no -s SECONDS` (`rtc1`: the alarm RTC
-     there, and rtcwake's default is `rtc0`) and, once that has armed, `systemctl suspend`: a password prompt
-     (the bundle back) and two restarts.
+     there, and rtcwake's default is `rtc0`) and, once that has armed, `systemctl suspend`: two password prompts
+     (the bundle back in the regular boot; rtcwake's in the `-nosep` boot, which the helper's rule doesn't
+     cover) and two restarts.
   6. **The guards and a declined deep sleep**: `sleep-guard` and `sleep-drain-off-after` take `[deep]` in
      `mem_sleep` for "the next sleep is deep". With #6454 in a packaged kernel and `apple_sep` not bound
      systemd's retry, if it gets in, makes that sleep s2idle, and neither guard acts. Fix when a packaged kernel has
