@@ -93,14 +93,21 @@ Read this block first, then the one of 12-15 below.**
        - *a safe no-driver entry*, and `no-sep-row go` in it as on 12-15 (it takes any kernel in such a boot
          and records its release): the driver-bound boot first, which selects it, and `ref-loader restore`
          from the safe boot afterwards, which works there. The disk is read-only if the guard fails and the
-         Mac resets, and the run is 12-15's with only the kernel changed. Corey types two commands in it.
+         Mac resets, and the run is 12-15's procedure with the kernel changed and the loader's bundle with it
+         (12-15 ran on the packaged bundle; this kernel runs on one with its own device trees). Corey types
+         two commands in it.
        - *a plain no-driver entry*, and the request through `direct/sleep-test`: Claude runs both boots,
          Corey restarts and types the disk's password and nothing else. If the guard fails, the reset is an
          unclean shutdown of a writable disk.
        **Chosen: the plain one**, for what `direct/` was made for (Corey, 11-30: "can we get it so you can
        run the tests directly?"), with the unclean shutdown as the cost, said to Corey before the run, as for
        every direct trial. The entry is `test-kernel install --nosep`'s, the request `sleep-test nosep`. If
-       upstream wants 12-15's run repeated exactly, the safe way is still there to build.
+       upstream wants 12-15's procedure repeated, the safe way is still there to build.
+       **Three restarts only if every request returns.** A reset in either trial starts the regular kernel
+       by itself (the one-shot selection is used up) through the test bundle: then `sleep-test restore` from
+       that boot, or `arm` again for what is left, and one restart more to be on the stock bundle. The row
+       names both inputs: the kernel's release and commit, and the bundle (its sha256, the second stage and
+       whose device trees).
      Look at the pull request again before the run: a row from somebody else, or a merge, makes it unnecessary.
   2. The camera after a deep sleep, once an edge kernel carries #6362.
   3. The matching control for the no-driver run (below), only if the thread asks.
