@@ -5454,7 +5454,8 @@ with) and this kernel's six T600x device trees, sha256 6eeb885e…; `sleep-test 
   that showed: the panel came back, the disk went on, and the helper armed the next boot a minute later.
 - **In that boot a closed lid does nothing.** Deep is the default there, every request is declined, and
   both of our guards stand down for deep (`sleep-guard`, `sleep-drain-off-after`): the Mac would stay awake
-  until flat. Not tried; it follows from the code. For anyone on a T6000 without `apple_sep` bound that is
+  and draw down the battery, here until UPower's critical action at 2%, which our drop-in makes a power-off
+  (by default it is a suspend on this Mac, which would be declined too). Not tried; it follows from the code. For anyone on a T6000 without `apple_sep` bound that is
   what #6454 means in place of a reset, and it belongs in the row.
 - **The driver-bound sleep is one more wake on `main`**, by our records the first of this Mac on a `main`
   newer than feebf517 (`s2rmn`, 12-08): `193 of 252 AP pins changed by the sleep, all put back`, all seven cores back, wake by

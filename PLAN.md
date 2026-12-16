@@ -67,8 +67,11 @@ first, then the one of 11:45 below.**
   "refused" line, from the same two enclave words as on 12-15; with it bound, a 30 s deep sleep woke after
   31 s on the alarm. One request each.
 - **The Mac:** stock loader restored (13:20), nothing selected. `s2r6454` is on `/boot` where `s2rhd`
-  was (`s2rhd` is gone from it: `install-direct.sh s2rhd --remove s2r6454` puts it back, with its bundle).
+  was (`s2rhd` is gone from it).
   A restart is the regular kernel on the stock bundle; until then the session runs `7.3.0-s2r6454`.
+  `s2rhd` back, if it is wanted: after that restart, from the regular kernel (the installer won't remove
+  a running kernel), `install-direct.sh s2rhd --remove s2r6454`, which also swaps the bundle and selects
+  `s2rhd` for the boot after.
 - **Next:**
   1. **The row is posted on aurora-silicon/linux#6454** (12-16, 13:24; Corey: "yes, go ahead and post it";
      the head was still be6a2431): https://github.com/aurora-silicon/linux/pull/6454#issuecomment-7770526473
