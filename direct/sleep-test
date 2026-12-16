@@ -191,6 +191,10 @@ arm)
     # That entry as grub.cfg has it: this kernel, and apple_sep in the list of its line's last module blacklist word.
     line=$(awk -v id="--id $ENTRY " 'index($0, id) { inside = 1; next } inside && $1 == "linux" { print; exit } inside && /^}/ { exit }' /boot/grub/grub.cfg)
     [[ $(awk '{ print $2 }' <<< "$line") == "/aurora-test/$name/vmlinuz" ]] || die "$ENTRY doesn't boot /aurora-test/$name/vmlinuz"
+    # Plain characters only, as test-kernel takes at the install (GRUB keeps what is inside quotes as it is, spaces too,
+    # so a quoted word would be longer at the kernel than it counts here).
+    line=${line#"${line%%[![:space:]]*}"}
+    [[ $line != *[!A-Za-z0-9\ _=.,:/@%+-]* ]] || die "$ENTRY's line has a character GRUB may read another way: left alone"
     last=
     read -ra words <<< "$line"
     for a in "${words[@]}"; do
