@@ -5426,6 +5426,27 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### #6454 merged on this Mac's row; Omarchy merges an s2idle default for M1 Pro, not yet in a package (2026-12-17)
+
+Read on 12-17, 12:40 CET; nothing run here but the night's sleep.
+
+- **aurora-silicon/linux#6454** merged 12-16, 16:06Z, as 658d40bf; the head we tested is be6a2431. The core review's evidence is
+  the row of 12-16: "CoreyH's J314s (T6000) run at this exact head passed both ways ... That's the same Mac
+  that reset in #5923."
+- **omacom/omarchy-mac-pkgs#329** (scottjones, merged 12-16, 21:12Z; in no published build yet: edge's
+  `omarchy-mac` 0.2.14-1 is pinned seven commits before it): `omarchy-mac` will select s2idle on every
+  T6000 at boot and at the package's install or upgrade, "whatever the SEP state", since "10-core units on
+  the macOS 13.5 stub have also reset with the driver bound". Deep is an opt-in
+  (`/etc/omarchy-mac/m1-pro-deep-sleep` or `mem_sleep_default=deep`), honoured only with an `apple_sep`
+  device bound; on a 10-core Mac it warns. Its own test Mac is a 10-core J314s on 13.5/27.2. His note on
+  #5923 (12-17, 02:22Z) gives edge users the interim: `mem_sleep_default=s2idle`.
+- **Here:** `omarchy-mac` isn't installed, so nothing would change with it either; `mem_sleep` reads
+  `s2idle [deep]`. This Mac is on 7.3.0.aurora14-1 from edge; edge has moved to 7.3.0.aurora18-2 (pin
+  18caeca8, 12-15 15:00Z), which has neither #6454 nor #6362.
+- **The night of 12-16** on aurora14, deep: 20.9 h, 1037 mWh, 50 mW, 76% to 74%, `valid=yes`, woken by the
+  lid. With 12-14's 57 mW and 12-15's 94 mW that is three nights from 50 to 94 mW on the packaged
+  kernel: a range that overlaps the test builds' 54 to 154 mW, with this night just under their lowest.
+
 ### The #6454 row: without the enclave's driver the request is declined, with it the Mac sleeps and wakes (2026-12-16)
 
 aurora-silicon/linux#6454 at its head be6a2431, built here with no local change as `7.3.0-s2r6454`
