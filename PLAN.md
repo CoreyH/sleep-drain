@@ -59,32 +59,39 @@ this section where they differ.
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
 
-**2026-12-17, 12:45: #6454 is merged, and Omarchy's package now makes s2idle the default on M1 Pro. Read
+**2026-12-17, 12:45: #6454 is merged, and Omarchy has merged an s2idle default for M1 Pro that no package has yet. Read
 this block first, then the one of 12-16, 13:25 below.**
 
-- **aurora-silicon/linux#6454 merged** on 12-16, 16:06Z, at be6a2431, by DjDeveloperr's core review, which
-  names this Mac's row as its hardware evidence ("passed both ways ... the same Mac that reset in #5923").
-  Not in a package yet: edge is still 7.3.0.aurora14.
+- **aurora-silicon/linux#6454 merged** on 12-16, 16:06Z, as 658d40bf; be6a2431 is the pull request's head,
+  the commit tested here. DjDeveloperr's core review names this Mac's row as its hardware evidence
+  ("passed both ways ... the same Mac that reset in #5923").
+- **The packages, read 12-17 13:00:** this Mac runs linux-aurora 7.3.0.aurora14-1, put in by hand from
+  edge; its configured channel, rc, offers 7.3.0.aurora11-1 and `omarchy-mac` 0.2.13-4. Edge has
+  7.3.0.aurora18-2 (built 12-16 22:24 CET; pin 18caeca8 of 12-15 15:00Z), which has neither #6454 nor
+  #6362 (#6362 merged as 8e612582 three hours after that pin), and `omarchy-mac` 0.2.14-1, whose pin is
+  seven commits before #329's merge. So no published package has any of the three.
 - **omacom/omarchy-mac-pkgs#329 merged** (scottjones, 12-16, 21:12Z; his note on #5923 of 12-17, 02:22Z):
-  the `omarchy-mac` package gets a boot unit and a pacman hook that write `s2idle` to `mem_sleep` on every
+  from the first `omarchy-mac` build that has it (none yet: until one is installed an edge M1 Pro still
+  takes deep by default, and his note's `mem_sleep_default=s2idle` is the way around it), the package
+  has a boot unit and a pacman hook that write `s2idle` to `mem_sleep` on every
   T6000, whatever the enclave's state, because 10-core Macs on the 13.5 stub reset with the driver bound.
   Deep is an owner's opt-in (`/etc/omarchy-mac/m1-pro-deep-sleep`, or `mem_sleep_default=deep` on the
   command line), kept only while an `apple_sep` device is bound when the unit looks.
-- **This Mac is not touched by it: `omarchy-mac` isn't installed here** (`pacman -Q`: not found; the
-  repository has 0.2.13-4 of 12-06, from before #329). `mem_sleep` still reads `s2idle [deep]`. If the
+- **This Mac is not touched by it: `omarchy-mac` isn't installed here** (`pacman -Q`: not found). `mem_sleep` still reads `s2idle [deep]`. If the
   package is ever installed here, create the opt-in file first, or the hook switches this Mac to s2idle at
   the install, where `off-after` powers it off after 25 minutes on battery. Whether the unit, which runs
   early in a boot, finds the enclave bound by then on this Mac isn't known: check `systemctl status
   omarchy-mac-m1-pro-sleep` and `mem_sleep` after the first boot with it.
-- **What it means for the goal:** on Omarchy an M1 Pro now sleeps in s2idle unless its owner opts in, so
-  the s2idle drain this project began with is what those Macs get. This Mac's deep-sleep rows (8 cores,
+- **What it means for the goal:** once that build is out, an M1 Pro with `omarchy-mac` sleeps in s2idle
+  unless its owner opts in, so the s2idle drain this project began with is what those Macs get. This Mac's deep-sleep rows (8 cores,
   13.5/26.6.2, panel on: seven lid closes on aurora14, seven wakes) are evidence for the opt-in on that
   configuration, and the 10-core/13.5 resets are what keeps the default where it is.
 - **The night:** lid closed 12-16 15:11, opened 12-17 12:08: 20.9 h, 42670 to 41633 mWh, **50 mW**, 76% to
   74%, `valid=yes`, flags `radios=on wake=on pcie=on pmp_release=-`, `off-after` on (it stands down for
   deep). One commit, woken by the lid alone (`SMC.OutboxNotEmpty`, "woken for the lid, which is open").
-- **Next:** nothing of ours is owed upstream. Watch for: an edge kernel with #6454 (then the guards' fix,
-  item 6 below) and with #6362 (then the camera after a deep sleep); the 10-core J314s in #5923.
+- **Next:** nothing of ours is owed upstream. Watch for: an edge kernel whose pin has 658d40bf (#6454: then the
+  guards' fix, item 6 below) and 8e612582 (#6362: then the camera after a deep sleep), checked against the
+  recipe's `_commit`, not the version number; an `omarchy-mac` build with #329; the 10-core J314s in #5923.
 
 **2026-12-16, 13:25: #6454's row is run: declined without the driver, a wake with it. Read this block
 first, then the one of 11:45 below.**
