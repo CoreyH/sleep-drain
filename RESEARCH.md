@@ -5433,7 +5433,12 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   `valid=yes`. With 57, 94 and 50 mW before them, pooled over 177.1 h: **83 mW**.
 - **The camera** didn't come on after those sleeps, as after every deep sleep on aurora14. aurora21 has
   #6362 in this Mac's device tree (`reg-names` "dart dapf" on `iommu@3860e8000`, read from the package).
-  Installed 13:10; whether the camera outlives a deep sleep on it isn't tested yet.
+  Installed 13:10. **Tested the same day, one boot (13:12), one sleep:** `v4l2-ctl --stream-mmap
+  --stream-count=30` gave 30 frames at 13:47 and at 14:32 (a lid close at 14:00 with the charger in, which
+  Omarchy ignores: no sleep), then a deep sleep by the lid on battery, 14:52:17 to 14:54:44 (`resumes 0 -> 1`,
+  `SMC.OutboxNotEmpty`), then 30 frames at 14:54:58. On aurora14 (12-15, `--stream-count=10`,
+  `results/edge-20261215/camera-*.txt`) the capture after a deep sleep failed at `VIDIOC_STREAMON` with "No
+  such device" in two boots; the ten frames that worked were in another boot, with no sleep in it. Five `event-log source 19` lines by then, as before #6332.
 - **aurora-silicon/linux#5923** (theclifmeister, 12-22 09:07Z): 10 cores, panel, 13.5/26.6.2, aurora21,
   `apple_sep` read-only: 12 of 12, one of them 12 h, the first sleep of a boot included. It answers the gap
   named in our table of 12-16. Left between that Mac and pomeranceu's: system firmware 27.0, the kernel's
@@ -5444,6 +5449,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   boots that reset hadn't done (an association): 12 of 12 with it, one 30 s RTC sleep per boot, HDMI and
   USB-C DP attached, on a test build at bccee6ed (#6723's patch
   as merged by patch-id, an earlier form of #6206, and #2837 as it was before its merge). #5638's reporter, 12-22, with both: a monitor on a USB-C hub still 0 of 2.
+  Their rows narrow it. With a 40 s alarm, one kernel: the hub without its HDMI cable woke 1 of 1, the monitor on
+  the Mac's HDMI port (`289c00000.dcp`) 1 of 1, the monitor on the hub (`28cc00000.dcp`) 0 of 1; its other failure
+  was a sleep the power key didn't end. So by one run each it takes an active display over USB-C.
 - Two boot messages looked new on aurora21 and aren't: `appledrm: unknown parameter 'show_notch'` and
   `apple_sep`'s "matching unavailable this boot" are both in aurora14's boots too.
 

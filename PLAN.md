@@ -67,8 +67,10 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   verify-recipe` matches the live boot.bin, e4df36b6...). First boot 13:12: `mem_sleep` `s2idle [deep]`,
   `apple_sep` bound, no failed unit. Corey ran `omarchy update` just before (omarchy 4.6.2rc1-1). The way
   back: aurora14 and aura b20.r140 are in `/var/cache/pacman/pkg`.
-- **Not done yet on this kernel:** `install.sh` (the modules built for the running kernel), a deep sleep, the
-  camera after one. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
+- **The camera outlives a deep sleep on aurora21** (12-22, one lid close on battery, 14:52:17 to 14:54:44): 30
+  frames before it and 30 after, in one boot. On aurora14 both captures tried after a deep sleep (12-15, two
+  boots) failed at `VIDIOC_STREAMON`, and Corey found the camera dead after the sleeps up to 12-22.
+  `install.sh` ran at 13:48. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
   `require_enclave` on `t6000_sleep_soc`: without the driver it still resets), nor #6332, #6206, #6723.
 - **The stock loader changed with aura**, so `ref-loader`'s and `direct/`'s records (c8e2c27b) are the old
   package's: retire them as on 12-14 before any test kernel's bundle goes in.
@@ -87,10 +89,16 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   there by default, "the kernel refuses it without a bound Secure Enclave ... and 10-core Macs pass it". The
   first half is merged and in no package yet; the second has its first panel-on pass.
 - **Next:**
-  1. After Corey's meeting: `install.sh`; then in one boot frames from the camera, a lid close of a minute,
+  1. **Done (above).** After Corey's meeting: `install.sh`; then in one boot frames from the camera, a lid close of a minute,
      and frames again (the first capture tells a camera that never started from one the sleep broke).
-  2. If Corey has a USB-C monitor or hub: `main` with #6206 and #6723 on this Mac, reproduce Procee's
-     hang, then name the step with the recorder `s2rhd` has. Without a monitor: a build with pomeranceu's
+  2. **The week of 12-28, on a day Corey picks: Corey has a USB-C monitor.** Built before that day, near it:
+     `main` of then (#6206 and #6723 in), and the same with `s2rhd`'s recorder carried over. Rows, a timed sleep
+     each, the lid open: nothing attached; the monitor over USB-C alone (the failing row has an active display
+     on `28cc00000.dcp`, so note which DCP it takes); the same again in a fresh boot. A reset then goes to the
+     recorder's build. Procee's failing display is HDMI behind a USB-C hub and Ante042's 12 of 12 had a USB-C DP
+     monitor beside an HDMI one, so a USB-C monitor alone is a row nobody has posted in either thread as read
+     on 12-22: a wake here wouldn't clear the hub's case. Until then no sleep on aurora21 with a monitor
+     attached (no #6206: 0 of 8 woke elsewhere). If the monitor row can't be run: a build with pomeranceu's
      compiler and config on this Mac; a reset would point at the build, a wake wouldn't clear it (8 cores).
   3. When a package has #6454, #6206 and #6723, and these pass on it: pomeranceu's J314s (10 cores, 27.0,
      panel, driver bound) and a sleep with a monitor on a USB-C hub (#5638). Then propose deep as the default again in omarchy-mac-pkgs,
