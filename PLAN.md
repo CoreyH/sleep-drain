@@ -80,7 +80,8 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   monitors attached (HDMI and USB-C DP) reset a J314s (0 of 8 woke). #6206's own rows left 3 resets in 21
   unlocked sleeps; the boots that reset had a USB-C display routed before the DRM device was registered (an
   association, by #6723's text), the order #6723 rules out. With it 12 of 12 woke: the same two monitors, one
-  30 s RTC sleep per boot, on a test build with earlier forms of both changes, not on `main`. Still failing with both: Procee's monitor on a USB-C hub, 0 of 2, stuck early in the wake by the
+  30 s RTC sleep per boot, on a test build at bccee6ed (#6723's patch
+  as merged by patch-id, an earlier form of #6206, and #2837 as it was before its merge), not on `main`. Still failing with both: Procee's monitor on a USB-C hub, 0 of 2, stuck early in the wake by the
   timing; HDMI alone woke 1 of 1 there, the hub without a monitor 1 of 1.
 - **Why this is the focus:** #329's README keeps s2idle (about 1.9 W here) for every M1 Pro until deep is safe
   there by default, "the kernel refuses it without a bound Secure Enclave ... and 10-core Macs pass it". The
