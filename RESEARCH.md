@@ -5448,6 +5448,8 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   boots that reset hadn't done (an association): 12 of 12 with it, one 30 s RTC sleep per boot, HDMI and
   USB-C DP attached, on a test build at bccee6ed (#6723's patch
   as merged by patch-id, an earlier form of #6206, and #2837 as it was before its merge). #5638's reporter, 12-22, with both: a monitor on a USB-C hub still 0 of 2.
+  Their rows narrow it (40 s alarms, one kernel): the hub without its HDMI cable 1 of 1, the monitor on the
+  Mac's HDMI port (`289c00000.dcp`) 1 of 1, so it takes an active display over USB-C (`28cc00000.dcp`).
 - Two boot messages looked new on aurora21 and aren't: `appledrm: unknown parameter 'show_notch'` and
   `apple_sep`'s "matching unavailable this boot" are both in aurora14's boots too.
 
