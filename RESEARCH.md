@@ -5440,8 +5440,9 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   build, or the unit.
 - **Monitors:** #6206 (Ante042, merged 12-19) stops and restarts T6000's external display coprocessors around a
   deep sleep: without it 0 of 8 woke with two monitors, with it 18 of 21 unlocked and 5 of 5 locked. #6723
-  (merged 12-19) routes a USB-C display only after the DRM device is registered, the order missing on the
-  boots that reset: 12 of 12 with it. #5638's reporter, 12-22, with both: a monitor on a USB-C hub still 0 of 2.
+  (merged 12-19) routes a USB-C display only after the DRM device is registered, which the
+  boots that reset hadn't done (an association): 12 of 12 with it, one 30 s RTC sleep per boot, HDMI and
+  USB-C DP attached, on a test build with earlier forms of both. #5638's reporter, 12-22, with both: a monitor on a USB-C hub still 0 of 2.
 - Two boot messages looked new on aurora21 and aren't: `appledrm: unknown parameter 'show_notch'` and
   `apple_sep`'s "matching unavailable this boot" are both in aurora14's boots too.
 

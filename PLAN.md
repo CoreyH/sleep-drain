@@ -76,20 +76,23 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   read-only, on aurora21: 12 of 12 deep sleeps over 5 boots. So 10 cores, the panel and 13.5 together don't
   reset. The one unit left that resets with the driver bound and only its panel is pomeranceu's (10 cores,
   13.5/27.0, own build of `main`); it has been asked to run the packaged kernel.
-- **External monitors** (#5638, #6206 merged 12-19, #6723 merged 12-19): without them a deep sleep with a
-  monitor attached resets a J314s (0 of 8 woke). #6206's own rows left 3 resets in 21; #6723 gives their
-  cause as a USB-C display routed before the DRM device was registered, and with it 12 of 12 woke (HDMI and
-  USB-C DP). Still failing with both: Procee's monitor on a USB-C hub, 0 of 2, stuck early in the wake by the
+- **External monitors** (#5638, #6206 merged 12-19, #6723 merged 12-19): without them, deep sleeps with two
+  monitors attached (HDMI and USB-C DP) reset a J314s (0 of 8 woke). #6206's own rows left 3 resets in 21
+  unlocked sleeps; the boots that reset had a USB-C display routed before the DRM device was registered (an
+  association, by #6723's text), the order #6723 rules out. With it 12 of 12 woke: the same two monitors, one
+  30 s RTC sleep per boot, on a test build with earlier forms of both changes, not on `main`. Still failing with both: Procee's monitor on a USB-C hub, 0 of 2, stuck early in the wake by the
   timing; HDMI alone woke 1 of 1 there, the hub without a monitor 1 of 1.
 - **Why this is the focus:** #329's README keeps s2idle (about 1.9 W here) for every M1 Pro until deep is safe
   there by default, "the kernel refuses it without a bound Secure Enclave ... and 10-core Macs pass it". The
   first half is merged and in no package yet; the second has its first panel-on pass.
 - **Next:**
-  1. After Corey's meeting: `install.sh`, a lid close of a minute, then the camera.
+  1. After Corey's meeting: `install.sh`; then in one boot frames from the camera, a lid close of a minute,
+     and frames again (the first capture tells a camera that never started from one the sleep broke).
   2. If Corey has a USB-C monitor or hub: `main` with #6206 and #6723 on this Mac, reproduce Procee's
      hang, then name the step with the recorder `s2rhd` has. Without a monitor: a build with pomeranceu's
      compiler and config on this Mac; a reset would point at the build, a wake wouldn't clear it (8 cores).
-  3. When a package has #6454 and the rows hold: propose deep as the default again in omarchy-mac-pkgs,
+  3. When a package has #6454, #6206 and #6723, and these pass on it: pomeranceu's J314s (10 cores, 27.0,
+     panel, driver bound) and a sleep with a monitor on a USB-C hub (#5638). Then propose deep as the default again in omarchy-mac-pkgs,
      with the table (each post needs Corey's OK). Then also the guards' fix (item 6 of 12-16).
 - **The nights on aurora14, all deep, all `valid=yes`, woken by the lid:** 12-17 13:11 to 12-21 13:58, 96.8 h,
   8493 mWh, **88 mW**; 12-21 14:12 to 12-22 13:00, 22.8 h, 2394 mWh, 105 mW. The five long ones on aurora14
