@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-17. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-22. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,42 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-22, 13:20: this Mac is on aurora21, a 10-core J314s wakes with its panel on, and the focus moves
+to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, then the one of 12-17 below.**
+
+- **This Mac:** `linux-aurora` and its headers 7.3.0.aurora21-1 and `aura` 1.0.0b21.3-1 from edge, by
+  `pacman -U` at 13:10 (Corey's OK; `results/edge-20261222/packages.txt`; signatures good, `ref-loader
+  verify-recipe` matches the live boot.bin, e4df36b6...). First boot 13:12: `mem_sleep` `s2idle [deep]`,
+  `apple_sep` bound, no failed unit. Corey ran `omarchy update` just before (omarchy 4.6.2rc1-1). The way
+  back: aurora14 and aura b20.r140 are in `/var/cache/pacman/pkg`.
+- **Not done yet on this kernel:** `install.sh` (the modules built for the running kernel), a deep sleep, the
+  camera after one. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
+  `require_enclave` on `t6000_sleep_soc`: without the driver it still resets), nor #6332, #6206, #6723.
+- **The stock loader changed with aura**, so `ref-loader`'s and `direct/`'s records (c8e2c27b) are the old
+  package's: retire them as on 12-14 before any test kernel's bundle goes in.
+- **#5923, 12-22 09:07Z (theclifmeister):** a 10-core J314s, panel on, 13.5/26.6.2, `apple_sep` bound
+  read-only, on aurora21: 12 of 12 deep sleeps over 5 boots. So 10 cores, the panel and 13.5 together don't
+  reset. The one unit left that resets with the driver bound and only its panel is pomeranceu's (10 cores,
+  13.5/27.0, own build of `main`); it has been asked to run the packaged kernel.
+- **External monitors** (#5638, #6206 merged 12-19, #6723 merged 12-19): without them a deep sleep with a
+  monitor attached resets a J314s (0 of 8 woke). #6206's own rows left 3 resets in 21; #6723 gives their
+  cause as a USB-C display routed before the DRM device was registered, and with it 12 of 12 woke (HDMI and
+  USB-C DP). Still failing with both: Procee's monitor on a USB-C hub, 0 of 2, stuck early in the wake by the
+  timing; HDMI alone woke 1 of 1 there, the hub without a monitor 1 of 1.
+- **Why this is the focus:** #329's README keeps s2idle (about 1.9 W here) for every M1 Pro until deep is safe
+  there by default, "the kernel refuses it without a bound Secure Enclave ... and 10-core Macs pass it". The
+  first half is merged and in no package yet; the second has its first panel-on pass.
+- **Next:**
+  1. After Corey's meeting: `install.sh`, a lid close of a minute, then the camera.
+  2. If Corey has a USB-C monitor or hub: `main` with #6206 and #6723 on this Mac, reproduce Procee's
+     hang, then name the step with the recorder `s2rhd` has. Without a monitor: a build with pomeranceu's
+     compiler and config on this Mac; a reset would point at the build, a wake wouldn't clear it (8 cores).
+  3. When a package has #6454 and the rows hold: propose deep as the default again in omarchy-mac-pkgs,
+     with the table (each post needs Corey's OK). Then also the guards' fix (item 6 of 12-16).
+- **The nights on aurora14, all deep, all `valid=yes`, woken by the lid:** 12-17 13:11 to 12-21 13:58, 96.8 h,
+  8493 mWh, **88 mW**; 12-21 14:12 to 12-22 13:00, 22.8 h, 2394 mWh, 105 mW. The five long ones on aurora14
+  pooled: 177.1 h, 14694 mWh, **83 mW**. Nine lid closes, nine wakes on that kernel.
 
 **2026-12-17, 12:45: #6454 is merged, and Omarchy has merged an s2idle default for M1 Pro that no package has yet. Read
 this block first, then the one of 12-16, 13:25 below.**
