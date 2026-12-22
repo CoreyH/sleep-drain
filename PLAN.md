@@ -68,7 +68,8 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   `apple_sep` bound, no failed unit. Corey ran `omarchy update` just before (omarchy 4.6.2rc1-1). The way
   back: aurora14 and aura b20.r140 are in `/var/cache/pacman/pkg`.
 - **The camera outlives a deep sleep on aurora21** (12-22, one lid close on battery, 14:52:17 to 14:54:44): 30
-  frames before it and 30 after, in one boot; on aurora14 every deep sleep took it until a restart.
+  frames before it and 30 after, in one boot. On aurora14 both captures tried after a deep sleep (12-15, two
+  boots) failed at `VIDIOC_STREAMON`, and Corey found the camera dead after the sleeps up to 12-22.
   `install.sh` ran at 13:48. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
   `require_enclave` on `t6000_sleep_soc`: without the driver it still resets), nor #6332, #6206, #6723.
 - **The stock loader changed with aura**, so `ref-loader`'s and `direct/`'s records (c8e2c27b) are the old
