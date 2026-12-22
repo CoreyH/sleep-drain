@@ -1,0 +1,3 @@
+fed8f2c675d99996cebd49d8ae98ef5b03ddbdc431f8d96e505de9b510c9baa6  aura-1.0.0b21.3-1-aarch64.pkg.tar.zst
+b492fab323211c1d738b1204f46868e7246340618629a21e2bc41f3622a3be4c  linux-aurora-7.3.0.aurora21-1-aarch64.pkg.tar.zst
+06b2d73c949f9e38543edc8a662340a438c38e1dd4b0da61fb2b5404dabc2388  linux-aurora-headers-7.3.0.aurora21-1-aarch64.pkg.tar.zst

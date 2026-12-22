@@ -5426,6 +5426,27 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### Four days asleep, aurora21, and a 10-core J314s that wakes with its panel on (2026-12-22)
+
+- **The nights** (aurora14, deep, lid, on battery, `radios=on wake=on pcie=on pmp_release=-`, `off-after` on
+  and standing down for deep): 96.8 h at 88 mW (12-17 to 12-21) and 22.8 h at 105 mW (12-21 to 12-22), both
+  `valid=yes`. With 57, 94 and 50 mW before them, pooled over 177.1 h: **83 mW**.
+- **The camera** didn't come on after those sleeps, as after every deep sleep on aurora14. aurora21 has
+  #6362 in this Mac's device tree (`reg-names` "dart dapf" on `iommu@3860e8000`, read from the package).
+  Installed 13:10; whether the camera outlives a deep sleep on it isn't tested yet.
+- **aurora-silicon/linux#5923** (theclifmeister, 12-22 09:07Z): 10 cores, panel, 13.5/26.6.2, aurora21,
+  `apple_sep` read-only: 12 of 12, one of them 12 h, the first sleep of a boot included. It answers the gap
+  named in our table of 12-16. Left between that Mac and pomeranceu's: system firmware 27.0, the kernel's
+  build, or the unit.
+- **Monitors:** #6206 (Ante042, merged 12-19) stops and restarts T6000's external display coprocessors around a
+  deep sleep: without it 0 of 8 woke with two monitors, with it 18 of 21 unlocked and 5 of 5 locked. #6723
+  (merged 12-19) routes a USB-C display only after the DRM device is registered, which the
+  boots that reset hadn't done (an association): 12 of 12 with it, one 30 s RTC sleep per boot, HDMI and
+  USB-C DP attached, on a test build at bccee6ed (#6723's patch
+  as merged by patch-id, an earlier form of #6206, and #2837 as it was before its merge). #5638's reporter, 12-22, with both: a monitor on a USB-C hub still 0 of 2.
+- Two boot messages looked new on aurora21 and aren't: `appledrm: unknown parameter 'show_notch'` and
+  `apple_sep`'s "matching unavailable this boot" are both in aurora14's boots too.
+
 ### #6454 merged on this Mac's row; Omarchy merges an s2idle default for M1 Pro, not yet in a package (2026-12-17)
 
 Read on 12-17, 12:40 CET; nothing run here but the night's sleep.
