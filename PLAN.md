@@ -67,8 +67,9 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   verify-recipe` matches the live boot.bin, e4df36b6...). First boot 13:12: `mem_sleep` `s2idle [deep]`,
   `apple_sep` bound, no failed unit. Corey ran `omarchy update` just before (omarchy 4.6.2rc1-1). The way
   back: aurora14 and aura b20.r140 are in `/var/cache/pacman/pkg`.
-- **Not done yet on this kernel:** `install.sh` (the modules built for the running kernel), a deep sleep, the
-  camera after one. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
+- **The camera outlives a deep sleep on aurora21** (12-22, one lid close on battery, 14:52:17 to 14:54:44): 30
+  frames before it and 30 after, in one boot; on aurora14 every deep sleep took it until a restart.
+  `install.sh` ran at 13:48. aurora21's J314s tree has #6362's `dart dapf`; it has neither #6454 (no
   `require_enclave` on `t6000_sleep_soc`: without the driver it still resets), nor #6332, #6206, #6723.
 - **The stock loader changed with aura**, so `ref-loader`'s and `direct/`'s records (c8e2c27b) are the old
   package's: retire them as on 12-14 before any test kernel's bundle goes in.
@@ -87,7 +88,7 @@ to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, t
   there by default, "the kernel refuses it without a bound Secure Enclave ... and 10-core Macs pass it". The
   first half is merged and in no package yet; the second has its first panel-on pass.
 - **Next:**
-  1. After Corey's meeting: `install.sh`; then in one boot frames from the camera, a lid close of a minute,
+  1. **Done (above).** After Corey's meeting: `install.sh`; then in one boot frames from the camera, a lid close of a minute,
      and frames again (the first capture tells a camera that never started from one the sleep broke).
   2. If Corey has a USB-C monitor or hub: `main` with #6206 and #6723 on this Mac, reproduce Procee's
      hang, then name the step with the recorder `s2rhd` has. Without a monitor: a build with pomeranceu's

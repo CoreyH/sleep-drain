@@ -5433,7 +5433,11 @@ power-off keeps the PMU's RTC, which only a flat battery loses. The setting is b
   `valid=yes`. With 57, 94 and 50 mW before them, pooled over 177.1 h: **83 mW**.
 - **The camera** didn't come on after those sleeps, as after every deep sleep on aurora14. aurora21 has
   #6362 in this Mac's device tree (`reg-names` "dart dapf" on `iommu@3860e8000`, read from the package).
-  Installed 13:10; whether the camera outlives a deep sleep on it isn't tested yet.
+  Installed 13:10. **Tested the same day, one boot (13:12), one sleep:** `v4l2-ctl --stream-mmap
+  --stream-count=30` gave 30 frames at 13:47 and at 14:32 (a lid close at 14:00 with the charger in, which
+  Omarchy ignores: no sleep), then a deep sleep by the lid on battery, 14:52:17 to 14:54:44 (`resumes 0 -> 1`,
+  `SMC.OutboxNotEmpty`), then 30 frames at 14:54:58. On aurora14 the same command failed after a deep sleep
+  with "No such device". Five `event-log source 19` lines by then, as before #6332.
 - **aurora-silicon/linux#5923** (theclifmeister, 12-22 09:07Z): 10 cores, panel, 13.5/26.6.2, aurora21,
   `apple_sep` read-only: 12 of 12, one of them 12 h, the first sleep of a boot included. It answers the gap
   named in our table of 12-16. Left between that Mac and pomeranceu's: system firmware 27.0, the kernel's
