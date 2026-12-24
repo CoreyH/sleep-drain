@@ -1,6 +1,6 @@
 # Plan
 
-Last updated 2026-12-22. RESEARCH.md is the lab notebook: what we found. This
+Last updated 2026-12-24. RESEARCH.md is the lab notebook: what we found. This
 file is what we do next, in order. Update it at the end of every session, in
 the PR with that session's work.
 
@@ -58,6 +58,38 @@ this section where they differ.
 - macOS's *state* at its commit has never been read on a T600x; the recipe copies its writes. On T8103
   that state, read under the m1n1 hypervisor in both systems, showed 54 words differing (Naeem Malik,
   2026-11-16).
+
+**2026-12-24, 14:00: the monitor hang has its cause and its fix upstream, and the reporter's 10-core J316s sleeps too.
+Read this block first; it replaces item 2 of 12-22's Next (no test day to build for).**
+
+- **The hub hang (#5638) is aurora-silicon/linux#7720** (MrOlegTitov, merged on `main` 12-22): the sleep code
+  restores the pins behind the pin controller's register cache, so the USB-C port controllers' interrupt is live
+  again after the wake and masking it is skipped. Procee's J314s: 0 of 2 without it, 8 of 8 with it, three of
+  the eight a direct comparison. **The same fault hangs a J314s whose charger is moved while the screen goes
+  dark** (#5619: 2 of 2 without; 0 of 19 with, 17 of them with the charger moved in the window that
+  matters, two before the freeze). The 7.3 backport is #8109, open; Omarchy carries the fix by itself (below).
+- **#5923:** its reporter's own J316s (10 cores, panel, 13.5/27.2, aurora21, `apple_sep` read-only) woke 6 of
+  6, one of 9 h 08 at about 88 mW by their figure. With the J314s of 12-22, two 10-core Macs pass on the
+  packaged kernel. pomeranceu hasn't answered.
+- **Where the fixes are** (read 12-24): `release/7.3.0-neo` at 424ca6ba has #6454, #6206 and #6723, not
+  #7720 and not #6332's device tree; **Omarchy's next package, aurora22** (omarchy-pkgs#6561,
+  open, pin 06e433ef), has #6454 and #7720 in its source, by its own carries; not #6206, #6723 or #6332.
+  Edge's package is still aurora21.
+- **Next:**
+  1. aurora22 on edge: the update (Corey's call). It needs the guards' fix first (item 6 of 12-16), since it
+     has #6454. It ends the charger caution below, not the monitor one.
+  2. A package with #6454, #6206, #6723 and #7720 (or equal carries: read the recipe's `_commit`, not the PR list):
+     with Corey's USB-C monitor, a timed sleep just after plugging it in (the case #7720 handles), and one more
+     with it left in.
+  3. The proposal to omarchy-mac-pkgs for deep by default waits, as on 12-22, for that package to pass on both
+     known failures: pomeranceu's J314s (10 cores, 27.0, panel, driver bound) and a monitor on a USB-C hub.
+  4. Until then on this Mac: no sleep with a monitor attached; on aurora21, no charger plugged or pulled as the
+     lid closes.
+- **Touch ID works again:** enrolled again 12-24 13:46, `verify-match` after it. It had refused in nearly every boot
+  since 12-14: the enclave listed no identity and the owner and user catacombs didn't load, while fprintd
+  still listed the finger (aurora-silicon/linux#4257's case). The stored files were last written on 11-30, the
+  first day of the test kernels; the cause isn't shown. The old files are in `/var/lib/touchid-backup-20261224`
+  (root only). Open: whether it outlives a restart ("restored 1 enrolled" in the next boot's log).
 
 **2026-12-22, 13:20: this Mac is on aurora21, a 10-core J314s wakes with its panel on, and the focus moves
 to getting deep sleep back as Omarchy's M1 Pro default. Read this block first, then the one of 12-17 below.**

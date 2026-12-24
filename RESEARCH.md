@@ -5426,6 +5426,14 @@ alarm_at=1795002065 try=1`, `12:41:11 finish power-off-asked`. The alarm ended t
 the drivers six seconds in (`done: rtc0, wakealarm present, wakeup enabled`), and the clock was right: a
 power-off keeps the PMU's RTC, which only a flat battery loses. The setting is back at 25.
 
+### aurora21's first nights, and the pin behind the hub's hang (2026-12-24)
+
+- **This Mac on aurora21, deep, lid, on battery** (`radios=on wake=on pcie=on pmp_release=-`): 12-23 18:11 to 12-24
+  09:08, 53848 s, **88 mW**, `valid=yes`. Three shorter ones read 127 (4195 s), 463 (3722 s) and 204 mW
+  (6648 s): the gauge settling, as in earlier short ones (the coulomb counter gives 1 mW for each, which says
+  little in deep sleep). Four wakes in four in that boot, all by the lid.
+- **Upstream** (aurora-silicon/linux#7720, #5619, #5638, #5923, #8109): in PLAN.md's block of 12-24.
+
 ### Four days asleep, aurora21, and a 10-core J314s that wakes with its panel on (2026-12-22)
 
 - **The nights** (aurora14, deep, lid, on battery, `radios=on wake=on pcie=on pmp_release=-`, `off-after` on
