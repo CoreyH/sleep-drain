@@ -109,7 +109,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   not bound" line, which the log calls DECLINED, since REFUSED there is the helper's word for a request it didn't
   make; `arm NAME --no-sep` selects that boot; deep is the default in it and every deep request is declined; a
   closed lid's suspend goes through systemd, which then tries `freeze` (s2idle) by its default list, with both
-  guards stood down for the `[deep]` they read: not run, so keep the lid open there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
+  guards at work, since `apple_sep` isn't bound: not run, so keep the lid open there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that
