@@ -74,6 +74,7 @@ SAFE=${OFF_AFTER_SAFE:-/run/sleep-drain-safe/active}
 AC=${OFF_AFTER_AC:-/sys/class/power_supply/macsmc-ac/online}
 RTC_GLOB=${OFF_AFTER_RTC_GLOB:-/sys/class/rtc/rtc*}
 MEM_SLEEP=${OFF_AFTER_MEM_SLEEP:-/sys/power/mem_sleep}
+SEP_DRIVER=${OFF_AFTER_SEP_DRIVER:-/sys/bus/platform/drivers/apple_sep}
 PMU_MAX_MINUTES=59
 LOG=${OFF_AFTER_LOG:-/var/log/sleep-drain-off-after.log}
 SELF=${OFF_AFTER_SELF:-$(readlink -f "$0")}
@@ -133,7 +134,12 @@ lid() {
 # sets one (sleep.c: write_mode() before execute_directories()), so the
 # bracketed entry is the mode this sleep uses. (sleep-guard decides before the
 # suspend is asked for and has to read sleep.conf itself.) Unreadable: not deep.
-deep_sleep() { grep -q '\[deep\]' "$MEM_SLEEP" 2> /dev/null; }
+# Nor without the Secure Enclave's driver bound: a kernel with
+# aurora-silicon/linux#6454 then refuses the deep sleep, and systemd goes on to
+# "freeze" (s2idle) without running the hooks again.
+deep_sleep() {
+  grep -q '\[deep\]' "$MEM_SLEEP" 2> /dev/null && compgen -G "$SEP_DRIVER/*.sep" > /dev/null
+}
 
 # The alarm RTC: the one the kernel's rtc_apple_pmu or our rtc_macsmc_alarm
 # drives, if it has a wakealarm. rtc_apple_pmu offers a wakealarm without its

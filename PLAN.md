@@ -76,8 +76,8 @@ Read this block first; it replaces item 2 of 12-22's Next (no test day to build 
   open, pin 06e433ef), has #6454 and #7720 in its source, by its own carries; not #6206, #6723 or #6332.
   Edge's package is still aurora21.
 - **Next:**
-  1. aurora22 on edge: the update (Corey's call). It needs the guards' fix first (item 6 of 12-16), since it
-     has #6454. It ends the charger caution below, not the monitor one.
+  1. aurora22 on edge: the update (Corey's call), then `install.sh`. The guards' fix it needs, since it has
+     #6454 (item 6 of 12-16), is made: both stand down for `[deep]` only with `apple_sep` bound. It ends the charger caution below, not the monitor one.
   2. A package with #6454, #6206, #6723 and #7720 (or equal carries: read the recipe's `_commit`, not the PR list):
      with Corey's USB-C monitor, a timed sleep just after plugging it in (the case #7720 handles), and one more
      with it left in.

@@ -26,7 +26,10 @@
 # Where the next suspend is deep sleep (about 0.1 W here) a low battery lasts
 # days asleep, so the guard stands down and the lid suspends as usual. That is:
 # the first mode of sleep.conf's MemorySleepMode= that the kernel offers is
-# deep, or, with none set, /sys/power/mem_sleep has "[deep]" selected.
+# deep, or, with none set, /sys/power/mem_sleep has "[deep]" selected; and the
+# Secure Enclave's driver is bound. Without it a kernel with
+# aurora-silicon/linux#6454 refuses deep sleep and systemd's next try is s2idle
+# (about 1.9 W), and an older one resets: the guard works in both cases.
 #
 # During the day (SLEEP_GUARD_DAY_START to SLEEP_GUARD_DAY_END, in hours) a lid
 # close is likely short, so the threshold is low. Outside those hours it is
@@ -41,6 +44,7 @@ GRACE=${SLEEP_GUARD_GRACE:-30}
 BAT=${SLEEP_GUARD_BAT:-/sys/class/power_supply/macsmc-battery}  # the two paths are the tests' to change
 AC=${SLEEP_GUARD_AC:-/sys/class/power_supply/macsmc-ac}
 MEM_SLEEP=${SLEEP_GUARD_MEM_SLEEP:-/sys/power/mem_sleep}
+SEP_DRIVER=${SLEEP_GUARD_SEP_DRIVER:-/sys/bus/platform/drivers/apple_sep}
 inhibit_pid=
 
 logind() {
@@ -91,8 +95,11 @@ deep_sleep() {
   return 1
 }
 
+# Bound, the driver's directory has the device in it (396400000.sep here).
+enclave_bound() { compgen -G "$SEP_DRIVER/*.sep" > /dev/null; }
+
 at_risk() {
-  ! deep_sleep && [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
+  ! { deep_sleep && enclave_bound; } && [ "$(cat $AC/online)" = 0 ] && [ "$(cat $BAT/capacity)" -lt "$(threshold)" ]
 }
 
 should_power_off() {

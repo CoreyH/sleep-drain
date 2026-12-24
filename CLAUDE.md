@@ -28,7 +28,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
 - `sleep-guard`: powers off instead of suspending when the lid closes on
   battery below a threshold; logind is asked for the power-off and refuses
   it while something blocks a shutdown (a suspend follows). It stands down
-  where the next suspend is deep sleep (`mem_sleep` reads `[deep]`). `upower-critical.conf`, a UPower drop-in, does
+  where the next suspend is deep sleep (`mem_sleep` reads `[deep]` and `apple_sep` is bound). `upower-critical.conf`, a UPower drop-in, does
   the same for UPower's critical-battery action at 2%, which by default
   suspends here.
 - `sleep-drain-off-after`: a second systemd-sleep hook (installed beside
@@ -45,7 +45,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   on every other way out, does nothing in a safe boot, and without the alarm
   RTC the sleep goes on as before, and it stands down where the sleep that
   follows is deep sleep (`not-armed why=deep-sleep`: `mem_sleep` reads
-  `[deep]` when the hook runs). Its times are the alarm RTC's, not the
+  `[deep]` when the hook runs, with `apple_sep` bound: without it a kernel with #6454 refuses and s2idle follows). Its times are the alarm RTC's, not the
   system clock's. It logs to `/var/log/sleep-drain-off-after.log`.
   `pkexec /usr/local/bin/sleep-drain-nights on [MINUTES]` and `off` switch
   it, and `sleep-drain-nights` shows it. `off` also calls off a power-off that
