@@ -77,6 +77,10 @@ class World:
         # The sleep that is starting is s2idle: mem_sleep as systemd-sleep leaves it before the hooks.
         self.mem_sleep = os.path.join(tmp, "mem_sleep")
         write(self.mem_sleep, "[s2idle]\n")
+        # The enclave's driver, bound.
+        self.sep = os.path.join(tmp, "apple_sep")
+        write(os.path.join(self.sep, "396400000.sep"), "")
+        write(os.path.join(self.sep, "bind"), "")
         if minutes is not None:
             write(self.flag, minutes)
         os.makedirs(os.path.join(tmp, "run"), exist_ok=True)
@@ -124,7 +128,7 @@ exec bash "$@"
     def env(self):
         e = {
             "PATH": "/usr/bin:/bin", "TZ": "UTC",
-            "OFF_AFTER_MEM_SLEEP": self.mem_sleep,
+            "OFF_AFTER_MEM_SLEEP": self.mem_sleep, "OFF_AFTER_SEP_DRIVER": self.sep,
             "OFF_AFTER_FLAG": self.flag, "OFF_AFTER_STATE": self.state_path, "OFF_AFTER_SAFE": self.safe,
             "OFF_AFTER_AC": self.ac, "OFF_AFTER_RTC_GLOB": os.path.join(self.tmp, "rtc/rtc*"),
             "OFF_AFTER_LOG": self.log, "OFF_AFTER_LID": f"cat {self.lid}",
@@ -292,6 +296,18 @@ def test_not_armed():
     r = w.pre()
     check(w.wake() == "" and w.state() is None and "not-armed why=deep-sleep" in w.logged(),
           "deep sleep on the charger with the lid closed: not armed either", w.dump(r))
+    w = world()
+    write(w.mem_sleep, "s2idle [deep]\n")
+    os.remove(os.path.join(w.sep, "396400000.sep"))
+    r = w.pre()
+    check(w.wake() == str(T + 1500) and w.state() is not None and "deep-sleep" not in w.logged(),
+          "deep selected but the enclave's driver has no device (the sleep won't be deep): armed", w.dump(r))
+    w = world()
+    write(w.mem_sleep, "s2idle [deep]\n")
+    w.sep = os.path.join(w.tmp, "no-such-driver")
+    r = w.pre()
+    check(w.wake() == str(T + 1500) and w.state() is not None,
+          "deep selected and the enclave's driver isn't loaded at all: armed", w.dump(r))
     w = world()
     write(w.mem_sleep, "[s2idle] deep\n")
     r = w.pre()

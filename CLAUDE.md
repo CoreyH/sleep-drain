@@ -28,7 +28,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
 - `sleep-guard`: powers off instead of suspending when the lid closes on
   battery below a threshold; logind is asked for the power-off and refuses
   it while something blocks a shutdown (a suspend follows). It stands down
-  where the next suspend is deep sleep (`mem_sleep` reads `[deep]`). `upower-critical.conf`, a UPower drop-in, does
+  where the next suspend is deep sleep (`mem_sleep` reads `[deep]` and `apple_sep` is bound). `upower-critical.conf`, a UPower drop-in, does
   the same for UPower's critical-battery action at 2%, which by default
   suspends here.
 - `sleep-drain-off-after`: a second systemd-sleep hook (installed beside
@@ -45,7 +45,7 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   on every other way out, does nothing in a safe boot, and without the alarm
   RTC the sleep goes on as before, and it stands down where the sleep that
   follows is deep sleep (`not-armed why=deep-sleep`: `mem_sleep` reads
-  `[deep]` when the hook runs). Its times are the alarm RTC's, not the
+  `[deep]` when the hook runs, with `apple_sep` bound: without it aurora22 makes the sleep s2idle by itself, and on a kernel with #6454 alone systemd up to 262 tries `freeze` next). Its times are the alarm RTC's, not the
   system clock's. It logs to `/var/log/sleep-drain-off-after.log`.
   `pkexec /usr/local/bin/sleep-drain-nights on [MINUTES]` and `off` switch
   it, and `sleep-drain-nights` shows it. `off` also calls off a power-off that
@@ -108,8 +108,8 @@ PLAN.md is what's next, in order, and how to pick it up: start there.
   `s2r6454` alone: exit 0 only for the write failing with "No such device" and the driver's "refused: apple_sep is
   not bound" line, which the log calls DECLINED, since REFUSED there is the helper's word for a request it didn't
   make; `arm NAME --no-sep` selects that boot; deep is the default in it and every deep request is declined; a
-  closed lid's suspend goes through systemd, which then tries `freeze` (s2idle) by its default list, with both
-  guards stood down for the `[deep]` they read: not run, so keep the lid open there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
+  closed lid's suspend goes through systemd, which up to version 262 then tries `freeze` (s2idle) by its default list, with both
+  guards at work, since `apple_sep` isn't bound: not run, so keep the lid open there), `go SECONDS` (one deep sleep with the PMU RTC's alarm, on an
   experimental kernel only, with its modules, a bound `apple_sep`, the loader's
   mailbox and the sleep driver's line required; its exit status is 0 only for a
   wake the driver's "back from sleep" line shows), `arm [NAME]` (select that

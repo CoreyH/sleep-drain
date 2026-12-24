@@ -67,9 +67,14 @@ def check(name, ok, detail=""):
 
 
 def run(capacity=10, ac=0, lid="true", docked="false", poweroff_rc=0, hour="12",
-        mem_sleep="[s2idle]", open_at=None, sleep_conf="[Sleep]\n#MemorySleepMode="):
+        mem_sleep="[s2idle]", open_at=None, sleep_conf="[Sleep]\n#MemorySleepMode=", sep="bound"):
     with tempfile.TemporaryDirectory() as t:
         os.makedirs(t + "/bin"); os.makedirs(t + "/bat"); os.makedirs(t + "/ac")
+        if sep != "not loaded":
+            os.makedirs(t + "/apple_sep")
+            open(t + "/apple_sep/bind", "w").close()
+        if sep == "bound":
+            open(t + "/apple_sep/396400000.sep", "w").close()
         for name, body in STUBS.items():
             with open(f"{t}/bin/{name}", "w") as f:
                 f.write(body)
@@ -83,7 +88,8 @@ def run(capacity=10, ac=0, lid="true", docked="false", poweroff_rc=0, hour="12",
             with open(f"{t}/{name}", "w", encoding="utf-8") as f:
                 f.write(f"{value}\n")
         env = {"PATH": f"{t}/bin:/usr/bin", "T": t, "SLEEP_GUARD_BAT": t + "/bat", "SLEEP_GUARD_AC": t + "/ac",
-               "SLEEP_GUARD_MEM_SLEEP": t + "/mem_sleep", "SLEEP_GUARD_GRACE": "30",
+               "SLEEP_GUARD_MEM_SLEEP": t + "/mem_sleep", "SLEEP_GUARD_SEP_DRIVER": t + "/apple_sep",
+               "SLEEP_GUARD_GRACE": "30",
                "SLEEP_GUARD_DAY_THRESHOLD": "15", "SLEEP_GUARD_NIGHT_THRESHOLD": "55",
                "SLEEP_GUARD_DAY_START": "7", "SLEEP_GUARD_DAY_END": "17"}
         p = subprocess.run(["/usr/bin/bash", GUARD], env=env, capture_output=True, text=True, timeout=60)
@@ -154,6 +160,14 @@ for ms in ("s2idle [deep]", "[deep]"):
     r = run(mem_sleep=ms)
     check(f"deep sleep is the kernel's default ({ms}): the guard stands down at 10%",
           r["calls"] == [] and r["inhibit"] == [], repr(r))
+for sep in ("not bound", "not loaded"):
+    r = run(mem_sleep="s2idle [deep]", sep=sep)
+    check(f"[deep] selected, the enclave's driver {sep}: the next suspend won't be deep, the guard works",
+          r["calls"] == [OFF] and len(r["inhibit"]) == 1, repr(r))
+    r = run(mem_sleep="[s2idle] deep", sleep_conf="[Sleep]\nMemorySleepMode=deep", sep=sep)
+    check(f"  the same with MemorySleepMode=deep, the driver {sep}", r["calls"] == [OFF], repr(r))
+    r = run(mem_sleep="s2idle [deep]", sep=sep, capacity=40)
+    check(f"  and at 40% by day nothing is held, the driver {sep}", r["calls"] == [] and r["inhibit"] == [], repr(r))
 r = run(mem_sleep="[s2idle] deep")
 check("deep offered but s2idle selected: the guard works", r["calls"] == [OFF], repr(r))
 for conf, deep in (("MemorySleepMode=s2idle", False), ("MemorySleepMode=s2idle deep", False),
