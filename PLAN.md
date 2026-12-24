@@ -78,7 +78,7 @@ Read this block first; it replaces item 2 of 12-22's Next (no test day to build 
 - **Next:**
   1. aurora22 on edge: the update (Corey's call). It needs the guards' fix first (item 6 of 12-16), since it
      has #6454. It ends the charger caution below, not the monitor one.
-  2. A package with #6206, #6723 and #7720 (or an equal carry: read the recipe's `_commit`, not the PR list):
+  2. A package with #6454, #6206, #6723 and #7720 (or equal carries: read the recipe's `_commit`, not the PR list):
      with Corey's USB-C monitor, a timed sleep just after plugging it in (the case #7720 handles), and one more
      with it left in.
   3. The proposal to omarchy-mac-pkgs for deep by default waits, as on 12-22, for that package to pass on both
