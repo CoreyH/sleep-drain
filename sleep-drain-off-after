@@ -134,9 +134,11 @@ lid() {
 # sets one (sleep.c: write_mode() before execute_directories()), so the
 # bracketed entry is the mode this sleep uses. (sleep-guard decides before the
 # suspend is asked for and has to read sleep.conf itself.) Unreadable: not deep.
-# Nor without the Secure Enclave's driver bound: a kernel with
-# aurora-silicon/linux#6454 then refuses the deep sleep, and systemd goes on to
-# "freeze" (s2idle) without running the hooks again.
+# Nor without the Secure Enclave's driver bound: linux-aurora's aurora22 then
+# makes the same request s2idle, and a kernel with aurora-silicon/linux#6454
+# alone refuses it, after which systemd up to 262 tries "freeze" (s2idle) by
+# default. The hooks aren't run again in either case. (systemd 263 doesn't try
+# another state: the Mac stays awake, and post finds the alarm not yet due.)
 deep_sleep() {
   grep -q '\[deep\]' "$MEM_SLEEP" 2> /dev/null && compgen -G "$SEP_DRIVER/*.sep" > /dev/null
 }

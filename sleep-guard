@@ -27,9 +27,11 @@
 # days asleep, so the guard stands down and the lid suspends as usual. That is:
 # the first mode of sleep.conf's MemorySleepMode= that the kernel offers is
 # deep, or, with none set, /sys/power/mem_sleep has "[deep]" selected; and the
-# Secure Enclave's driver is bound. Without it a kernel with
-# aurora-silicon/linux#6454 refuses deep sleep and systemd's next try is s2idle
-# (about 1.9 W), and an older one resets: the guard works in both cases.
+# Secure Enclave's driver is bound. Without it the sleep isn't deep:
+# linux-aurora's aurora22 makes it s2idle (about 1.9 W), a kernel with
+# aurora-silicon/linux#6454 alone refuses it (systemd up to 262 then tries
+# "freeze", s2idle; 263 stays awake), and an older kernel resets. The guard
+# works in all of them.
 #
 # During the day (SLEEP_GUARD_DAY_START to SLEEP_GUARD_DAY_END, in hours) a lid
 # close is likely short, so the threshold is low. Outside those hours it is

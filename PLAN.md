@@ -77,7 +77,8 @@ Read this block first; it replaces item 2 of 12-22's Next (no test day to build 
   Edge's package is still aurora21.
 - **Next:**
   1. aurora22 on edge: the update (Corey's call), then `install.sh`. The guards' fix it needs, since it has
-     #6454 (item 6 of 12-16), is made: both stand down for `[deep]` only with `apple_sep` bound. It ends the charger caution below, not the monitor one.
+     #6454 (item 6 of 12-16), is made: both stand down for `[deep]` only with `apple_sep` bound. (Without it aurora22 falls back to s2idle
+     in the kernel, "deep sleep refused ..., falling back to s2idle"; systemd 263 drops its own retry with `freeze`.) It ends the charger caution below, not the monitor one.
   2. A package with #6454, #6206, #6723 and #7720 (or equal carries: read the recipe's `_commit`, not the PR list):
      with Corey's USB-C monitor, a timed sleep just after plugging it in (the case #7720 handles), and one more
      with it left in.

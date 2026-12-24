@@ -162,7 +162,7 @@ for ms in ("s2idle [deep]", "[deep]"):
           r["calls"] == [] and r["inhibit"] == [], repr(r))
 for sep in ("not bound", "not loaded"):
     r = run(mem_sleep="s2idle [deep]", sep=sep)
-    check(f"[deep] selected, the enclave's driver {sep}: deep is refused and s2idle follows, the guard works",
+    check(f"[deep] selected, the enclave's driver {sep}: the next suspend won't be deep, the guard works",
           r["calls"] == [OFF] and len(r["inhibit"]) == 1, repr(r))
     r = run(mem_sleep="[s2idle] deep", sleep_conf="[Sleep]\nMemorySleepMode=deep", sep=sep)
     check(f"  the same with MemorySleepMode=deep, the driver {sep}", r["calls"] == [OFF], repr(r))

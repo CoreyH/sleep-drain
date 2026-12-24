@@ -301,7 +301,7 @@ def test_not_armed():
     os.remove(os.path.join(w.sep, "396400000.sep"))
     r = w.pre()
     check(w.wake() == str(T + 1500) and w.state() is not None and "deep-sleep" not in w.logged(),
-          "deep selected but the enclave's driver has no device (the kernel refuses, s2idle follows): armed", w.dump(r))
+          "deep selected but the enclave's driver has no device (the sleep won't be deep): armed", w.dump(r))
     w = world()
     write(w.mem_sleep, "s2idle [deep]\n")
     w.sep = os.path.join(w.tmp, "no-such-driver")
